@@ -106,6 +106,7 @@ describe('Zusammenhänge', () => {
 
 describe('Zusammenhänge ohne Land', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => root?.unmount());
     document.body.innerHTML = '';
   });
@@ -124,7 +125,17 @@ describe('Zusammenhänge ohne Land', () => {
     act(() => useBaurecht.getState().zusammenhangZeigen('nw/brandschutz-bescheinigung-zeitpunkt'));
     expect(text(zweig('Baugenehmigungsverfahren (auch vereinfacht)'))).toMatch(/offen/);
     expect(fehler).not.toHaveBeenCalled();
-    fehler.mockRestore();
+  });
+
+  it('Kontext der Abzweige: Bausteine aller Module, die der aktiven haben Vorrang', async () => {
+    const { kontextFuer } = await import('./components/Zusammenhaenge');
+    const k = kontextFuer(
+      { merkmale: {}, fakten: {}, einreichung: '2026-12-01', heute: '2026-12-01', bausteine: { a: { immer: true } } },
+      {
+        module: [{ bausteine: { a: { nie: true }, b: { nie: true } } }, { bausteine: undefined }] as never,
+      },
+    );
+    expect(k.bausteine).toEqual({ a: { immer: true }, b: { nie: true } });
   });
 });
 

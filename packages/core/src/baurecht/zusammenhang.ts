@@ -164,7 +164,8 @@ export function zusammenhangBaum(z: Zusammenhang, ctx?: KurzKontext): Zusammenha
     const out: ZusammenhangZweig = { id, knoten: z.knoten[id], kante, kinder: [] };
     if (kante?.art === 'zweig' && ctx) {
       // eine Bedingung, die sich nicht werten lässt (etwa ein Baustein eines Moduls, das im Kontext fehlt), bleibt
-      // offen – die Darstellung des Pfads darf daran nicht scheitern
+      // offen – die Darstellung des Pfads darf daran nicht scheitern; Datenfehler im Paket (Zyklen, unbekannte
+      // Bausteine) meldet paketPruefen
       try {
         const b = werten(kante.wenn, ctx);
         out.gilt = b.w;
