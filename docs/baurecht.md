@@ -512,7 +512,8 @@ das Ergebnis.
 - **Öffnen:** „Zusammenhänge …“ in der Kopfleiste (links die Fragen, rechts der Pfad der gewählten) oder in den
   Einzelheiten eines Paragrafen unter „Zusammenhänge“ (die Fragen, in denen er vorkommt; der Chip öffnet genau diese).
   Gezeigt werden die Zusammenhänge der aktiven Module; fehlt der Gemeindeschlüssel (nur das Bundesmodul aktiv), alle im
-  Paket.
+  Paket. Die Abzweige werden dann mit den Bausteinen aller Module gewertet; was sich trotzdem nicht werten lässt, bleibt
+  offen.
 - **Karten:** Jede Karte nennt ihre Fundstelle („§ 63 Abs. 6 Satz 2 BauO NRW“) und ihre **Verbindlichkeit** als Text:
   Gesetz, Verordnung, Verwaltungsvorschrift, Norm, Leitfaden, Rechtsprechung, Fachmeinung. Paragrafen zeigen die
   Aussage in einem Satz, das Zitat aus dem Gesetz und aufklappbar den Absatz in der geltenden Fassung (Desktop, sobald

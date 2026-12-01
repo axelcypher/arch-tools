@@ -2,11 +2,11 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readProjectFile } from '@core/archive';
+import { readProjectFile, writeArchive } from '@core/archive';
 import { projektdateiRoh } from '@core/projektdatei';
 
 const { App } = await import('./App');
-const { beispielOap } = await import('./beispiel.test');
+const { beispielOap, beispielProjekt } = await import('./beispiel.test');
 const { useBaurecht } = await import('./store');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -101,6 +101,41 @@ describe('Zusammenhänge', () => {
     // ein Paragraf ohne Zusammenhang hat keinen solchen Abschnitt
     act(() => useBaurecht.getState().waehlen('nw/bauo-nrw/4'));
     expect([...host.querySelectorAll('.br-detail section h3')].some((h) => h.textContent === 'Zusammenhänge')).toBe(false);
+  });
+});
+
+describe('Zusammenhänge ohne Land', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+  });
+
+  it('Projekt ohne Gemeindeschlüssel öffnet ohne Darstellungsfehler; Abzweige über Bausteine des Landes bleiben offen', () => {
+    // PLZ ohne Gemeindemodul: kein Gemeindeschlüssel, aktiv ist nur der Bund – der Dialog zeigt alle Zusammenhänge,
+    // deren Abzweige Bausteine des Landes nennen (früher: „Baustein … unbekannt“ schon beim Öffnen des Projekts)
+    const p = beispielProjekt();
+    p.meta.adresse = { strasse: 'Musterweg 1', plz: '10115', ort: 'Musterstadt' };
+    p.meta.koordinaten = undefined;
+    const bytes = writeArchive(p, { app: 'Baurecht' });
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    useBaurecht.getState().projektSetzen({ art: 'datei', name: 'Ohne Land.oap', bytes }, readProjectFile(bytes), projektdateiRoh(bytes));
+    const host = render();
+    expect(host.querySelector('.br-kopf')).toBeTruthy();
+    act(() => useBaurecht.getState().zusammenhangZeigen('nw/brandschutz-bescheinigung-zeitpunkt'));
+    expect(text(zweig('Baugenehmigungsverfahren (auch vereinfacht)'))).toMatch(/offen/);
+    expect(fehler).not.toHaveBeenCalled();
+  });
+
+  it('Kontext der Abzweige: Bausteine aller Module, die der aktiven haben Vorrang', async () => {
+    const { kontextFuer } = await import('./components/Zusammenhaenge');
+    const k = kontextFuer(
+      { merkmale: {}, fakten: {}, einreichung: '2026-12-01', heute: '2026-12-01', bausteine: { a: { immer: true } } },
+      {
+        module: [{ bausteine: { a: { nie: true }, b: { nie: true } } }, { bausteine: undefined }] as never,
+      },
+    );
+    expect(k.bausteine).toEqual({ a: { immer: true }, b: { nie: true } });
   });
 });
 
