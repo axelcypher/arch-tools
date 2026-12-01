@@ -3,6 +3,7 @@
  *
  *   module/<modul>/modul.json
  *   module/<modul>/<norm>@<fassung>.json
+ *   module/<modul>/zusammenhaenge.json    (Zusammenhänge zu Fragen; ältere App-Versionen übergehen die Datei)
  *   texte/<modul>/<norm>@<fassung>.json   (nur Scans: Text aus der Texterkennung)
  *   index.json                            (Paketversion, Formatversion, SHA-256 je Datei; signiert)
  */
@@ -10,7 +11,8 @@
 import type { Paragraf } from '../recht/index';
 import { sha256 } from '../recht/text';
 import { FAKTEN } from './fakten';
-import type { FaktDef, Kurz, Modul, Regeldatei } from './typen';
+import type { FaktDef, Kurz, Modul, Regeldatei, ZusammenhangDatei } from './typen';
+import { ZUSAMMENHANG_PFAD, zusammenhangAufbau } from './zusammenhang';
 
 export const PAKET_FORMAT = 1;
 
@@ -21,6 +23,8 @@ export interface Paket {
   /** Regeldateien je `modul/norm`, nach Fassung aufsteigend */
   regeln: Map<string, { datei: string; regel: Regeldatei }[]>;
   texte: Map<string, Record<string, Paragraf>>;
+  /** Zusammenhänge je Modul (`module/<modul>/zusammenhaenge.json`), mit Pfad für Meldungen */
+  zusammenhaenge: { datei: string; inhalt: ZusammenhangDatei }[];
   /** Herkunft: mit der App geliefert oder nachgeladen */
   herkunft: 'mitgeliefert' | 'nachgeladen';
 }
@@ -30,16 +34,18 @@ export function paketAusDateien(dateien: Record<string, unknown>, version: strin
   const module: Modul[] = [];
   const regeln = new Map<string, { datei: string; regel: Regeldatei }[]>();
   const texte = new Map<string, Record<string, Paragraf>>();
+  const zusammenhaenge: Paket['zusammenhaenge'] = [];
   for (const [pfad, inhalt] of Object.entries(dateien)) {
     const p = pfad.replace(/\\/g, '/').replace(/^.*?(module|texte)\//, '$1/');
     if (/^module\/[^/]+\/modul\.json$/.test(p)) module.push(inhalt as Modul);
+    else if (ZUSAMMENHANG_PFAD.test(p)) zusammenhaenge.push({ datei: p, inhalt: inhalt as ZusammenhangDatei });
     else if (/^module\/[^/]+\/[^/]+@\d{4}-\d\d-\d\d\.json$/.test(p)) {
       const r = inhalt as Regeldatei;
       const k = `${r.modul}/${r.norm}`;
       regeln.set(k, [...(regeln.get(k) ?? []), { datei: p, regel: r }].sort((a, b) => a.regel.fassung.localeCompare(b.regel.fassung)));
     } else if (/^texte\//.test(p)) texte.set(p, (inhalt as { paragrafen: Record<string, Paragraf> }).paragrafen ?? (inhalt as Record<string, Paragraf>));
   }
-  return { version, module, regeln, texte, herkunft };
+  return { version, module, regeln, texte, zusammenhaenge: zusammenhaenge.sort((a, b) => a.datei.localeCompare(b.datei)), herkunft };
 }
 
 /**
@@ -398,6 +404,34 @@ export function paketPruefen(p: Paket, merkmale: { name: string; werte: string[]
         // die Prüfsumme eines leeren Texts bemerkt keine Änderung (der Absatz wurde beim Abruf nicht gefunden)
         for (const [fs, summe] of Object.entries(r.stand ?? {})) if (summe === LEER_SUMME) fehler.push(`${wo}: Prüfsumme von „${fs}“ ist die eines leeren Texts – Fundstelle im Text nicht gefunden`);
       }
+    }
+  }
+  // Zusammenhänge: Aufbau, eine Datei je Modul, Paragrafen aus Normen, die das Modul sieht, Bedingungen der Abzweige wie
+  // in den Regeln (gegen Fakten, Bausteine und Merkmale); Prüfsummen leerer Texte wie oben abgelehnt
+  const zDateien = new Set<string>();
+  for (const { datei, inhalt } of p.zusammenhaenge) {
+    const aufbau = zusammenhangAufbau(inhalt, datei);
+    if (aufbau.length) {
+      fehler.push(...aufbau);
+      continue;
+    }
+    const m = p.module.find((x) => x.id === inhalt.modul);
+    if (!m) {
+      fehler.push(`${datei}: Modul „${inhalt.modul}“ fehlt`);
+      continue;
+    }
+    if (zDateien.has(m.id)) fehler.push(`${datei}: Zusammenhänge für ${m.id} doppelt`);
+    zDateien.add(m.id);
+    const sieht = new Map(kette(m).map((x) => [x.id, x]));
+    for (const [id, z] of Object.entries(inhalt.zusammenhaenge)) {
+      for (const [kid, k] of Object.entries(z.knoten)) {
+        if (k.art !== 'paragraf') continue;
+        const [modulId, norm] = k.ref.split('/');
+        const wo = `${datei} ${id} Knoten ${kid}`;
+        if (!sieht.get(modulId)?.normen[norm]) fehler.push(`${wo}: Norm „${modulId}/${norm}“ ist für ${m.id} nicht sichtbar`);
+        for (const [fs, summe] of Object.entries(k.stand ?? {})) if (summe === LEER_SUMME) fehler.push(`${wo}: Prüfsumme von „${fs}“ ist die eines leeren Texts – Fundstelle im Text nicht gefunden`);
+      }
+      for (const [i, k] of z.kanten.entries()) pruefe(`${datei} ${id} Kante ${i + 1}`, m, k.wenn);
     }
   }
   return fehler;

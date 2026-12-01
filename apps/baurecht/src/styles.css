@@ -1778,3 +1778,229 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 .br-ergibt li {
   margin-bottom: var(--s1);
 }
+
+/* ---------- Zusammenhänge (Dialog): Fragen links, Pfad als Baum von oben nach unten ---------- */
+.br-zh {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: var(--s4);
+  align-items: start;
+}
+.br-zh:not(:has(.br-zh-fragen)) {
+  grid-template-columns: 1fr;
+}
+.br-zh-fragen ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.br-zh-frage-knopf {
+  width: 100%;
+  height: auto;
+  min-height: var(--ctl-h);
+  padding: var(--s1) var(--s2);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+}
+.br-zh-frage-knopf[aria-current='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.br-zh-pfad > h4 {
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-l);
+}
+.br-zh-baum,
+.br-zh-kinder,
+.br-zh-zweige {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Kinder untereinander, eingerückt mit Linie zum Elternknoten */
+.br-zh-kinder {
+  margin-left: var(--s4);
+  padding-left: var(--s3);
+  border-left: 2px solid var(--border);
+}
+/* Abzweige nebeneinander, solange Platz ist */
+.br-zh-zweige {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.br-zh-knoten {
+  margin-top: var(--s2);
+}
+.br-zh-zweige > .br-zh-knoten {
+  margin-top: 0;
+  padding: var(--s2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.br-zh-kante {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  margin: 0 0 var(--s1);
+  font-size: var(--fs-s);
+}
+.br-zh-kante-art {
+  color: var(--muted);
+  font-weight: 600;
+}
+.br-zh-kinder > .br-zh-knoten > .br-zh-kante .br-zh-kante-art::before {
+  content: '↳ ';
+}
+.br-zh-kante-grund {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.br-zh-zweig-stand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.br-zh-zweig-stand-gilt {
+  color: var(--ok-text);
+  font-weight: 600;
+}
+.br-zh-zweig-stand-nicht {
+  color: var(--muted);
+}
+.br-zh-zweig-stand-offen {
+  color: var(--warn-text);
+}
+/* der Zweig, der nach den Angaben gilt: durchgezogener Rand; der andere bleibt sichtbar, aber zurückgenommen */
+.br-zh-zweige > .br-zh-zweig-gilt {
+  border: 2px solid var(--ok-border);
+  background: color-mix(in srgb, var(--ok-bg) 45%, transparent);
+}
+.br-zh-zweige > .br-zh-zweig-nicht > .br-zh-karte,
+.br-zh-zweige > .br-zh-zweig-nicht > ul {
+  opacity: 0.7;
+}
+.br-zh-karte {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: var(--s2) var(--s3);
+  line-height: 1.5;
+}
+.br-zh-karte p {
+  margin: var(--s1) 0 0;
+}
+.br-zh-karte > p:first-of-type {
+  margin-top: 0;
+}
+.br-zh-karte-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s2);
+  margin-bottom: var(--s1);
+}
+.br-zh-art {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: var(--s1);
+}
+.br-zh-ausgang {
+  background: var(--bg);
+}
+.br-zh-ergebnis {
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+}
+.br-zh-geaendert {
+  border-color: var(--warn-border);
+}
+.br-zh-stufe {
+  font-size: var(--fs-xs);
+  padding: 1px var(--s2);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--chip-bg);
+  color: var(--text);
+  white-space: nowrap;
+}
+/* bindend: Gesetz und Verordnung kräftig, Verwaltungsvorschrift und Norm mittel, Leitfaden und Meinung schlicht */
+.br-zh-stufe-gesetz,
+.br-zh-stufe-verordnung {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.br-zh-stufe-verwaltungsvorschrift,
+.br-zh-stufe-norm {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.br-zh-zitat {
+  margin: var(--s2) 0 0;
+  padding: var(--s1) var(--s2);
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  font-style: italic;
+}
+.br-zh-text {
+  margin-top: var(--s2);
+  font-size: var(--fs-s);
+}
+.br-zh-text > summary {
+  cursor: pointer;
+  color: var(--muted);
+  min-height: var(--ctl-h-s);
+}
+.br-zh-karte .br-link {
+  margin-top: var(--s2);
+}
+.br-zh-fuss {
+  margin-top: var(--s4);
+}
+@media (max-width: 720px) {
+  .br-zh {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .br-app:has(.br-zh-dialog) > *:not(.modal-backdrop) {
+    display: none !important;
+  }
+  .br-app:has(.br-zh-dialog) .modal-backdrop {
+    position: static;
+    background: none;
+    display: block;
+  }
+  .br-zh-dialog {
+    width: auto;
+    max-height: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .br-zh {
+    grid-template-columns: 1fr;
+  }
+  .br-zh-karte,
+  .br-zh-zweige > .br-zh-knoten {
+    break-inside: avoid;
+  }
+  .br-zh-zweige > .br-zh-zweig-nicht > .br-zh-karte,
+  .br-zh-zweige > .br-zh-zweig-nicht > ul {
+    opacity: 1;
+  }
+}

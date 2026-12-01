@@ -335,6 +335,19 @@ export function Kopf({
         ]
       : []),
     { abstand: true },
+    // Zusammenhänge: Pfade durch mehrere Normen zu einer Frage (nur, wenn das Regelpaket welche hat)
+    ...(paket.zusammenhaenge.length
+      ? [
+          {
+            id: 'zusammenhaenge',
+            inhalt: (
+              <button type="button" onClick={() => useBaurecht.getState().zusammenhangZeigen('')} title="Wege durch mehrere Normen zu Fragen, die sich nicht aus einem Paragrafen allein beantworten">
+                Zusammenhänge …
+              </button>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'protokoll',
       inhalt: (

@@ -15,6 +15,8 @@ import type { Pruefstand } from '../pruefung';
 import { useBaurecht } from '../store';
 import { AMPEL_ERKLAERUNG, AMPEL_TEXT, AmpelMarke, datum, nb } from './Ampel';
 import { festlegenOeffnen } from './Dialoge';
+import { zusammenhaengeFuer } from './Zusammenhaenge';
+import { zusammenhaengeMit } from '@core/baurecht/zusammenhang';
 
 /** Text eines Paragrafen; die Absätze der Fundstellen hervorgehoben, geänderte markiert */
 function ParagrafText({ p, absaetze, geaendert }: { p: Paragraf; absaetze: Set<string>; geaendert: Set<string> }) {
@@ -167,6 +169,9 @@ export function Detail({ stand }: { stand: Pruefstand }) {
   const festlegenKnopf = useRef<HTMLButtonElement>(null);
   const laedtListe = useBaurecht((s) => s.laedt);
   const p: ParagrafErgebnis | undefined = useMemo(() => stand.auswertung.paragrafen.find((x) => x.id === auswahl), [stand.auswertung.paragrafen, auswahl]);
+  const paket = useBaurecht((s) => s.paket);
+  const alleZusammenhaenge = useMemo(() => zusammenhaengeFuer(stand, paket), [stand, paket]);
+  const zusammenhaenge = useMemo(() => (auswahl ? zusammenhaengeMit(alleZusammenhaenge, auswahl) : []), [alleZusammenhaenge, auswahl]);
   useEffect(() => {
     if (aufgehoben && aufgehoben.id !== auswahl) setAufgehoben(null);
   }, [auswahl, aufgehoben]);
@@ -368,6 +373,19 @@ export function Detail({ stand }: { stand: Pruefstand }) {
             {p.unsicher.map((o) => (
               <button key={o} type="button" className="br-chip-knopf" onClick={() => useBaurecht.getState().fokusSetzen(o)}>
                 {nb(offenText(o, ctx))}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {zusammenhaenge.length > 0 && (
+        <section>
+          <h3>Zusammenhänge</h3>
+          <p className="br-leise">Dieser Paragraf steht im Weg zu diesen Fragen – mit den anderen Normen, die dafür zusammenwirken.</p>
+          <div className="br-chips">
+            {zusammenhaenge.map((e) => (
+              <button key={e.id} type="button" className="br-chip-knopf" onClick={() => useBaurecht.getState().zusammenhangZeigen(e.id)} aria-haspopup="dialog">
+                {nb(e.z.frage)}
               </button>
             ))}
           </div>
