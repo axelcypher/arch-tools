@@ -27,7 +27,7 @@ Die Ampel steht nie nur als Farbe da, immer auch als Wort.
   Projekt), dann Antrag, **geplante Einreichung** (Stichtag – z. B. § 42a BauO NRW knüpft an das Datum des Bauantrags
   an, § 90 an das Verfahrensrecht zur Zeit der Antragstellung), die aktiven Regelmodule mit ihren Marken, der
   Rechtsstand (Datum des ältesten Stands der aktiven Normen) mit den Warnmarken (nie geprüft, nicht abrufbar,
-  geändert, neue Fassung), rechts der Hauptknopf **Prüfprotokoll …** und zuletzt **Mehr** (Symbol ⋯) mit den seltenen
+  geändert, neue Fassung), rechts **Zusammenhänge …** (siehe unten) und der Hauptknopf **Prüfprotokoll …** und zuletzt **Mehr** (Symbol ⋯) mit den seltenen
   Befehlen **Lage abfragen** und **Rechtsstand prüfen** (Desktop; die Web-Version hat keine). „Gemeinde unbestätigt“
   bzw. „widersprüchlich“ ist ein Knopf und springt zum Gemeindeschlüssel. Reicht die Breite nicht, kürzen sich die
   Liste der Module und der Rechtsstand (ganz im Tooltip); danach wandert die Wahl des Antrags als Einfachauswahl ins
@@ -502,6 +502,50 @@ Enter den Hauptknopf aus; Pflichtfelder gibt es dort keine; der Titel steht im K
   ausgestellt hat (eine Prüfstelle zeigt sich mit eigenem Namen) und welcher Proxy genutzt wird; „Befund kopieren“
   legt alles als Text in die Zwischenablage (für die IT bzw. den Support).
 
+## Zusammenhänge
+
+Manche Fragen beantwortet kein Paragraf allein: Verweise führen durch mehrere Normen, Begriffe stehen in einer DIN,
+eine Verwaltungsvorschrift schränkt ein, und je nach Verfahren gilt ein anderer Weg. **Zusammenhänge** zeigen zu einer
+solchen Frage den Pfad als Baum von oben nach unten: Ausgangslage, Paragrafen, Quellen außerhalb des Pakets und am Ende
+das Ergebnis.
+
+- **Öffnen:** „Zusammenhänge …“ in der Kopfleiste (links die Fragen, rechts der Pfad der gewählten) oder in den
+  Einzelheiten eines Paragrafen unter „Zusammenhänge“ (die Fragen, in denen er vorkommt; der Chip öffnet genau diese).
+  Gezeigt werden die Zusammenhänge der aktiven Module; fehlt der Gemeindeschlüssel (nur das Bundesmodul aktiv), alle im
+  Paket.
+- **Karten:** Jede Karte nennt ihre Fundstelle („§ 63 Abs. 6 Satz 2 BauO NRW“) und ihre **Verbindlichkeit** als Text:
+  Gesetz, Verordnung, Verwaltungsvorschrift, Norm, Leitfaden, Rechtsprechung, Fachmeinung. Paragrafen zeigen die
+  Aussage in einem Satz, das Zitat aus dem Gesetz und aufklappbar den Absatz in der geltenden Fassung (Desktop, sobald
+  der Text geholt ist); hat sich der Absatz seit der Prüfung geändert, steht „Seit der Prüfung geändert“ an der Karte.
+  Hat der Paragraf eine Regel, führt „Zum Paragrafen in der Prüfung“ dorthin (der Dialog schließt sich). Quellen
+  außerhalb des Pakets (z. B. DIN 277 über den frei verfügbaren Auszug des Landes) nennen Fundstelle, Herausgeber und
+  ihre Aussage in eigenen Worten – **Normtexte werden nicht wiedergegeben** –, „Quelle öffnen“ öffnet das Dokument.
+- **Kanten** stehen in Worten zwischen den Karten: „verweist auf“, „Begriff bestimmt in“, „eingeschränkt durch“,
+  „ergänzt durch“, „gilt an Stelle davon“, „ergibt“.
+- **Abzweige:** Hängt die Antwort vom Projekt ab (z. B. vom Verfahren), stehen die Zweige nebeneinander (schmal:
+  untereinander). Jeder sagt in Worten, ob er nach den Angaben gilt („gilt nach den Angaben“, durchgezogener grüner
+  Rand), nicht gilt (grauer Grund, voll lesbar – im Streitgespräch zählt gerade der Vergleich) oder offen ist,
+  mit der Angabe, die entscheidet.
+- **Drucken …** druckt den gewählten Zusammenhang (auch als PDF) mit allen Fundstellen und dem Hinweis „Arbeitshilfe –
+  ersetzt keine fachliche Prüfung“; Papier bleibt auch im dunklen Schema hell, Knöpfe und aufklappbarer Normtext
+  bleiben weg.
+
+Im Paket (Stand 01.12.2026, Modul `nw`): „Wann muss die Bescheinigung der Prüfsachverständigen für Brandschutz
+vorliegen?“ (§ 68 Abs. 2 bzw. in der Freistellung § 63 Abs. 6 Satz 2 mit § 87 Abs. 2 BauO NRW) und „Welche Fläche zählt
+bei der Deckenöffnung innerhalb einer Nutzungseinheit bis 400 m²?“ (§ 31 Abs. 4 Nr. 2, § 2 Abs. 3 Sätze 3 und 4,
+§ 2 Abs. 5, DIN 277 Abschnitt 3.2 und 6.1 e, Baufachliche Mitteilung 02).
+
+**Pflege** (`module/<modul>/zusammenhaenge.json`, eigenes `format: 1`): Knoten `ausgang`, `paragraf` (`ref`
+`modul/norm/§`, `fundstelle`, `aussage`, optional `genauer`, `zitat`, `stand`), `quelle` (`titel`,
+`verbindlichkeit`, `fundstelle`, `aussage`, optional `herausgeber`, `url` mit https) und `ergebnis`; Kanten mit `art`,
+bei `zweig` mit `titel` und Bedingung `wenn` in Kurzform (wie in den Regeln). `paketPruefen` verlangt: Pflichtfelder,
+der Pfad ist ein Baum vom Start (jeder andere Knoten genau eine eingehende Kante, alles erreichbar), Abzweige nicht mit
+anderen Kanten gemischt, Pfad und jeder Abzweig führen zu einem Ergebnis, Fundstellen gehören zu ihrem Paragrafen, die
+Norm ist für das Modul sichtbar (eigene Regel nicht nötig), Bedingungen wie in den Regeln. `npm run stand` trägt die
+Prüfsummen der Fundstellen ein, der Wächter meldet Änderungen. Das Paketformat bleibt 1: Ältere App-Versionen übergehen
+die Datei beim Laden. Eine Datei mit höherem `format` übergeht auch diese App (statt das Paket abzulehnen) – ein neues
+Format der Zusammenhänge braucht also kein neues Paketformat.
+
 ## Prüfprotokoll
 
 Kopf aus den Stammdaten, Grundlagen (Stichtag, Module, Regelpaket, Merkmale, Ergebnis), dann **Festlegungen von Hand**
@@ -548,7 +592,7 @@ festgelegt.
 
 | Werkzeug | Zweck |
 |---|---|
-| `npm run stand -w @akh/baurecht-regeln` | Prüfsummen der Fundstellen aus den geltenden Texten eintragen (`NUR=<modul>/<norm>`, `UEBERNEHMEN=1` nach Prüfung einer Änderung) |
+| `npm run stand -w @akh/baurecht-regeln` | Prüfsummen der Fundstellen (Regeln und Zusammenhänge) aus den geltenden Texten eintragen (`NUR=<modul>/<norm>`, `UEBERNEHMEN=1` nach Prüfung einer Änderung) |
 | `npm run fassung -w @akh/baurecht-regeln` | neue Regeldatei für eine neue Fassung anlegen, geänderte Fundstellen auflisten |
 | `npm run texterkennung -w @akh/baurecht-regeln` | Text eines Scans erkennen (Tesseract) und unter `texte/` ablegen |
 | `npm run index -w @akh/baurecht-regeln` | Paket ohne Leerraum bauen, Index mit SHA-256, Signatur (Ed25519) |

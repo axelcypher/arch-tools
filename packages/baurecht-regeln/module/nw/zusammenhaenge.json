@@ -1,0 +1,213 @@
+{
+  "format": 1,
+  "modul": "nw",
+  "version": "2026-12-01",
+  "zusammenhaenge": {
+    "brandschutz-bescheinigung-zeitpunkt": {
+      "frage": "Wann muss die Bescheinigung der Prüfsachverständigen für Brandschutz vorliegen?",
+      "thema": "verfahren",
+      "start": "ausgang",
+      "knoten": {
+        "ausgang": {
+          "art": "ausgang",
+          "text": "Gebäude der Gebäudeklasse 4 oder 5, kein Sonderbau: Den Brandschutz bescheinigen Prüfsachverständige für Brandschutz."
+        },
+        "p68": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/68",
+          "fundstelle": "68/2",
+          "genauer": "Satz 1, 3 und 4",
+          "aussage": "Im Genehmigungsverfahren ist die Bescheinigung zum Brandschutz vor Erteilung der Baugenehmigung bei der Bauaufsicht einzureichen; bei Gebäudeklasse 4 und 5 stellen sie Prüfsachverständige für Brandschutz aus. Nach Satz 4 gehört dazu ihre Erklärung, dass sie mit der stichprobenhaften Kontrolle der Bauausführung beauftragt sind.",
+          "zitat": "Vor Erteilung der Baugenehmigung sind bei der Bauaufsichtsbehörde Bescheinigungen, dass das Vorhaben den Anforderungen an den Brandschutz entspricht, einzureichen. […] Bei Gebäuden der Gebäudeklassen 4 und 5, die keine Sonderbauten sind, sowie bei Mittelgaragen ist die Bescheinigung nach Satz 1 durch eine Prüfsachverständige oder einen Prüfsachverständigen für Brandschutz auszustellen. Gleichzeitig sind der Bauaufsichtsbehörde Erklärungen dieser sachverständigen Personen in Textform vorzulegen, wonach sie zur stichprobenhaften Kontrolle der Bauausführung beauftragt wurden.",
+          "stand": {
+            "68/2": "c96564fa"
+          }
+        },
+        "ergebnis-genehmigung": {
+          "art": "ergebnis",
+          "text": "Vor Erteilung der Baugenehmigung, eingereicht bei der Bauaufsicht."
+        },
+        "p63": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/63",
+          "fundstelle": "63/6",
+          "genauer": "Satz 2",
+          "aussage": "In der Genehmigungsfreistellung gilt abweichend von § 68: Die bautechnischen Nachweise und die Bescheinigungen sachverständiger Personen müssen erst spätestens bei Baubeginn vorliegen, und zwar der Bauherrschaft.",
+          "zitat": "Abweichend von den §§ 68 und 84 Absatz 4 müssen die bautechnischen Nachweise und Bescheinigungen von sachverständigen Personen nach § 87 Absatz 2 spätestens bei Baubeginn der Bauherrschaft vorliegen.",
+          "stand": {
+            "63/6": "b791849d"
+          }
+        },
+        "p87": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/87",
+          "fundstelle": "87/2",
+          "genauer": "Satz 1 Nr. 2",
+          "aussage": "Sachverständige Personen sind die nach der Rechtsverordnung zu dieser Ermächtigung anerkannten Sachverständigen, die im Auftrag der Bauherrschaft die Einhaltung bauordnungsrechtlicher Anforderungen prüfen und bescheinigen – für den Brandschutz die staatlich anerkannten Sachverständigen für die Prüfung des Brandschutzes nach der SV-VO, die die BauO Prüfsachverständige nennt.",
+          "zitat": "Die oberste Bauaufsichtsbehörde wird ermächtigt, durch Rechtsverordnung Vorschriften zu erlassen über […] 2. Sachverständige, die im Auftrag der Bauherrschaft oder der oder des sonstigen nach Bauordnungsrecht Verantwortlichen die Einhaltung bauordnungsrechtlicher Anforderungen prüfen und bescheinigen.",
+          "stand": {
+            "87/2": "bbf78ff7"
+          }
+        },
+        "ergebnis-freistellung": {
+          "art": "ergebnis",
+          "text": "Spätestens bei Baubeginn; vorliegen muss die Bescheinigung der Bauherrschaft."
+        }
+      },
+      "kanten": [
+        {
+          "von": "ausgang",
+          "nach": "p68",
+          "art": "zweig",
+          "titel": "Baugenehmigungsverfahren (auch vereinfacht)",
+          "wenn": {
+            "$": "nw_genehmigungsbeduerftig"
+          }
+        },
+        {
+          "von": "ausgang",
+          "nach": "p63",
+          "art": "zweig",
+          "titel": "Genehmigungsfreistellung",
+          "wenn": {
+            "$": "freistellung"
+          }
+        },
+        {
+          "von": "p68",
+          "nach": "ergebnis-genehmigung",
+          "art": "ergibt"
+        },
+        {
+          "von": "p63",
+          "nach": "p87",
+          "art": "verweist",
+          "grund": "Wer „sachverständige Person“ ist, ergibt sich aus der Ermächtigung in § 87 Abs. 2 und den Verordnungen dazu."
+        },
+        {
+          "von": "p63",
+          "nach": "ergebnis-freistellung",
+          "art": "ergibt"
+        }
+      ]
+    },
+    "deckenoeffnung-flaeche-nutzungseinheit": {
+      "frage": "Welche Fläche zählt bei der Deckenöffnung innerhalb einer Nutzungseinheit bis 400 m²?",
+      "thema": "brandschutz",
+      "start": "ausgang",
+      "knoten": {
+        "ausgang": {
+          "art": "ausgang",
+          "text": "Öffnung in einer Decke, für die eine Feuerwiderstandsfähigkeit vorgeschrieben ist, in einem Gebäude der Gebäudeklasse 3 bis 5 (in Gebäudeklasse 1 und 2 sind Öffnungen ohnehin zulässig, § 31 Abs. 4 Nr. 1)."
+        },
+        "p31": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/31",
+          "fundstelle": "31/4",
+          "genauer": "Nr. 2",
+          "aussage": "Ohne Abschlüsse zulässig ist die Öffnung innerhalb derselben Nutzungseinheit mit insgesamt höchstens 400 m² in höchstens zwei Geschossen.",
+          "zitat": "Öffnungen in Decken, für die eine Feuerwiderstandsfähigkeit vorgeschrieben ist, sind nur zulässig […] 2. innerhalb derselben Nutzungseinheit mit nicht mehr als insgesamt 400 m² in nicht mehr als zwei Geschossen",
+          "stand": {
+            "31/4": "f2bf4c67"
+          }
+        },
+        "p2-flaeche": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/2",
+          "fundstelle": "2/3",
+          "genauer": "Satz 3",
+          "aussage": "Die Grundfläche einer Nutzungseinheit ist im ganzen Gesetz ihre Brutto-Grundfläche.",
+          "zitat": "Die Grundflächen der Nutzungseinheiten im Sinne dieses Gesetzes sind die Brutto-Grundflächen.",
+          "stand": {
+            "2/3": "fe076323"
+          }
+        },
+        "p2-keller": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/2",
+          "fundstelle": "2/3",
+          "genauer": "Satz 4",
+          "aussage": "Flächen in Kellergeschossen bleiben bei der Berechnung „nach Satz 1“ außer Betracht – dem Wortlaut nach also nur für die Gebäudeklassen, nicht für die Fläche der Nutzungseinheit in § 31 Abs. 4.",
+          "zitat": "Bei der Berechnung der Brutto-Grundflächen nach Satz 1 bleiben Flächen in Kellergeschossen außer Betracht.",
+          "stand": {
+            "2/3": "fe076323"
+          }
+        },
+        "bfm02": {
+          "art": "quelle",
+          "titel": "Baufachliche Mitteilung 02 – Baulicher Brandschutz",
+          "verbindlichkeit": "leitfaden",
+          "fundstelle": "Abschnitt 1, Tabelle der Gebäudeklassen (S. 3) und Fußnote 1 (S. 4)",
+          "herausgeber": "Ministerium für Heimat, Kommunales, Bau und Gleichstellung NRW, Januar 2021",
+          "url": "https://ikbaunrw.de/kammer-wAssets/docs/Recht/Gesetze-und-Verordnungen/Bauordnungsrecht/20IR_MHKBG_BFM-2_Baulicher_Brandschutz_2021-01-11.pdf",
+          "aussage": "Gibt in Fußnote 1 zur Gebäudeklassen-Tabelle § 2 Abs. 3 Sätze 3 und 4 verkürzt wieder (ohne „nach Satz 1“) und nennt die Brutto-Grundfläche nach DIN 277. Zu § 31 Abs. 4 (S. 21) nennt sie keine Kellerausnahme. Stand Januar 2021, älter als die hinterlegte Gesetzesfassung."
+        },
+        "din277": {
+          "art": "quelle",
+          "titel": "DIN 277:2021-08 – Grundflächen und Rauminhalte im Hochbau",
+          "verbindlichkeit": "norm",
+          "fundstelle": "Abschnitt 3.2 (Brutto-Grundfläche) und 6.1 Buchstabe e",
+          "herausgeber": "Auszug des Landes NRW als Anhang 2 zu Tarifstelle 3.1.1.2 der AVwGebO NRW",
+          "url": "https://recht.nrw.de/system/files/BA/51994-51372-sgv_2011_20230808_1_anlage002anhang23.1.1.2.pdf",
+          "aussage": "Die Brutto-Grundfläche umfasst die Grundflächen aller Geschosse. Dachräume ohne Zugang oder solche, die man nicht begehen oder sonst nicht nutzen kann, zählen nicht dazu – ein solcher Spitzboden zählt also nicht mit."
+        },
+        "p2-geschoss": {
+          "art": "paragraf",
+          "ref": "nw/bauo-nrw/2",
+          "fundstelle": "2/5",
+          "genauer": "Satz 1 und 2",
+          "aussage": "Ein Hohlraum zwischen oberster Decke und Bedachung, in dem keine Aufenthaltsräume möglich sind, ist kein Geschoss und zählt bei „zwei Geschossen“ nicht mit. Ein Kellergeschoss ist dagegen ein Geschoss.",
+          "zitat": "Geschosse sind oberirdische Geschosse, wenn ihre Deckenoberkanten im Mittel mehr als 1,60 m über die Geländeoberfläche hinausragen, im Übrigen sind sie Kellergeschosse. Hohlräume zwischen der obersten Decke und der Bedachung, in denen Aufenthaltsräume nicht möglich sind, sind keine Geschosse.",
+          "stand": {
+            "2/5": "e8c65f49"
+          }
+        },
+        "ergebnis": {
+          "art": "ergebnis",
+          "text": "Maßgeblich ist die Brutto-Grundfläche der Nutzungseinheit (§ 2 Abs. 3 Satz 3), in der Praxis ermittelt nach DIN 277. Ein Dachraum ohne Zugang oder ohne Nutzbarkeit zählt nicht zur Fläche (DIN 277); ohne mögliche Aufenthaltsräume ist er auch kein Geschoss (§ 2 Abs. 5 Satz 2). Ein nutzbarer Abstellboden zählt dagegen zur Fläche, ist aber kein Geschoss. Flächen der Nutzungseinheit im Kellergeschoss zählen nach dem Wortlaut mit: Satz 4 nimmt sie nur bei der Berechnung nach Satz 1 aus, also für die Gebäudeklasse. Wer Kellerflächen herausrechnen will, sollte das vorab mit der Bauaufsicht oder den Prüfsachverständigen abstimmen."
+        }
+      },
+      "kanten": [
+        {
+          "von": "ausgang",
+          "nach": "p31",
+          "art": "verweist"
+        },
+        {
+          "von": "p31",
+          "nach": "p2-flaeche",
+          "art": "definiert",
+          "grund": "Welche Fläche der Nutzungseinheit gemeint ist, bestimmt § 2 Abs. 3."
+        },
+        {
+          "von": "p2-flaeche",
+          "nach": "din277",
+          "art": "definiert",
+          "grund": "Die BauO bestimmt die Brutto-Grundfläche nicht selbst; ermittelt wird sie in der Praxis nach DIN 277 (so auch die Baufachliche Mitteilung 02)."
+        },
+        {
+          "von": "p2-flaeche",
+          "nach": "p2-keller",
+          "art": "verweist",
+          "grund": "Der Keller-Ausschluss in Satz 4 gilt dem Wortlaut nach nur für die Gebäudeklassen (Satz 1), nicht für § 31 Abs. 4."
+        },
+        {
+          "von": "p2-keller",
+          "nach": "bfm02",
+          "art": "ergaenzt"
+        },
+        {
+          "von": "p31",
+          "nach": "p2-geschoss",
+          "art": "definiert",
+          "grund": "Was ein Geschoss ist, bestimmt § 2 Abs. 5."
+        },
+        {
+          "von": "p31",
+          "nach": "ergebnis",
+          "art": "ergibt"
+        }
+      ]
+    }
+  }
+}

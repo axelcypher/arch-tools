@@ -17,6 +17,7 @@ import { FaktBestaetigenDialog, FestlegenDialog, VorfragenNeinDialog } from './c
 import { Kopf } from './components/Kopf';
 import { Protokoll } from './components/Protokoll';
 import { VerbindungDialog } from './components/Verbindung';
+import { ZusammenhaengeDialog } from './components/Zusammenhaenge';
 import { Vorschriften } from './components/Vorschriften';
 import { lageAbfragen } from './lage';
 import { ausProjektwahl, dateiOeffnen, speichernJetzt } from './projekt';
@@ -294,6 +295,7 @@ export function App() {
       <FaktBestaetigenDialog folgen={folgen} faktDef={faktDef} />
       <VorfragenNeinDialog folgen={folgen} />
       {verbindung && <VerbindungDialog onClose={() => setVerbindung(false)} />}
+      {project && <ZusammenhaengeDialog stand={stand} />}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
     </div>
   );

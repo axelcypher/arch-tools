@@ -53,6 +53,8 @@ export interface Zustand {
   /** letzte Prüfung des Rechtsstands */
   rechtsstandGeprueft: string | null;
   auswahl: string | null;
+  /** Dialog „Zusammenhänge“: geschlossen (null), offen ohne Wahl ('') bzw. mit dem gewählten Zusammenhang (`modul/kennung`) */
+  zusammenhang: string | null;
   /** Fakt, zu dem die Angaben-Leiste springen soll */
   fokus: string | null;
   /** Antragsmerkmale auf- bzw. zugeklappt (null: Vorgabe – offen, solange eines fehlt); im Store, damit der Zustand eine Suche übersteht */
@@ -115,6 +117,7 @@ export interface Zustand {
   laedtSetzen: (keys: string[]) => void;
   rechtsstandGeprueftSetzen: (iso: string) => void;
   waehlen: (id: string | null) => void;
+  zusammenhangZeigen: (id: string | null) => void;
   fokusSetzen: (id: string | null) => void;
   /** kurze Ansage für Screenreader (nach Knöpfen, die verschwinden) */
   ansage: string;
@@ -144,6 +147,7 @@ export const useBaurecht = create<Zustand>((set, get) => ({
   laedt: [],
   rechtsstandGeprueft: null,
   auswahl: null,
+  zusammenhang: null,
   fokus: null,
   merkmaleAuf: null,
   vorfragenAuf: {},
@@ -160,7 +164,7 @@ export const useBaurecht = create<Zustand>((set, get) => ({
     const antraege = antraegeAus(roh);
     const merkmale = merkmaleAusRoh(roh, antrag);
     const pruefung = baurechtAusRoh(roh).pruefungen[antrag] ?? leerePruefung();
-    set({ quelle, project, roh, antrag, antraege: antraege.includes(antrag) ? antraege : [...antraege, antrag], merkmale, merkmaleDatei: { ...merkmale }, pruefung: kopie(pruefung), pruefungDatei: kopie(pruefung), auswahl: null, fokus: null, merkmaleAuf: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} });
+    set({ quelle, project, roh, antrag, antraege: antraege.includes(antrag) ? antraege : [...antraege, antrag], merkmale, merkmaleDatei: { ...merkmale }, pruefung: kopie(pruefung), pruefungDatei: kopie(pruefung), auswahl: null, zusammenhang: null, fokus: null, merkmaleAuf: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} });
   },
   gespeichert: (roh, quelle, seit, project) => {
     const s = get();
@@ -200,13 +204,13 @@ export const useBaurecht = create<Zustand>((set, get) => ({
     // Koordinaten) für die Ortsbindung unsichtbar
     set({ roh, quelle: quelle ?? s.quelle, merkmale, merkmaleDatei, pruefung, pruefungDatei: kopie(pruefungDatei), ...(project ? { project } : {}) });
   },
-  schliessen: () => set({ quelle: null, project: null, roh: null, antrag: 'Projekt', antraege: [], merkmale: {}, merkmaleDatei: {}, pruefung: leerePruefung(), pruefungDatei: leerePruefung(), auswahl: null, merkmaleAuf: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} }),
+  schliessen: () => set({ quelle: null, project: null, roh: null, antrag: 'Projekt', antraege: [], merkmale: {}, merkmaleDatei: {}, pruefung: leerePruefung(), pruefungDatei: leerePruefung(), auswahl: null, zusammenhang: null, merkmaleAuf: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} }),
   antragWaehlen: (antrag) => {
     const roh = get().roh;
     if (!roh) return;
     const merkmale = merkmaleAusRoh(roh, antrag);
     const pruefung = baurechtAusRoh(roh).pruefungen[antrag] ?? leerePruefung();
-    set({ antrag, merkmale, merkmaleDatei: { ...merkmale }, pruefung: kopie(pruefung), pruefungDatei: kopie(pruefung), auswahl: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} });
+    set({ antrag, merkmale, merkmaleDatei: { ...merkmale }, pruefung: kopie(pruefung), pruefungDatei: kopie(pruefung), auswahl: null, zusammenhang: null, vorfragenAuf: {}, vorfragenUnklar: {}, ueberstimmen: {} });
   },
   merkmalSetzen: (name, wert) => {
     const m = { ...get().merkmale };
@@ -322,6 +326,7 @@ export const useBaurecht = create<Zustand>((set, get) => ({
   laedtSetzen: (laedt) => set({ laedt }),
   rechtsstandGeprueftSetzen: (iso) => set({ rechtsstandGeprueft: iso }),
   waehlen: (auswahl) => set({ auswahl }),
+  zusammenhangZeigen: (zusammenhang) => set({ zusammenhang }),
   fokusSetzen: (fokus) => set({ fokus }),
 }));
 

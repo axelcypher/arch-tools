@@ -483,3 +483,96 @@ export function fundstelleName(fs: string): string {
   const [nr, abs] = fs.split('/');
   return abs ? `${paragrafName(nr)} Abs. ${abs}` : paragrafName(nr);
 }
+
+/* ---------- Zusammenhänge (Normenpfade zu einer Frage, docs/baurecht.md „Zusammenhänge“) ---------- */
+
+/** wie verbindlich eine Quelle ist – in dieser Rangfolge */
+export type Verbindlichkeit = 'gesetz' | 'verordnung' | 'verwaltungsvorschrift' | 'norm' | 'leitfaden' | 'rechtsprechung' | 'fachmeinung';
+
+export const VERBINDLICHKEITEN: { id: Verbindlichkeit; titel: string }[] = [
+  { id: 'gesetz', titel: 'Gesetz' },
+  { id: 'verordnung', titel: 'Verordnung' },
+  { id: 'verwaltungsvorschrift', titel: 'Verwaltungsvorschrift' },
+  { id: 'norm', titel: 'Norm' },
+  { id: 'leitfaden', titel: 'Leitfaden' },
+  { id: 'rechtsprechung', titel: 'Rechtsprechung' },
+  { id: 'fachmeinung', titel: 'Fachmeinung' },
+];
+
+/** Art einer Kante: so steht sie zwischen den Karten („verweist auf“ …); `zweig` = Abzweig nach einer Bedingung */
+export type KantenArt = 'verweist' | 'definiert' | 'ersetzt' | 'schraenkt-ein' | 'ergaenzt' | 'ergibt' | 'zweig';
+
+export const KANTEN_ARTEN: { id: KantenArt; titel: string }[] = [
+  { id: 'verweist', titel: 'verweist auf' },
+  { id: 'definiert', titel: 'Begriff bestimmt in' },
+  { id: 'ersetzt', titel: 'gilt an Stelle davon' },
+  { id: 'schraenkt-ein', titel: 'eingeschränkt durch' },
+  { id: 'ergaenzt', titel: 'ergänzt durch' },
+  { id: 'ergibt', titel: 'ergibt' },
+  { id: 'zweig', titel: 'wenn' },
+];
+
+export type ZusammenhangKnoten =
+  /** Ausgangslage („Gebäude der Gebäudeklasse 4“) */
+  | { art: 'ausgang'; text: string }
+  /** Paragraf einer Norm im Paket – braucht keine eigene Regel; der Text kommt aus der geladenen Fassung */
+  | {
+      art: 'paragraf';
+      /** `modul/norm/§` */
+      ref: string;
+      /** Fundstelle „63/6“ (Paragraf/Absatz) bzw. „63“ – wie in den Regeldateien */
+      fundstelle: string;
+      /** genauer als der Absatz, nur zur Anzeige: „Satz 2“, „Nr. 2“ */
+      genauer?: string;
+      /** die Aussage in einem Satz, in eigenen Worten */
+      aussage: string;
+      /** wörtlich aus dem Gesetz (amtliches Werk), damit der Pfad auch ohne geladenen Text belegt ist */
+      zitat?: string;
+      /** Prüfsumme der Fundstelle in der Fassung, an der der Zusammenhang geprüft ist (npm run stand) */
+      stand?: Record<string, string>;
+    }
+  /** Quelle außerhalb des Pakets: Norm (über einen Leitfaden), Verwaltungsvorschrift, Urteil, Fachliteratur */
+  | {
+      art: 'quelle';
+      titel: string;
+      verbindlichkeit: Verbindlichkeit;
+      /** Fundstelle in der Quelle („Abschnitt 6.1 e)“, „Rn. 12“) */
+      fundstelle: string;
+      /** wer es frei zur Verfügung stellt (bei Normen: der Leitfaden bzw. Auszug, nicht die Norm) */
+      herausgeber?: string;
+      url?: string;
+      /** die Aussage in eigenen Worten – Normtexte werden nicht wiedergegeben */
+      aussage: string;
+    }
+  /** Antwort am Ende eines Zweigs */
+  | { art: 'ergebnis'; text: string };
+
+export interface ZusammenhangKante {
+  von: string;
+  nach: string;
+  art: KantenArt;
+  /** bei `zweig`: Name des Zweigs („Genehmigungsfreistellung“) */
+  titel?: string;
+  /** bei `zweig`: wann dieser Zweig gilt – gegen die Angaben des Projekts ausgewertet */
+  wenn?: Kurz;
+  /** warum die Kante besteht (ein Satz) */
+  grund?: string;
+}
+
+/** ein Zusammenhang: eine Frage und der Pfad durch die Normen als Baum vom Start aus */
+export interface Zusammenhang {
+  frage: string;
+  thema: Thema;
+  start: string;
+  knoten: Record<string, ZusammenhangKnoten>;
+  kanten: ZusammenhangKante[];
+}
+
+/** `module/<modul>/zusammenhaenge.json` – ältere App-Versionen übergehen die Datei beim Laden */
+export interface ZusammenhangDatei {
+  format: 1;
+  modul: string;
+  /** Stand der Datei (Datum) */
+  version: string;
+  zusammenhaenge: Record<string, Zusammenhang>;
+}

@@ -243,7 +243,7 @@ describe('Baurecht – Oberfläche', () => {
     const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) => d.textContent?.includes('bestätigen'))!;
     expect(dialog.querySelector('textarea')).toBeNull();
     // Startfokus auf „Bestätigen“ – ein Enter genügt
-    await vi.waitFor(() => expect(document.activeElement).toBe(knopf(dialog, 'Bestätigen')));
+    await vi.waitFor(() => expect(document.activeElement).toBe(knopf(dialog, 'Bestätigen')), { timeout: 5000 });
     act(() => knopf(dialog, 'Bestätigen')!.click());
     const [id, f] = Object.entries(useBaurecht.getState().pruefung.fakten).find(([, x]) => x.bestaetigt)!;
     expect(f.bestaetigt).toMatchObject({ von: expect.any(String), am: expect.stringMatching(/^\d{4}-/) });
@@ -294,8 +294,8 @@ describe('Baurecht – Oberfläche', () => {
     expect(dialog.textContent).toMatch(/^Schutzgebiete und Denkmal: \d+ Vorfragen/);
     expect(dialog.querySelector('textarea')).toBeNull();
     expect(dialog.querySelectorAll('.br-vorfragen-liste li').length).toBe(offen.length);
-    // Startfokus auf „Übernehmen“ – ein Klick bzw. Enter genügt
-    await vi.waitFor(() => expect(document.activeElement).toBe(knopf(dialog, 'Übernehmen')));
+    // Startfokus auf „Übernehmen“ – ein Klick bzw. Enter genügt (setzt ein requestAnimationFrame; unter Windows-CI dauert das länger als 1 s)
+    await vi.waitFor(() => expect(document.activeElement).toBe(knopf(dialog, 'Übernehmen')), { timeout: 5000 });
     act(() => knopf(dialog, 'Übernehmen')!.click());
     offen.forEach((v) => expect(useBaurecht.getState().pruefung.fakten[v], v).toMatchObject({ wert: false, bestaetigt: { von: expect.any(String) } }));
     offen.forEach((v) => expect(useBaurecht.getState().pruefung.fakten[v].bestaetigt!.grund, v).toBeUndefined());

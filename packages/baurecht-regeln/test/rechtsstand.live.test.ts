@@ -1,6 +1,6 @@
 /**
  * Wächter (docs/baurecht-konzept.md, 4.8): holt für jede Norm aller Module die geltende Fassung und prüft, dass jede
- * Fundstelle der neuesten Regeldatei im Text steht und ihre Prüfsumme noch stimmt. Nur mit LIVE=1 (Netz); in der CI
+ * Fundstelle der neuesten Regeldatei und der Zusammenhänge im Text steht und ihre Prüfsumme noch stimmt. Nur mit LIVE=1 (Netz); in der CI
  * wöchentlich – schlägt er fehl, legt der Workflow ein Issue mit den betroffenen Regeln an.
  *
  *   LIVE=1 npx vitest run --project regeln test/rechtsstand.live.test.ts
@@ -29,6 +29,14 @@ describe.skipIf(!live)('Rechtsstand der Regeln', () => {
             if (!f.summen[fs]) probleme.push(`${fs}: steht nicht im Text`);
             else if (r.stand?.[fs] && r.stand[fs] !== f.summen[fs]) probleme.push(`${fs}: Text geändert`);
           }
+        // Zusammenhänge: jede Fundstelle eines Paragrafen-Knotens dieser Norm steht im Text, ihre Prüfsumme stimmt noch
+        for (const { datei, inhalt } of paket.zusammenhaenge)
+          for (const [id, z] of Object.entries(inhalt.zusammenhaenge))
+            for (const [kid, k] of Object.entries(z.knoten)) {
+              if (k.art !== 'paragraf' || !k.ref.startsWith(`${m.id}/${norm}/`)) continue;
+              if (!f.summen[k.fundstelle]) probleme.push(`${datei} ${id} ${kid}: ${k.fundstelle} steht nicht im Text`);
+              else if (k.stand?.[k.fundstelle] && k.stand[k.fundstelle] !== f.summen[k.fundstelle]) probleme.push(`${datei} ${id} ${kid}: ${k.fundstelle} Text geändert`);
+            }
         // gii nennt nur das Datum des Abrufs; Dateien ohne erkennbares Satzungsdatum ebenso – dort zeigen nur die Prüfsummen eine Änderung
         if (f.gueltigAb > regel.fassung && !ohneFassungsdatum(f)) probleme.push(`neue Fassung ab ${f.gueltigAb} (Regeldatei: ${regel.fassung}) → npm run fassung`);
         expect(probleme, `${def.kurz}: Regeln nachziehen`).toEqual([]);

@@ -183,7 +183,8 @@ describe('Kopf (Desktop): Menü „Mehr“ und Sammelmarke', () => {
       klick(host.querySelector<HTMLButtonElement>('.br-kopf .werkzeugleiste-mehr button')!);
       const texte = punkte().map((p) => p.textContent ?? '');
       expect(texte[0]).toContain('Antrag: BAUA 1');
-      expect(texte.slice(1)).toEqual([expect.stringContaining('Lage abfragen'), expect.stringContaining('Rechtsstand prüfen'), expect.stringContaining('Verbindung prüfen …')]);
+      // Zusammenhänge (Rang 2) wandern vor dem Antrag ins Menü
+      expect(texte.slice(1)).toEqual(['Zusammenhänge …', expect.stringContaining('Lage abfragen'), expect.stringContaining('Rechtsstand prüfen'), expect.stringContaining('Verbindung prüfen …')]);
       // Untermenü: die Anträge als Einfachauswahl
       act(() => punkte()[0].click());
       const wahl = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
