@@ -1962,23 +1962,25 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   .br-app:has(.br-zh-dialog) > *:not(.modal-backdrop) {
     display: none !important;
   }
+  /* gegen die Druckregeln von base.css (.app > :not(.report-backdrop)) und dieser App: beide mit !important */
   .br-app:has(.br-zh-dialog) > .modal-backdrop {
     position: static;
     background: none;
-    display: block;
+    display: block !important;
   }
-  /* Papier bleibt hell, auch im dunklen Schema (Werte wie .report in base.css) */
+  /* Papier bleibt hell, auch im dunklen Schema (Werte wie :root bzw. :root[data-app='baurecht'] in base.css) */
   .br-zh-dialog {
     --bg: #f3f4f6;
     --panel: #ffffff;
     --border: #d8dbe0;
     --text: #1f2328;
     --muted: #5f6673;
-    --accent: #2a5bd7;
-    --accent-text: #2a5bd7;
+    --accent: #33607e;
+    --accent-hover: #29506a;
+    --accent-text: #33607e;
     --on-accent: #ffffff;
-    --accent-soft: #e6edfb;
-    --chip-bg: #f1f3f6;
+    --accent-soft: #e8eff4;
+    --chip-bg: #eef0f2;
     --warn-bg: #fff4e5;
     --warn-border: #f5c26b;
     --warn-text: #8a5300;

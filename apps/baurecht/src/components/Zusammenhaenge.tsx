@@ -193,7 +193,7 @@ export function ZusammenhaengeDialog({ stand }: { stand: Pruefstand }) {
         steht beim Abzweig, ob er nach den Angaben gilt.
       </p>
       {!gewaehlt || !baum ? (
-        <p>Für dieses Projekt gibt es noch keine Zusammenhänge im Regelpaket. Bisher gibt es sie für Bauvorhaben in Nordrhein-Westfalen.</p>
+        <p>Zusammenhänge gibt es bisher für Bauvorhaben in Nordrhein-Westfalen.</p>
       ) : (
         <div className="br-zh">
           {liste.length > 1 && (

@@ -113,5 +113,10 @@ describe('Zusammenhänge im Druck', () => {
     expect(css).not.toMatch(/^\s*\.br-app > \*:not\(\.br-protokoll-hintergrund\)/m);
     expect(css).toContain('.br-app:not(:has(.br-zh-dialog)) > *:not(.br-protokoll-hintergrund)');
     expect(css).toContain('.br-app:has(.br-zh-dialog) > *:not(.modal-backdrop)');
+    // base.css blendet im Druck alles unter .app außer .report-backdrop aus (mit !important) – der Hintergrund des
+    // Dialogs muss dagegen mit !important sichtbar bleiben (im Browser geprüft: Playwright, Druckmedium, dunkles Schema)
+    const base = readFileSync(join(import.meta.dirname, '../../../packages/core/src/ui/base.css'), 'utf8');
+    expect(base).toMatch(/\.app > :not\(\.report-backdrop\) \{\s*display: none !important;/);
+    expect(css).toMatch(/\.br-app:has\(\.br-zh-dialog\) > \.modal-backdrop \{[^}]*display: block !important;/);
   });
 });

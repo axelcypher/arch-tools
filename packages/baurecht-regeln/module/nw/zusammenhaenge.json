@@ -18,7 +18,7 @@
           "fundstelle": "68/2",
           "genauer": "Satz 1, 3 und 4",
           "aussage": "Im Genehmigungsverfahren ist die Bescheinigung zum Brandschutz vor Erteilung der Baugenehmigung bei der Bauaufsicht einzureichen; bei Gebäudeklasse 4 und 5 stellen sie Prüfsachverständige für Brandschutz aus. Nach Satz 4 gehört dazu ihre Erklärung, dass sie mit der stichprobenhaften Kontrolle der Bauausführung beauftragt sind.",
-          "zitat": "Vor Erteilung der Baugenehmigung sind bei der Bauaufsichtsbehörde Bescheinigungen, dass das Vorhaben den Anforderungen an den Brandschutz entspricht, einzureichen. […] Bei Gebäuden der Gebäudeklassen 4 und 5, die keine Sonderbauten sind, sowie bei Mittelgaragen ist die Bescheinigung nach Satz 1 durch eine Prüfsachverständige oder einen Prüfsachverständigen für Brandschutz auszustellen.",
+          "zitat": "Vor Erteilung der Baugenehmigung sind bei der Bauaufsichtsbehörde Bescheinigungen, dass das Vorhaben den Anforderungen an den Brandschutz entspricht, einzureichen. […] Bei Gebäuden der Gebäudeklassen 4 und 5, die keine Sonderbauten sind, sowie bei Mittelgaragen ist die Bescheinigung nach Satz 1 durch eine Prüfsachverständige oder einen Prüfsachverständigen für Brandschutz auszustellen. Gleichzeitig sind der Bauaufsichtsbehörde Erklärungen dieser sachverständigen Personen in Textform vorzulegen, wonach sie zur stichprobenhaften Kontrolle der Bauausführung beauftragt wurden.",
           "stand": {
             "68/2": "c96564fa"
           }
@@ -164,7 +164,7 @@
         },
         "ergebnis": {
           "art": "ergebnis",
-          "text": "Maßgeblich ist die Brutto-Grundfläche der Nutzungseinheit (§ 2 Abs. 3 Satz 3), in der Praxis ermittelt nach DIN 277. Ein Dachraum ohne Zugang oder ohne Nutzbarkeit zählt weder zur Fläche noch als Geschoss. Flächen der Nutzungseinheit im Kellergeschoss zählen nach dem Wortlaut mit: Satz 4 nimmt sie nur bei der Berechnung nach Satz 1 aus, also für die Gebäudeklasse. Wer Kellerflächen herausrechnen will, sollte das vorab mit der Bauaufsicht oder den Prüfsachverständigen abstimmen."
+          "text": "Maßgeblich ist die Brutto-Grundfläche der Nutzungseinheit (§ 2 Abs. 3 Satz 3), in der Praxis ermittelt nach DIN 277. Ein Dachraum ohne Zugang oder ohne Nutzbarkeit zählt nicht zur Fläche (DIN 277); ohne mögliche Aufenthaltsräume ist er auch kein Geschoss (§ 2 Abs. 5 Satz 2). Ein nutzbarer Abstellboden zählt dagegen zur Fläche, ist aber kein Geschoss. Flächen der Nutzungseinheit im Kellergeschoss zählen nach dem Wortlaut mit: Satz 4 nimmt sie nur bei der Berechnung nach Satz 1 aus, also für die Gebäudeklasse. Wer Kellerflächen herausrechnen will, sollte das vorab mit der Bauaufsicht oder den Prüfsachverständigen abstimmen."
         }
       },
       "kanten": [
