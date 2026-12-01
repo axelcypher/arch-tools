@@ -16,8 +16,8 @@
           "art": "paragraf",
           "ref": "nw/bauo-nrw/68",
           "fundstelle": "68/2",
-          "genauer": "Satz 1 und 3",
-          "aussage": "Im Genehmigungsverfahren ist die Bescheinigung zum Brandschutz vor Erteilung der Baugenehmigung bei der Bauaufsicht einzureichen; bei Gebäudeklasse 4 und 5 stellen sie Prüfsachverständige für Brandschutz aus.",
+          "genauer": "Satz 1, 3 und 4",
+          "aussage": "Im Genehmigungsverfahren ist die Bescheinigung zum Brandschutz vor Erteilung der Baugenehmigung bei der Bauaufsicht einzureichen; bei Gebäudeklasse 4 und 5 stellen sie Prüfsachverständige für Brandschutz aus. Nach Satz 4 gehört dazu ihre Erklärung, dass sie mit der stichprobenhaften Kontrolle der Bauausführung beauftragt sind.",
           "zitat": "Vor Erteilung der Baugenehmigung sind bei der Bauaufsichtsbehörde Bescheinigungen, dass das Vorhaben den Anforderungen an den Brandschutz entspricht, einzureichen. […] Bei Gebäuden der Gebäudeklassen 4 und 5, die keine Sonderbauten sind, sowie bei Mittelgaragen ist die Bescheinigung nach Satz 1 durch eine Prüfsachverständige oder einen Prüfsachverständigen für Brandschutz auszustellen.",
           "stand": {
             "68/2": "c96564fa"
@@ -43,7 +43,7 @@
           "ref": "nw/bauo-nrw/87",
           "fundstelle": "87/2",
           "genauer": "Satz 1 Nr. 2",
-          "aussage": "Sachverständige Personen sind die nach der Rechtsverordnung zu dieser Ermächtigung anerkannten Sachverständigen, die im Auftrag der Bauherrschaft die Einhaltung bauordnungsrechtlicher Anforderungen prüfen und bescheinigen – darunter die Prüfsachverständigen für Brandschutz (BauPrüfVO).",
+          "aussage": "Sachverständige Personen sind die nach der Rechtsverordnung zu dieser Ermächtigung anerkannten Sachverständigen, die im Auftrag der Bauherrschaft die Einhaltung bauordnungsrechtlicher Anforderungen prüfen und bescheinigen – für den Brandschutz die staatlich anerkannten Sachverständigen für die Prüfung des Brandschutzes nach der SV-VO, die die BauO Prüfsachverständige nennt.",
           "zitat": "Die oberste Bauaufsichtsbehörde wird ermächtigt, durch Rechtsverordnung Vorschriften zu erlassen über […] 2. Sachverständige, die im Auftrag der Bauherrschaft oder der oder des sonstigen nach Bauordnungsrecht Verantwortlichen die Einhaltung bauordnungsrechtlicher Anforderungen prüfen und bescheinigen.",
           "stand": {
             "87/2": "bbf78ff7"
@@ -127,7 +127,7 @@
           "ref": "nw/bauo-nrw/2",
           "fundstelle": "2/3",
           "genauer": "Satz 4",
-          "aussage": "Flächen in Kellergeschossen bleiben außer Betracht – dem Wortlaut nach bei der Berechnung „nach Satz 1“, also für die Gebäudeklassen.",
+          "aussage": "Flächen in Kellergeschossen bleiben bei der Berechnung „nach Satz 1“ außer Betracht – dem Wortlaut nach also nur für die Gebäudeklassen, nicht für die Fläche der Nutzungseinheit in § 31 Abs. 4.",
           "zitat": "Bei der Berechnung der Brutto-Grundflächen nach Satz 1 bleiben Flächen in Kellergeschossen außer Betracht.",
           "stand": {
             "2/3": "fe076323"
@@ -140,7 +140,7 @@
           "fundstelle": "Abschnitt 1, Tabelle der Gebäudeklassen (S. 3) und Fußnote 1 (S. 4)",
           "herausgeber": "Ministerium für Heimat, Kommunales, Bau und Gleichstellung NRW, Januar 2021",
           "url": "https://ikbaunrw.de/kammer-wAssets/docs/Recht/Gesetze-und-Verordnungen/Bauordnungsrecht/20IR_MHKBG_BFM-2_Baulicher_Brandschutz_2021-01-11.pdf",
-          "aussage": "Fasst § 2 Abs. 3 Sätze 3 und 4 allgemein für die Grundflächen der Nutzungseinheiten zusammen: Brutto-Grundfläche nach DIN 277, in Summe, ohne Kellergeschosse. Ausdrücklich zu § 31 Abs. 4 äußert sie sich nicht."
+          "aussage": "Gibt in Fußnote 1 zur Gebäudeklassen-Tabelle § 2 Abs. 3 Sätze 3 und 4 verkürzt wieder (ohne „nach Satz 1“) und nennt die Brutto-Grundfläche nach DIN 277. Zu § 31 Abs. 4 (S. 21) nennt sie keine Kellerausnahme. Stand Januar 2021, älter als die hinterlegte Gesetzesfassung."
         },
         "din277": {
           "art": "quelle",
@@ -149,14 +149,14 @@
           "fundstelle": "Abschnitt 3.2 (Brutto-Grundfläche) und 6.1 Buchstabe e",
           "herausgeber": "Auszug des Landes NRW als Anhang 2 zu Tarifstelle 3.1.1.2 der AVwGebO NRW",
           "url": "https://recht.nrw.de/system/files/BA/51994-51372-sgv_2011_20230808_1_anlage002anhang23.1.1.2.pdf",
-          "aussage": "Die Brutto-Grundfläche umfasst die Grundflächen aller Geschosse. Flächen in Dachräumen ohne Zugang, die nicht begehbar oder aus anderen Gründen nicht nutzbar sind, gehören nicht dazu – ein solcher Spitzboden zählt also nicht mit."
+          "aussage": "Die Brutto-Grundfläche umfasst die Grundflächen aller Geschosse. Dachräume ohne Zugang oder solche, die man nicht begehen oder sonst nicht nutzen kann, zählen nicht dazu – ein solcher Spitzboden zählt also nicht mit."
         },
         "p2-geschoss": {
           "art": "paragraf",
           "ref": "nw/bauo-nrw/2",
           "fundstelle": "2/5",
           "genauer": "Satz 1 und 2",
-          "aussage": "Ein Dachraum, in dem keine Aufenthaltsräume möglich sind, ist kein Geschoss und zählt bei „zwei Geschossen“ nicht mit. Ein Kellergeschoss ist dagegen ein Geschoss.",
+          "aussage": "Ein Hohlraum zwischen oberster Decke und Bedachung, in dem keine Aufenthaltsräume möglich sind, ist kein Geschoss und zählt bei „zwei Geschossen“ nicht mit. Ein Kellergeschoss ist dagegen ein Geschoss.",
           "zitat": "Geschosse sind oberirdische Geschosse, wenn ihre Deckenoberkanten im Mittel mehr als 1,60 m über die Geländeoberfläche hinausragen, im Übrigen sind sie Kellergeschosse. Hohlräume zwischen der obersten Decke und der Bedachung, in denen Aufenthaltsräume nicht möglich sind, sind keine Geschosse.",
           "stand": {
             "2/5": "e8c65f49"
@@ -164,7 +164,7 @@
         },
         "ergebnis": {
           "art": "ergebnis",
-          "text": "Maßgeblich ist die Brutto-Grundfläche der Nutzungseinheit nach DIN 277. Ein nicht nutzbarer Spitzboden zählt weder zur Fläche noch als Geschoss. Kellerflächen nimmt das Gesetz ausdrücklich nur für die Gebäudeklassen aus; die Baufachliche Mitteilung 02 überträgt das auf die Nutzungseinheiten allgemein – für § 31 Abs. 4 ist das Auslegung, nicht Wortlaut."
+          "text": "Maßgeblich ist die Brutto-Grundfläche der Nutzungseinheit (§ 2 Abs. 3 Satz 3), in der Praxis ermittelt nach DIN 277. Ein Dachraum ohne Zugang oder ohne Nutzbarkeit zählt weder zur Fläche noch als Geschoss. Flächen der Nutzungseinheit im Kellergeschoss zählen nach dem Wortlaut mit: Satz 4 nimmt sie nur bei der Berechnung nach Satz 1 aus, also für die Gebäudeklasse. Wer Kellerflächen herausrechnen will, sollte das vorab mit der Bauaufsicht oder den Prüfsachverständigen abstimmen."
         }
       },
       "kanten": [
@@ -183,12 +183,13 @@
           "von": "p2-flaeche",
           "nach": "din277",
           "art": "definiert",
-          "grund": "Die BauO bestimmt die Brutto-Grundfläche nicht selbst; maßgeblich ist DIN 277 (so auch die Baufachliche Mitteilung 02)."
+          "grund": "Die BauO bestimmt die Brutto-Grundfläche nicht selbst; ermittelt wird sie in der Praxis nach DIN 277 (so auch die Baufachliche Mitteilung 02)."
         },
         {
           "von": "p2-flaeche",
           "nach": "p2-keller",
-          "art": "schraenkt-ein"
+          "art": "verweist",
+          "grund": "Der Keller-Ausschluss in Satz 4 gilt dem Wortlaut nach nur für die Gebäudeklassen (Satz 1), nicht für § 31 Abs. 4."
         },
         {
           "von": "p2-keller",

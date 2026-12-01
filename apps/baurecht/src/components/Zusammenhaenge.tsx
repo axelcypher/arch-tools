@@ -30,7 +30,8 @@ export function zusammenhaengeFuer(stand: Pick<Pruefstand, 'module'>, paket: Pic
 
 /** Kennzeichen der Verbindlichkeit (Text, nicht nur Farbe) */
 function Stufe({ v }: { v: Verbindlichkeit }) {
-  return <span className={`br-zh-stufe br-zh-stufe-${v}`}>{STUFE[v]}</span>;
+  const bindend = v === 'gesetz' || v === 'verordnung';
+  return <span className={`marke br-zh-stufe${bindend ? ' info' : ''}`}>{STUFE[v]}</span>;
 }
 
 interface Umfeld {
@@ -79,7 +80,7 @@ function Karte({ z, u }: { z: ZusammenhangZweig; u: Umfeld }) {
         </p>
         <p>{nb(k.aussage)}</p>
         {k.url && (
-          <button type="button" className="small" onClick={() => void externOeffnen(k.url!)} title={k.url}>
+          <button type="button" className="small no-print" onClick={() => void externOeffnen(k.url!)} title={k.url}>
             <Symbol name="extern" /> Quelle öffnen
           </button>
         )}
@@ -119,7 +120,7 @@ function Karte({ z, u }: { z: ZusammenhangZweig; u: Umfeld }) {
         </details>
       )}
       {u.mitRegel.has(k.ref) && (
-        <button type="button" className="small br-link" onClick={() => u.zuParagraf(k.ref)}>
+        <button type="button" className="small no-print br-zh-zum" onClick={() => u.zuParagraf(k.ref)}>
           Zum Paragrafen in der Prüfung
         </button>
       )}
@@ -192,7 +193,7 @@ export function ZusammenhaengeDialog({ stand }: { stand: Pruefstand }) {
         steht beim Abzweig, ob er nach den Angaben gilt.
       </p>
       {!gewaehlt || !baum ? (
-        <p>Für dieses Projekt gibt es noch keine Zusammenhänge im Regelpaket.</p>
+        <p>Für dieses Projekt gibt es noch keine Zusammenhänge im Regelpaket. Bisher gibt es sie für Bauvorhaben in Nordrhein-Westfalen.</p>
       ) : (
         <div className="br-zh">
           {liste.length > 1 && (

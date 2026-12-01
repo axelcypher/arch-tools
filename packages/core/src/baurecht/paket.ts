@@ -12,7 +12,7 @@ import type { Paragraf } from '../recht/index';
 import { sha256 } from '../recht/text';
 import { FAKTEN } from './fakten';
 import type { FaktDef, Kurz, Modul, Regeldatei, ZusammenhangDatei } from './typen';
-import { ZUSAMMENHANG_PFAD, zusammenhangAufbau } from './zusammenhang';
+import { ZUSAMMENHANG_PFAD, zusammenhangAufbau, zusammenhangNeuer } from './zusammenhang';
 
 export const PAKET_FORMAT = 1;
 
@@ -38,7 +38,8 @@ export function paketAusDateien(dateien: Record<string, unknown>, version: strin
   for (const [pfad, inhalt] of Object.entries(dateien)) {
     const p = pfad.replace(/\\/g, '/').replace(/^.*?(module|texte)\//, '$1/');
     if (/^module\/[^/]+\/modul\.json$/.test(p)) module.push(inhalt as Modul);
-    else if (ZUSAMMENHANG_PFAD.test(p)) zusammenhaenge.push({ datei: p, inhalt: inhalt as ZusammenhangDatei });
+    // eine Datei in einem neueren Format kennt diese App nicht: übergehen, statt das ganze Paket abzulehnen
+    else if (ZUSAMMENHANG_PFAD.test(p) && !zusammenhangNeuer(inhalt)) zusammenhaenge.push({ datei: p, inhalt: inhalt as ZusammenhangDatei });
     else if (/^module\/[^/]+\/[^/]+@\d{4}-\d\d-\d\d\.json$/.test(p)) {
       const r = inhalt as Regeldatei;
       const k = `${r.modul}/${r.norm}`;

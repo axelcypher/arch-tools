@@ -153,6 +153,8 @@ describe('Zusammenhänge – Auswahl und Verbindlichkeit', () => {
     expect(normVerbindlichkeit({ kurz: 'ArbStättV', titel: 'Verordnung über Arbeitsstätten' })).toBe('verordnung');
     expect(normVerbindlichkeit({ kurz: 'VV TB NRW', titel: 'Verwaltungsvorschrift Technische Baubestimmungen NRW' })).toBe('verwaltungsvorschrift');
     expect(normVerbindlichkeit({ kurz: 'Gestaltungssatzung', titel: 'Gestaltungssatzung Altstadt' })).toBe('gesetz');
+    // „vo“ am Wortende allein macht keine Verordnung
+    expect(normVerbindlichkeit({ kurz: 'Satzung Rivo', titel: 'Satzung Rivo' })).toBe('gesetz');
   });
 });
 
@@ -176,8 +178,14 @@ describe('Zusammenhänge im Paket', () => {
     expect(paketPruefen(p, VORGABE_MERKMALE)).toEqual([]);
   });
 
+  it('eine Datei in einem neueren Format wird übergangen, das Paket bleibt gültig (spätere App-Versionen)', () => {
+    const p = paketAusDateien(dateien({ ...datei(), format: 2 } as unknown as ZusammenhangDatei), 'x');
+    expect(p.zusammenhaenge).toEqual([]);
+    expect(paketPruefen(p, VORGABE_MERKMALE)).toEqual([]);
+  });
+
   it('Aufbaufehler, unsichtbare Normen, falsche Bedingungen und leere Prüfsummen lehnt die Paketprüfung ab', () => {
-    expect(paketPruefen(paketAusDateien(dateien({ ...datei(), format: 9 }), 'x'), VORGABE_MERKMALE).join('\n')).toMatch(/Format 9/);
+    expect(paketPruefen(paketAusDateien(dateien({ ...datei(), format: 0 }), 'x'), VORGABE_MERKMALE).join('\n')).toMatch(/Format 0/);
     const d = datei();
     d.zusammenhaenge.frage.knoten.p1 = { art: 'paragraf', ref: 'kreis/x/68', fundstelle: '68/2', aussage: 'x' };
     d.zusammenhaenge.frage.knoten.p2 = { art: 'paragraf', ref: 'land/bo/63', fundstelle: '63/6', aussage: 'x', stand: { '63/6': 'e3b0c442' } };

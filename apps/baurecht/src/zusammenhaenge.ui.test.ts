@@ -77,7 +77,7 @@ describe('Zusammenhänge', () => {
     expect(text(din)).toContain('6.1 Buchstabe e');
     expect(knopf(din, /Quelle öffnen/)).toBeTruthy();
     // Kanten in Worten
-    expect([...d.querySelectorAll('.br-zh-kante-art')].map((k) => k.textContent)).toEqual(expect.arrayContaining(['Begriff bestimmt in', 'eingeschränkt durch', 'ergibt']));
+    expect([...d.querySelectorAll('.br-zh-kante-art')].map((k) => k.textContent)).toEqual(expect.arrayContaining(['Begriff bestimmt in', 'verweist auf', 'ergibt']));
     act(() => knopf(d, 'Schließen')!.click());
     expect(dialog()).toBeNull();
     expect(useBaurecht.getState().zusammenhang).toBeNull();
@@ -101,5 +101,17 @@ describe('Zusammenhänge', () => {
     // ein Paragraf ohne Zusammenhang hat keinen solchen Abschnitt
     act(() => useBaurecht.getState().waehlen('nw/bauo-nrw/4'));
     expect([...host.querySelectorAll('.br-detail section h3')].some((h) => h.textContent === 'Zusammenhänge')).toBe(false);
+  });
+});
+
+describe('Zusammenhänge im Druck', () => {
+  it('die Druckregel der App blendet den Dialog nicht aus', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    // die allgemeine Regel (alles außer dem Protokoll ausblenden) muss den offenen Dialog aussparen
+    expect(css).not.toMatch(/^\s*\.br-app > \*:not\(\.br-protokoll-hintergrund\)/m);
+    expect(css).toContain('.br-app:not(:has(.br-zh-dialog)) > *:not(.br-protokoll-hintergrund)');
+    expect(css).toContain('.br-app:has(.br-zh-dialog) > *:not(.modal-backdrop)');
   });
 });

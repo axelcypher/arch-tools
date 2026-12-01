@@ -381,7 +381,7 @@ export function Detail({ stand }: { stand: Pruefstand }) {
       {zusammenhaenge.length > 0 && (
         <section>
           <h3>Zusammenhänge</h3>
-          <p className="br-leise">Dieser Paragraf steht im Weg zu diesen Fragen – mit den anderen Normen, die dafür zusammenwirken.</p>
+          <p className="br-leise">Zusammen mit anderen Normen beantwortet dieser Paragraf diese Fragen:</p>
           <div className="br-chips">
             {zusammenhaenge.map((e) => (
               <button key={e.id} type="button" className="br-chip-knopf" onClick={() => useBaurecht.getState().zusammenhangZeigen(e.id)} aria-haspopup="dialog">

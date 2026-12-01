@@ -1086,7 +1086,7 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 }
 
 @media print {
-  .br-app > *:not(.br-protokoll-hintergrund) {
+  .br-app:not(:has(.br-zh-dialog)) > *:not(.br-protokoll-hintergrund) {
     display: none !important;
   }
   .br-protokoll-hintergrund {
@@ -1814,7 +1814,8 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 }
 .br-zh-pfad > h4 {
   margin: 0 0 var(--s3);
-  font-size: var(--fs-l);
+  font-size: var(--fs-m);
+  font-weight: 600;
 }
 .br-zh-baum,
 .br-zh-kinder,
@@ -1832,7 +1833,7 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 /* Abzweige nebeneinander, solange Platz ist */
 .br-zh-zweige {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: var(--s3);
   margin-top: var(--s2);
 }
@@ -1843,7 +1844,7 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   margin-top: 0;
   padding: var(--s2);
   border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-s);
 }
 .br-zh-kante {
   display: flex;
@@ -1858,7 +1859,7 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   font-weight: 600;
 }
 .br-zh-kinder > .br-zh-knoten > .br-zh-kante .br-zh-kante-art::before {
-  content: '↳ ';
+  content: '↳ ' / '';
 }
 .br-zh-kante-grund {
   flex-basis: 100%;
@@ -1879,14 +1880,13 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 .br-zh-zweig-stand-offen {
   color: var(--warn-text);
 }
-/* der Zweig, der nach den Angaben gilt: durchgezogener Rand; der andere bleibt sichtbar, aber zurückgenommen */
+/* der Zweig, der nach den Angaben gilt: durchgezogener Rand; der andere bleibt voll lesbar, nur auf grauem Grund */
 .br-zh-zweige > .br-zh-zweig-gilt {
   border: 2px solid var(--ok-border);
   background: color-mix(in srgb, var(--ok-bg) 45%, transparent);
 }
-.br-zh-zweige > .br-zh-zweig-nicht > .br-zh-karte,
-.br-zh-zweige > .br-zh-zweig-nicht > ul {
-  opacity: 0.7;
+.br-zh-zweige > .br-zh-zweig-nicht {
+  background: var(--bg);
 }
 .br-zh-karte {
   background: var(--panel);
@@ -1913,8 +1913,6 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   display: block;
   font-size: var(--fs-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--muted);
   margin-bottom: var(--s1);
 }
@@ -1928,27 +1926,10 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
 .br-zh-geaendert {
   border-color: var(--warn-border);
 }
-.br-zh-stufe {
-  font-size: var(--fs-xs);
-  padding: 1px var(--s2);
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border);
-  background: var(--chip-bg);
-  color: var(--text);
-  white-space: nowrap;
-}
-/* bindend: Gesetz und Verordnung kräftig, Verwaltungsvorschrift und Norm mittel, Leitfaden und Meinung schlicht */
-.br-zh-stufe-gesetz,
-.br-zh-stufe-verordnung {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-.br-zh-stufe-verwaltungsvorschrift,
-.br-zh-stufe-norm {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-text);
+/* Verbindlichkeit als .marke: Gesetz und Verordnung getönt (.info), alles Übrige schlicht mit Rand */
+.br-zh-stufe:not(.info) {
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
 }
 .br-zh-zitat {
   margin: var(--s2) 0 0;
@@ -1966,7 +1947,7 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   color: var(--muted);
   min-height: var(--ctl-h-s);
 }
-.br-zh-karte .br-link {
+.br-zh-karte .br-zh-zum {
   margin-top: var(--s2);
 }
 .br-zh-fuss {
@@ -1981,12 +1962,34 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   .br-app:has(.br-zh-dialog) > *:not(.modal-backdrop) {
     display: none !important;
   }
-  .br-app:has(.br-zh-dialog) .modal-backdrop {
+  .br-app:has(.br-zh-dialog) > .modal-backdrop {
     position: static;
     background: none;
     display: block;
   }
+  /* Papier bleibt hell, auch im dunklen Schema (Werte wie .report in base.css) */
   .br-zh-dialog {
+    --bg: #f3f4f6;
+    --panel: #ffffff;
+    --border: #d8dbe0;
+    --text: #1f2328;
+    --muted: #5f6673;
+    --accent: #2a5bd7;
+    --accent-text: #2a5bd7;
+    --on-accent: #ffffff;
+    --accent-soft: #e6edfb;
+    --chip-bg: #f1f3f6;
+    --warn-bg: #fff4e5;
+    --warn-border: #f5c26b;
+    --warn-text: #8a5300;
+    --ok-bg: #e9f6ee;
+    --ok-border: #9fd3b3;
+    --ok-text: #1f6b3d;
+    --fehler-bg: #fbe4e1;
+    --fehler-border: #e8a59c;
+    --fehler-text: #a3281d;
+    color: var(--text);
+    background: var(--panel);
     width: auto;
     max-height: none;
     box-shadow: none;
@@ -1999,8 +2002,8 @@ button.br-modul-chip.br-modul-widerspruch:hover:not(:disabled) {
   .br-zh-zweige > .br-zh-knoten {
     break-inside: avoid;
   }
-  .br-zh-zweige > .br-zh-zweig-nicht > .br-zh-karte,
-  .br-zh-zweige > .br-zh-zweig-nicht > ul {
-    opacity: 1;
+  /* aufgeklappter Normtext gehört nicht aufs Blatt, die Aussage und das Zitat genügen */
+  .br-zh-text {
+    display: none;
   }
 }

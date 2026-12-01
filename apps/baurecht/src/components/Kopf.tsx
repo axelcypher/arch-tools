@@ -340,8 +340,10 @@ export function Kopf({
       ? [
           {
             id: 'zusammenhaenge',
+            rang: 2,
+            menue: { text: 'Zusammenhänge …', aktion: () => useBaurecht.getState().zusammenhangZeigen('') },
             inhalt: (
-              <button type="button" onClick={() => useBaurecht.getState().zusammenhangZeigen('')} title="Wege durch mehrere Normen zu Fragen, die sich nicht aus einem Paragrafen allein beantworten">
+              <button type="button" aria-haspopup="dialog" onClick={() => useBaurecht.getState().zusammenhangZeigen('')} title="Wege durch mehrere Normen zu Fragen, die sich nicht aus einem Paragrafen allein beantworten">
                 Zusammenhänge …
               </button>
             ),

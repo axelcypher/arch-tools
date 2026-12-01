@@ -13,6 +13,12 @@ import { KANTEN_ARTEN, THEMEN, VERBINDLICHKEITEN } from './typen';
 
 export const ZUSAMMENHANG_FORMAT = 1;
 
+/** Datei in einem neueren Format als dieses (von einer späteren App-Version) – wird übergangen, nicht abgelehnt */
+export function zusammenhangNeuer(inhalt: unknown): boolean {
+  const f = (inhalt as { format?: unknown } | null)?.format;
+  return typeof f === 'number' && f > ZUSAMMENHANG_FORMAT;
+}
+
 /** Pfad der Datei im Paket */
 export const ZUSAMMENHANG_PFAD = /^module\/([^/]+)\/zusammenhaenge\.json$/;
 
@@ -195,6 +201,7 @@ export function zusammenhaengeMit(liste: readonly ZusammenhangEintrag[], paragra
 export function normVerbindlichkeit(def: { kurz: string; titel: string }): Verbindlichkeit {
   const s = `${def.kurz} ${def.titel}`;
   if (/verwaltungsvorschrift|\bVV\b|\bMVV\b/i.test(s)) return 'verwaltungsvorschrift';
-  if (/verordnung|VO\b/i.test(s)) return 'verordnung';
+  // Kurzformen nur in Großschreibung („BauPrüfVO“, „ArbStättV“), sonst träfe jedes Wort auf „-vo“
+  if (/verordnung/i.test(s) || /(VO|[A-ZÄÖÜa-zäöüß]V)\b/.test(def.kurz)) return 'verordnung';
   return 'gesetz';
 }

@@ -524,10 +524,11 @@ das Ergebnis.
   „ergänzt durch“, „gilt an Stelle davon“, „ergibt“.
 - **Abzweige:** Hängt die Antwort vom Projekt ab (z. B. vom Verfahren), stehen die Zweige nebeneinander (schmal:
   untereinander). Jeder sagt in Worten, ob er nach den Angaben gilt („gilt nach den Angaben“, durchgezogener grüner
-  Rand), nicht gilt (zurückgenommen, aber sichtbar – im Streitgespräch zählt gerade der Vergleich) oder offen ist,
+  Rand), nicht gilt (grauer Grund, voll lesbar – im Streitgespräch zählt gerade der Vergleich) oder offen ist,
   mit der Angabe, die entscheidet.
 - **Drucken …** druckt den gewählten Zusammenhang (auch als PDF) mit allen Fundstellen und dem Hinweis „Arbeitshilfe –
-  ersetzt keine fachliche Prüfung“.
+  ersetzt keine fachliche Prüfung“; Papier bleibt auch im dunklen Schema hell, Knöpfe und aufklappbarer Normtext
+  bleiben weg.
 
 Im Paket (Stand 01.12.2026, Modul `nw`): „Wann muss die Bescheinigung der Prüfsachverständigen für Brandschutz
 vorliegen?“ (§ 68 Abs. 2 bzw. in der Freistellung § 63 Abs. 6 Satz 2 mit § 87 Abs. 2 BauO NRW) und „Welche Fläche zählt
@@ -542,7 +543,8 @@ der Pfad ist ein Baum vom Start (jeder andere Knoten genau eine eingehende Kante
 anderen Kanten gemischt, Pfad und jeder Abzweig führen zu einem Ergebnis, Fundstellen gehören zu ihrem Paragrafen, die
 Norm ist für das Modul sichtbar (eigene Regel nicht nötig), Bedingungen wie in den Regeln. `npm run stand` trägt die
 Prüfsummen der Fundstellen ein, der Wächter meldet Änderungen. Das Paketformat bleibt 1: Ältere App-Versionen übergehen
-die Datei beim Laden.
+die Datei beim Laden. Eine Datei mit höherem `format` übergeht auch diese App (statt das Paket abzulehnen) – ein neues
+Format der Zusammenhänge braucht also kein neues Paketformat.
 
 ## Prüfprotokoll
 
