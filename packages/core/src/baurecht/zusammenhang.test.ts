@@ -128,6 +128,14 @@ describe('Zusammenhänge – Baum und Abzweige', () => {
     expect(offen.kinder[0].offen).toEqual(['merkmal:Verfahren']);
   });
 
+  it('ein Abzweig über einen Baustein, den der Kontext nicht kennt, bleibt offen statt abzustürzen', () => {
+    const k = z();
+    k.kanten[0] = { ...k.kanten[0], wenn: { $: 'fehlt_im_kontext' } };
+    const b = zusammenhangBaum(k, ctx({ Verfahren: 'Genehmigungsfreistellung' }));
+    expect(b.kinder.map((x) => x.gilt)).toEqual(['offen', 'ja']);
+    expect(b.kinder[0].offen).toBeUndefined();
+  });
+
   it('auch eine ungeprüfte Datei mit Kreis führt nicht in eine Endlosschleife', () => {
     const k = z();
     k.kanten.push({ von: 'e2', nach: 'p2', art: 'verweist' });

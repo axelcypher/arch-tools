@@ -154,7 +154,8 @@ export interface ZusammenhangZweig {
 
 /**
  * Baum vom Start aus, Kinder in der Reihenfolge der Kanten. Mit Kontext wird jeder Abzweig gegen die Angaben gewertet.
- * Eine geprüfte Datei ist ein Baum; zur Sicherheit wird kein Knoten zweimal betreten.
+ * Eine geprüfte Datei ist ein Baum; zur Sicherheit wird kein Knoten zweimal betreten. Lässt sich ein Abzweig nicht
+ * werten, gilt er als offen.
  */
 export function zusammenhangBaum(z: Zusammenhang, ctx?: KurzKontext): ZusammenhangZweig {
   const besucht = new Set<string>();
@@ -162,9 +163,15 @@ export function zusammenhangBaum(z: Zusammenhang, ctx?: KurzKontext): Zusammenha
     besucht.add(id);
     const out: ZusammenhangZweig = { id, knoten: z.knoten[id], kante, kinder: [] };
     if (kante?.art === 'zweig' && ctx) {
-      const b = werten(kante.wenn, ctx);
-      out.gilt = b.w;
-      if (b.offen.length) out.offen = b.offen;
+      // eine Bedingung, die sich nicht werten lässt (etwa ein Baustein eines Moduls, das im Kontext fehlt), bleibt
+      // offen – die Darstellung des Pfads darf daran nicht scheitern
+      try {
+        const b = werten(kante.wenn, ctx);
+        out.gilt = b.w;
+        if (b.offen.length) out.offen = b.offen;
+      } catch {
+        out.gilt = 'offen';
+      }
     }
     for (const k of z.kanten) if (k.von === id && z.knoten[k.nach] && !besucht.has(k.nach)) out.kinder.push(bau(k.nach, k));
     return out;

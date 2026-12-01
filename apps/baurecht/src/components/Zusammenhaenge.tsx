@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { Modal } from '@core/ui/Dialog';
 import { Symbol } from '@core/ui/Symbol';
 import { offenText } from '@core/baurecht/kurz';
-import type { TextKontext } from '@core/baurecht/kurz';
+import type { KurzKontext, TextKontext } from '@core/baurecht/kurz';
 import type { TextStand } from '@core/baurecht/auswertung';
 import type { Paket } from '@core/baurecht/paket';
-import type { NormDef, Verbindlichkeit } from '@core/baurecht/typen';
+import type { Kurz, NormDef, Verbindlichkeit } from '@core/baurecht/typen';
 import { fundstelleName, KANTEN_ARTEN, VERBINDLICHKEITEN } from '@core/baurecht/typen';
 import type { ZusammenhangEintrag, ZusammenhangZweig } from '@core/baurecht/zusammenhang';
 import { aktiveZusammenhaenge, normVerbindlichkeit, zusammenhangBaum } from '@core/baurecht/zusammenhang';
@@ -26,6 +26,16 @@ export function zusammenhaengeFuer(stand: Pick<Pruefstand, 'module'>, paket: Pic
     paket.zusammenhaenge.map((d) => d.inhalt),
     aktiv,
   );
+}
+
+/**
+ * Kontext zum Werten der Abzweige: ohne aktives Landesmodul zeigt der Dialog die Zusammenhänge aller Module (siehe
+ * oben), der Kontext der Prüfung kennt dann aber nur die Bausteine der aktiven Module. Die Bausteine aller Module des
+ * Pakets kommen deshalb hinzu (die der aktiven haben Vorrang); fehlende Angaben bleiben offen.
+ */
+export function kontextFuer(kontext: KurzKontext, paket: Pick<Paket, 'module'>): KurzKontext {
+  const alle: Record<string, Kurz> = Object.assign({}, ...paket.module.map((m) => m.bausteine ?? {}));
+  return { ...kontext, bausteine: { ...alle, ...kontext.bausteine } };
 }
 
 /** Kennzeichen der Verbindlichkeit (Text, nicht nur Farbe) */
@@ -171,8 +181,9 @@ export function ZusammenhaengeDialog({ stand }: { stand: Pruefstand }) {
   const quelle = useBaurecht((s) => s.quelle);
   const liste = useMemo(() => zusammenhaengeFuer(stand, paket), [stand, paket]);
   const gewaehlt = liste.find((e) => e.id === offen) ?? liste[0];
-  const kontext = stand.auswertung.kontext;
-  const baum = useMemo(() => (gewaehlt ? zusammenhangBaum(gewaehlt.z, kontext) : undefined), [gewaehlt, kontext]);
+  const kontext = useMemo(() => kontextFuer(stand.auswertung.kontext, paket), [stand.auswertung.kontext, paket]);
+  // nur bei offenem Dialog werten – der Dialog hängt mit jedem Projekt im Baum
+  const baum = useMemo(() => (offen !== null && gewaehlt ? zusammenhangBaum(gewaehlt.z, kontext) : undefined), [offen, gewaehlt, kontext]);
   if (offen === null) return null;
   const schliessen = () => useBaurecht.getState().zusammenhangZeigen(null);
   const u: Umfeld = {
