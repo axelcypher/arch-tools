@@ -31,8 +31,20 @@ const terminText = (iso: string | undefined) => (!iso ? '' : `${datumDE(iso)}${i
 const nachlassText = (n: number) => (n ? `${zahlDE(n, 2)} %` : '–');
 const differenzText = (d: number | null) => (d === null ? '' : Math.abs(d) < 0.005 ? '±0' : `${d > 0 ? '+' : ''}${euro(d)}`);
 
+/** Ist die Vergabe schon an einen anderen vermerkt, erst nachfragen – mit dem Wechsel fällt die Festschreibung weg */
+export async function vergabeWechselOk(lv: Lv, id: number): Promise<boolean> {
+  if (!lv.auftrag || lv.auftrag.bieterId === id) return true;
+  const name = (bid: number) => lv.bieter.find((b) => b.id === bid)?.name ?? `Bieter ${bid}`;
+  return bestaetigen(
+    'Vergabe ändern?',
+    `Die Vergabe ist an „${name(lv.auftrag.bieterId)}“ vermerkt und das Auftrags-LV damit festgeschrieben. Stattdessen die Vergabe an „${name(id)}“ vermerken?`,
+    'Vergabe ändern',
+  );
+}
+
 /** Vergabe vermerken – bei unvollständigem, verspätetem oder nicht gewertetem Angebot erst nach Rückfrage */
 export async function vergabeVermerken(z: PruefZeile, nurAslv: boolean) {
+  if (!(await vergabeWechselOk(useAva.getState().lv!.lv, z.id))) return;
   const gruende = [
     z.verspaetet && 'Das Angebot ist nach Ablauf der Angebotsfrist eingegangen.',
     z.ausgeschlossen && 'Das Angebot wird nicht gewertet.',
@@ -269,7 +281,7 @@ export function VergabeAnsicht() {
   );
 }
 
-function DruckKopf({ titel, lv }: { titel: string; lv: Lv }) {
+export function DruckKopf({ titel, lv }: { titel: string; lv: Lv }) {
   const projekt = useAva((s) => s.projekt)!;
   return (
     <div className="ava-lvd-kopf">

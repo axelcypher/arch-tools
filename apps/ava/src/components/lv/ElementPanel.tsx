@@ -8,6 +8,7 @@ import { Feld, TextEingabe, ZahlEingabe } from '../eingaben';
 import { EINHEITEN } from './einheiten';
 import { Langtext } from './Langtext';
 import { AlsVorlageSpeichern, Textbibliothek } from './Textbibliothek';
+import { useVertragGesperrt } from './Vertrag';
 
 export { EINHEITEN };
 
@@ -26,9 +27,14 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   const lv = offen.lv;
   const f = auswahl ? finde(lv.elemente, auswahl) : null;
   const el = f?.el;
+  /** beauftragte Position: Angaben des Vertrags nur zur Anzeige */
+  const gesperrt = useVertragGesperrt();
+  const fest = gesperrt.has(el?.id ?? '');
+  /** Abschnitt mit beauftragten Positionen: seine OZ ist Teil ihrer OZ */
+  const ozFest = fest || (el?.art === 'abschnitt' && enthaeltGesperrte(el.kinder, gesperrt));
   const setze = <T extends LvElement>(patch: Partial<T>) => {
-    if (!el) return;
-    useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (e) => ({ ...e, ...patch }) as LvElement) }));
+    if (!el) return false;
+    return useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (e) => ({ ...e, ...patch }) as LvElement) }));
   };
   const nurAslv = offen.format === 'aslv';
 
@@ -56,15 +62,20 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
         <span className="marke">{el.art === 'position' ? 'Position' : el.art === 'abschnitt' ? 'Abschnitt' : (el as Hinweis).vorbemerkung ? 'Vorbemerkung' : 'Hinweis'}</span>
         {pfadText && <span className="muted small-text">{pfadText}</span>}
       </div>
+      {fest && (
+        <p className="meldung ava-panel-fest" id="ava-panel-fest">
+          Beauftragte Position: Text, LV-Menge (Vordersatz), Einheit, Art und OZ gehören zum Auftrag. Geänderte oder zusätzliche Leistungen über einen Nachtrag; abweichende Mengen werden im Aufmaß abgerechnet (§ 2 Abs. 3 VOB/B).
+        </p>
+      )}
       {el.art !== 'hinweis' && (
         <Feld label="OZ" hinweis={el.art === 'position' ? `Stellen nach der Maske: ${lv.ozMaske.position.stellen}` : undefined}>
-          <TextEingabe wert={el.oz} onChange={(oz) => setze<Position | Abschnitt>({ oz })} className="ava-oz-eingabe" />
+          <TextEingabe wert={el.oz} nurLesen={ozFest} beschreibung={fest ? 'ava-panel-fest' : undefined} title={ozFest && !fest ? 'Der Abschnitt enthält beauftragte Positionen – seine OZ gehört zu ihren' : undefined} onChange={(oz) => setze<Position | Abschnitt>({ oz })} className="ava-oz-eingabe" />
         </Feld>
       )}
       <Feld label={el.art === 'position' ? 'Kurztext' : el.art === 'abschnitt' ? 'Bezeichnung' : 'Überschrift'}>
-        <TextEingabe wert={el.kurztext} onChange={(kurztext) => setze({ kurztext })} feld="kurztext" />
+        <TextEingabe wert={el.kurztext} nurLesen={fest} beschreibung={fest ? 'ava-panel-fest' : undefined} onChange={(kurztext) => setze({ kurztext })} feld="kurztext" />
       </Feld>
-      {el.art === 'position' && <PositionFelder pos={el} setze={setze} nurAslv={nurAslv} />}
+      {el.art === 'position' && <PositionFelder pos={el} setze={setze} nurAslv={nurAslv} fest={fest} />}
       {el.art === 'hinweis' && (
         <label className="toggle">
           <input type="checkbox" checked={!!el.vorbemerkung} onChange={(e) => setze<Hinweis>({ vorbemerkung: e.target.checked })} /> Vorbemerkung (vor der Gliederung)
@@ -73,11 +84,11 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
       {el.art === 'abschnitt' && <AbschnittInfo a={el} />}
       <div className="field ava-langtext-feld">
         <span className="field-label">{el.art === 'position' ? 'Langtext' : 'Text'}</span>
-        <Langtext key={el.id} wert={el.langtext} onChange={(langtext) => setze({ langtext })} />
+        <Langtext key={el.id} wert={el.langtext} nurLesen={fest} onChange={(langtext) => setze({ langtext })} />
       </div>
       {el.art !== 'abschnitt' && (
         <div className="button-row">
-          <button className="small" onClick={() => setBibliothek(true)} title={el.art === 'position' ? 'Kurz- und Langtext aus den Vorlagetexten übernehmen' : 'Überschrift und Text aus den Vorlagetexten übernehmen'}>
+          <button className="small" disabled={fest} onClick={() => setBibliothek(true)} title={fest ? 'Beauftragte Position – Änderungen über einen Nachtrag' : el.art === 'position' ? 'Kurz- und Langtext aus den Vorlagetexten übernehmen' : 'Überschrift und Text aus den Vorlagetexten übernehmen'}>
             Text aus Vorlage …
           </button>
           <button
@@ -108,7 +119,7 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   );
 }
 
-function PositionFelder({ pos, setze, nurAslv }: { pos: Position; setze: (p: Partial<Position>) => void; nurAslv: boolean }) {
+function PositionFelder({ pos, setze, nurAslv, fest }: { pos: Position; setze: (p: Partial<Position>) => boolean; nurAslv: boolean; fest: boolean }) {
   const offen = useAva((s) => s.lv)!;
   const gb = summen(offen.lv).positionen.get(pos.id)?.get(0);
   const kgs = [...new Set(collectKg(offen.lv.elemente))].sort();
@@ -116,23 +127,23 @@ function PositionFelder({ pos, setze, nurAslv }: { pos: Position; setze: (p: Par
     <>
       <div className="feldraster buendig fuellend ava-feld-reihe">
         <Feld label="Menge">
-          <ZahlEingabe wert={pos.menge} onChange={(menge) => setze({ menge })} />
+          <ZahlEingabe wert={pos.menge} nurLesen={fest} beschreibung={fest ? 'ava-panel-fest' : undefined} onChange={(menge) => setze({ menge })} />
         </Feld>
         <Feld label="Einheit">
-          <TextEingabe wert={pos.einheit} onChange={(einheit) => setze(einheitPatch(einheit))} liste="ava-einheiten" />
+          <TextEingabe wert={pos.einheit} nurLesen={fest} beschreibung={fest ? 'ava-panel-fest' : undefined} onChange={(einheit) => setze(einheitPatch(einheit))} liste="ava-einheiten" />
           <datalist id="ava-einheiten">
             {EINHEITEN.map((e) => (
               <option key={e} value={e} />
             ))}
           </datalist>
         </Feld>
-        <Feld label="EP Kostenansatz">
+        <Feld label={pos.nachtrag && offen.lv.auftrag ? 'EP geprüft (Nachtrag)' : 'EP Kostenansatz'}>
           <ZahlEingabe wert={pos.preise['0']?.ep ?? null} stellen={2} onChange={(ep) => setze({ preise: { ...pos.preise, '0': { ...pos.preise['0'], ep } } })} />
         </Feld>
       </div>
       <div className="feldraster buendig fuellend ava-feld-reihe">
         <Feld label="Art der Position" hinweis={POSITIONSARTEN.find((a) => a.id === pos.positionsart)?.text}>
-          <select value={pos.positionsart} onChange={(e) => setze({ positionsart: e.target.value as PositionsArt })}>
+          <select value={pos.positionsart} disabled={fest} title={fest ? 'Beauftragte Position – Änderungen über einen Nachtrag' : undefined} onChange={(e) => setze({ positionsart: e.target.value as PositionsArt })}>
             {POSITIONSARTEN.map((a) => (
               <option key={a.id} value={a.id} disabled={nurAslv && a.nurEigen && a.id !== pos.positionsart} title={nurAslv && a.nurEigen ? 'Nur im eigenen LV-Format – die LV-Datei kennt nur Normal- und Bedarfspositionen' : a.text}>
                 {a.name}
@@ -150,7 +161,7 @@ function PositionFelder({ pos, setze, nurAslv }: { pos: Position; setze: (p: Par
           </datalist>
         </Feld>
         <Feld label="Nachtrag" hinweis="0 = Hauptauftrag">
-          <ZahlEingabe wert={pos.nachtrag ?? 0} onChange={(n) => setze({ nachtrag: n ? Math.round(n) : undefined })} />
+          <ZahlEingabe wert={pos.nachtrag ?? 0} nurLesen={fest} beschreibung={fest ? 'ava-panel-fest' : undefined} onChange={(n) => setze({ nachtrag: n ? Math.round(n) : undefined })} />
         </Feld>
       </div>
       <div className="ava-panel-summe">
@@ -158,6 +169,10 @@ function PositionFelder({ pos, setze, nurAslv }: { pos: Position; setze: (p: Par
       </div>
     </>
   );
+}
+
+function enthaeltGesperrte(el: LvElement[], gesperrt: Set<string>): boolean {
+  return el.some((e) => gesperrt.has(e.id) || (e.art === 'abschnitt' && enthaeltGesperrte(e.kinder, gesperrt)));
 }
 
 function collectKg(el: LvElement[]): string[] {

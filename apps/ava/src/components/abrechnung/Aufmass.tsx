@@ -152,6 +152,10 @@ export function AufmassAnsicht() {
     void schreiben((x) => ({ ...x, staende: x.staende.filter((s) => s.nr !== stand), zeilen: x.zeilen.filter((z) => z.stand !== stand) }));
   };
   const mengenInsLv = async () => {
+    if (lv.auftrag && !useAva.getState().vertragFrei) {
+      await meldung('Auftrags-LV festgeschrieben', 'Nach der Vergabe bleiben die LV-Mengen (Vordersätze) wie beauftragt; abgerechnet wird die ermittelte Menge über das Aufmaß (§ 2 Abs. 3 VOB/B).');
+      return;
+    }
     const r = mengenUebernehmen(lv, a);
     if (!r.anzahl) {
       await meldung('Nichts übernommen', 'Die ermittelten Mengen stimmen schon mit den LV-Mengen überein (oder es gibt keine Mengenermittlung).');

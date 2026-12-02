@@ -29,6 +29,8 @@ import { summen } from '../../lv/rechnen';
 import { euro } from '../../abrechnung/pruefung';
 import { useAva } from '../../store';
 import { TextEingabe, zahlDE, ZahlEingabe } from '../eingaben';
+import { useVertragGesperrt, VertragHinweis } from './Vertrag';
+import { vertragsPositionen } from '../../lv/vertrag';
 import { MenueKnopf, zeigeMenue, zeigeMenueAn, type MenuePunkt } from '@core/ui/Menue';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
 import { Karte } from '@core/ui/Karte';
@@ -83,6 +85,11 @@ export function fuerEinfuegen(el: LvElement): LvElement {
 export async function lvNeuNummerieren(abschnitt?: { id: string; oz: string }) {
   const o = useAva.getState().lv;
   if (!o) return;
+  const bereich = abschnitt ? (finde(o.lv.elemente, abschnitt.id)?.el as Abschnitt | undefined)?.kinder ?? [] : o.lv.elemente;
+  if (o.lv.auftrag && !useAva.getState().vertragFrei && enthaeltVertrag(bereich, vertragsPositionen(o.lv))) {
+    await meldung('Auftrags-LV festgeschrieben', 'Die Ordnungszahlen der beauftragten Positionen gehören zum Auftrag und bleiben. Für die Korrektur eines Fehlers lässt sich die Festschreibung über dem LV aufheben.');
+    return;
+  }
   const fest = ozFestGrund(o.lv);
   if (!abschnitt || fest) {
     const umfang = abschnitt ? `Die Abschnitte und Positionen in Abschnitt ${abschnitt.oz} bekommen` : 'Alle Abschnitte und Positionen bekommen';
@@ -100,6 +107,10 @@ export const ozBreite = (lv: Lv) => {
   return ebenen.reduce((n, e) => n + e.stellen + 1, 0) + lv.ozMaske.position.stellen;
 };
 
+function enthaeltVertrag(el: LvElement[], vertrag: Set<string>): boolean {
+  return el.some((e) => vertrag.has(e.id) || (e.art === 'abschnitt' && enthaeltVertrag(e.kinder, vertrag)));
+}
+
 export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {}) {
   const offen = useAva((s) => s.lv)!;
   const auswahl = useAva((s) => s.auswahl);
@@ -115,6 +126,8 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   const [bearbeitet, setBearbeitet] = useState<string | null>(null);
   const tabelle = useRef<HTMLDivElement>(null);
   const aendern = useAva.getState().lvAendern;
+  /** festgeschriebene Positionen des Auftrags: Felder nur zur Anzeige */
+  const gesperrt = useVertragGesperrt();
   /** Änderung der Gliederung (hinzufügen, einfügen, verschieben, entfernen): führt die OZ nach, wenn eingeschaltet */
   const gliederung = (f: (l: Lv) => Lv) => aendern((l) => mitOzNachfuehren(l, f(l)));
   const ozAutomatisch = useOzAutomatik((z) => z.an);
@@ -223,6 +236,16 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   /** Unterabschnitt: nur unter einem gewählten Abschnitt und nur, wenn die OZ-Maske eine weitere Ebene hat */
   const kannUnter = gewaehlt?.el.art === 'abschnitt' && !!aktiveEbenen[gewaehlt.pfad.length + 1];
 
+  /** nach der Vergabe: Nachtrag der gewählten Position bzw. des gewählten Abschnitts – eine neue Position dort gehört dazu */
+  const nachtragAmOrt = () => {
+    if (!lv.auftrag || !gewaehlt) return undefined;
+    const el = gewaehlt.el;
+    if (el.art === 'position') return el.nachtrag;
+    const liste = el.art === 'abschnitt' ? el.kinder : gewaehlt.pfad.length ? gewaehlt.pfad[gewaehlt.pfad.length - 1].kinder : [];
+    const nr = new Set(liste.filter((e): e is Position => e.art === 'position').map((p) => p.nachtrag));
+    return nr.size === 1 ? [...nr][0] : undefined;
+  };
+
   const neu = (art: 'abschnitt' | 'unterabschnitt' | 'position' | 'hinweis' | 'vorbemerkung', vorlage?: Partial<Position>) => {
     // Vorbemerkung und Hinweis aus einer Vorlage übernehmen nur Überschrift und Text
     const o =
@@ -247,6 +270,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         menge: vorlage?.menge ?? null,
         positionsart: 'normal',
         ...(vorlage?.kostengruppe ? { kostengruppe: vorlage.kostengruppe } : {}),
+        ...(nachtragAmOrt() ? { nachtrag: nachtragAmOrt() } : {}),
         preise: vorlage?.preise ?? {},
       } satisfies Position;
     else
@@ -712,7 +736,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   const titelInhalt = (el: Position | Abschnitt, label: string, marke?: React.ReactNode) =>
     bearbeitet === el.id ? (
       <div className="ava-titel-zelle" onBlur={() => setBearbeitet(null)}>
-        <TextEingabe className="zelle ava-titel-feld" label={label} wert={el.kurztext} onChange={(t) => titelSetzen(el.id, t)} />
+        <TextEingabe className="zelle ava-titel-feld" label={label} nurLesen={gesperrt.has(el.id)} wert={el.kurztext} onChange={(t) => titelSetzen(el.id, t)} />
         {marke}
       </div>
     ) : (
@@ -899,7 +923,12 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
       <AnsichtKarte
         buendig
         className="ava-lv"
-        leiste={werkzeuge}
+        leiste={
+          <>
+            {werkzeuge}
+            <VertragHinweis />
+          </>
+        }
         fuss={
           <div className="ava-lv-fuss">
             <span className="ava-fuss-neben" title={`${positionsZahl} Positionen`}>
@@ -993,12 +1022,13 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                         {titelInhalt(el, `Kurztext ${z.oz}`, el.nachtrag ? <span className="marke">NT {el.nachtrag}</span> : null)}
                       </td>
                       <td className="num">
-                        <ZahlEingabe className="zelle" label={`Menge ${z.oz}`} wert={el.menge} onChange={(n) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), menge: n })) }))} />
+                        <ZahlEingabe className="zelle" label={`Menge ${z.oz}`} nurLesen={gesperrt.has(el.id)} wert={el.menge} onChange={(n) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), menge: n })) }))} />
                       </td>
                       <td>
                         <TextEingabe
                           className="zelle ava-einheit-feld"
                           label={`Einheit ${z.oz}`}
+                          nurLesen={gesperrt.has(el.id)}
                           wert={el.einheit}
                           liste="ava-lv-einheiten"
                           onChange={(t) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), ...einheitPatch(t) })) }))}

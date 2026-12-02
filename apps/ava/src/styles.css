@@ -622,6 +622,57 @@
   white-space: pre-line;
 }
 
+/* ---------- Auftrags-LV festgeschrieben, Nachträge ---------- */
+
+/* festgeschriebenes Zellenfeld (beauftragte Position im LV): wie Text der Zelle – ohne Rahmen beim Überfahren und Fokus
+   (kein Tab-Stopp, eingaben.tsx); im Formular gilt .berechnet aus base.css */
+.ava-flaeche .summary-table input.zelle.zelle-fest,
+.ava-flaeche .summary-table input.zelle.zelle-fest:is(:hover, :focus) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.ava-vertrag-hinweis {
+  display: flex;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  flex-wrap: wrap;
+}
+
+.ava-vertrag-hinweis > span {
+  flex: 1 1 20em;
+  min-width: 0;
+}
+
+.ava-panel-fest {
+  margin: 0 0 var(--s2);
+}
+
+.ava-nachtrag-aktionen {
+  white-space: nowrap;
+}
+
+.ava-nachtrag-aktionen > button + button {
+  margin-left: var(--s1);
+}
+
+/* aufgeklappte Prüfung unter der Zeile des Nachtrags */
+.ava-nachtrag-detail > td {
+  padding: var(--s2) var(--s3) var(--s3);
+  background: var(--hover);
+}
+
+.ava-nachtrag-pruefung {
+  font-size: var(--fs-s);
+}
+
+.ava-druck .ava-nachtrag-pruefung {
+  font-size: var(--fs-xs);
+  margin-bottom: var(--s2);
+}
+
 .ava-erfassen-kopf {
   display: flex;
   align-items: center;

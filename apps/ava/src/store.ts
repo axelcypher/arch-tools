@@ -23,6 +23,8 @@ import { aslvLesen, aslvNeu, aslvSchreiben } from './format/aslv';
 import { eigenLesen, eigenSchreiben } from './format/eigen';
 import type { Lv } from './lv/modell';
 import { leeresLv, xmlIdsUebernehmen } from './lv/modell';
+import { nachtraegeSetzen, nachtraegeVon, VERTRAG_HINWEIS, vertragsAenderung } from './lv/vertrag';
+import { meldung } from '@core/ui/Rueckfrage';
 import type { Gewerk, LvDatei, LvFormat, Projektstruktur } from './projekt';
 import { neuesLvPfad, projektLesen } from './projekt';
 import { gewerkZweistellig } from './abrechnung/gewerk';
@@ -86,6 +88,8 @@ interface AvaZustand {
   /** Mehrfachauswahl in der LV-Liste (Strg/Umschalt+Klick): alle gewählten Elemente samt `auswahl`; leer = nur `auswahl` */
   markierung: string[];
   busy: string | null;
+  /** Festschreibung des Auftrags-LV für diese Sitzung aufgehoben (Korrektur); gilt bis zum nächsten Öffnen eines LV */
+  vertragFrei: boolean;
 
   einstellungenLaden(): Promise<void>;
   einstellungenSetzen(e: AvaEinstellungen): Promise<void>;
@@ -104,7 +108,9 @@ interface AvaZustand {
   setMeta(meta: ProjectMeta, name: string): void;
   lvOeffnen(gewerk: string, datei: LvDatei): Promise<void>;
   lvSchliessen(): void;
-  lvAendern(f: (lv: Lv) => Lv): void;
+  /** Änderung am LV; was das festgeschriebene Auftrags-LV verletzt, wird mit einer Meldung abgewiesen (false) */
+  lvAendern(f: (lv: Lv) => Lv): boolean;
+  setVertragFrei(frei: boolean): void;
   lvRueckgaengig(): void;
   lvWiederholen(): void;
   lvSpeichern(): Promise<boolean>;
@@ -126,6 +132,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
   auswahl: null,
   markierung: [],
   busy: null,
+  vertragFrei: false,
 
   async einstellungenLaden() {
     try {
@@ -244,10 +251,13 @@ export const useAva = create<AvaZustand>((set, get) => ({
       if (!r) throw new Error(`${datei.pfad}: nicht gefunden`);
       if (datei.format === 'aslv') {
         const g = aslvLesen(r.daten);
-        set({ lv: { gewerk, datei, format: 'aslv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], programmVersion: g.programmVersion }, auswahl: null, markierung: [] });
+        // Nachträge kann die .aslv nicht halten: sie stehen in der Projektdatei
+        const nachtraege = nachtraegeVon(projekt.ava.nachtraege, gewerk, datei.pfad);
+        const lv = nachtraege.length && !g.lv.nachtraege.length ? { ...g.lv, nachtraege } : g.lv;
+        set({ vertragFrei: false, lv: { gewerk, datei, format: 'aslv', bytes: r.daten, stand: r.stand, lv, basis: lv, verlauf: [], zukunft: [], programmVersion: g.programmVersion }, auswahl: null, markierung: [] });
       } else {
         const g = eigenLesen(r.daten);
-        set({ lv: { gewerk, datei, format: 'oalv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], roh: g.roh }, auswahl: null, markierung: [] });
+        set({ vertragFrei: false, lv: { gewerk, datei, format: 'oalv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], roh: g.roh }, auswahl: null, markierung: [] });
       }
     } finally {
       set({ busy: null });
@@ -256,11 +266,18 @@ export const useAva = create<AvaZustand>((set, get) => ({
   lvSchliessen: () => set({ lv: null, auswahl: null, markierung: [] }),
   lvAendern(f) {
     const o = get().lv;
-    if (!o) return;
+    if (!o) return false;
     const neu = f(o.lv);
-    if (neu === o.lv) return;
+    if (neu === o.lv) return true;
+    const grund = get().vertragFrei ? null : vertragsAenderung(o.lv, neu);
+    if (grund) {
+      void meldung('Auftrags-LV festgeschrieben', `${grund}. ${VERTRAG_HINWEIS} Für eine Korrektur lässt sich die Festschreibung im LV aufheben.`);
+      return false;
+    }
     set({ lv: { ...o, lv: neu, verlauf: [...o.verlauf.slice(-199), o.lv], zukunft: [] } });
+    return true;
   },
+  setVertragFrei: (vertragFrei) => set({ vertragFrei }),
   lvRueckgaengig() {
     const o = get().lv;
     if (!o?.verlauf.length) return;
@@ -277,6 +294,10 @@ export const useAva = create<AvaZustand>((set, get) => ({
         const { fs, projekt, lv } = get();
         if (!projekt || !lv) return false;
         const daten = lv.format === 'aslv' ? aslvSchreiben(lv.bytes, lv.lv) : eigenSchreiben(lv.lv, lv.roh);
+        // Nachträge einer .aslv zuerst in die Projektdatei: scheitert das, bleibt die LV-Datei unverändert und ein
+        // neuer Versuch schreibt beides (umgekehrt hinge das LV am geänderten Stand der Datei fest)
+        if (lv.format === 'aslv' && JSON.stringify(nachtraegeVon(projekt.ava.nachtraege, lv.gewerk, lv.datei.pfad)) !== JSON.stringify(lv.lv.nachtraege))
+          await get().avaAendern((a) => ({ ...a, nachtraege: nachtraegeSetzen(a.nachtraege, lv.gewerk, lv.datei.pfad, lv.lv.nachtraege) }));
         if (daten !== lv.bytes) await fs.ersetzen(projekt.ordner, lv.datei.pfad, daten, lv.stand);
         const r = await fs.lies(projekt.ordner, lv.datei.pfad);
         const aktuell = get().lv;

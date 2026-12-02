@@ -164,6 +164,8 @@ export interface AvaProjekt {
   aufmasse?: Aufmass[];
   /** Öffnungstermin, Angaben der Bieter und Vergabevorschlag je LV-Datei (lv/vergabe.ts; roh, gelesen mit `vergabeVon`) */
   vergaben?: unknown[];
+  /** Nachträge je LV-Datei im Format .aslv, das sie nicht halten kann (lv/vertrag.ts; roh, gelesen mit `nachtraegeVon`) */
+  nachtraege?: unknown[];
 }
 
 export const leeresAvaProjekt = (): AvaProjekt => ({ gewerke: {}, rechnungen: [], beteiligte: [], bautagebuch: [], protokolle: [], maengel: [], notizen: [] });

@@ -14,6 +14,7 @@ import { zeilenVon } from './LvEditor';
 import { PreisspiegelDruck } from './PreisspiegelDruck';
 import { angebotEinlesen } from './Gaeb';
 import { NiederschriftDruck, VergabeAnsicht, VergabevorschlagDruck } from './Vergabe';
+import { useVertragGesperrt } from './Vertrag';
 
 type Modus = 'spiegel' | 'erfassen' | 'vergabe';
 type DruckArt = 'spiegel' | 'niederschrift' | 'vorschlag';
@@ -23,6 +24,9 @@ export function Angebote() {
   const offen = useAva((s) => s.lv)!;
   const lv = offen.lv;
   const [modus, setModus] = useState<Modus>('spiegel');
+  /** festgeschriebene Positionen: Preise des Auftragnehmers nur zur Anzeige, ebenso sein Nachlass */
+  const gesperrt = useVertragGesperrt();
+  const anFest = (id: number) => lv.auftrag?.bieterId === id && gesperrt.size > 0;
   const [bieterId, setBieterId] = useState<number>(() => lv.bieter.find((b) => b.id !== 0)?.id ?? 0);
   const [druck, setDruck] = useState<DruckArt | null>(null);
   const [nurAuffaellige, setNurAuffaellige] = useState(false);
@@ -211,7 +215,7 @@ export function Angebote() {
                     <td className="num">
                       {x.id !== 0 && (
                         <span className="ava-prozent">
-                          <ZahlEingabe label={`Nachlass in Prozent, ${x.name}`} wert={x.nachlass ? -x.nachlass : null} onChange={(n) => bieterSetzen(x.id, { nachlass: n ? -Math.abs(n) : undefined })} title="Nachlass in Prozent (z. B. 3 für 3 %)" placeholder="0" />
+                          <ZahlEingabe label={`Nachlass in Prozent, ${x.name}`} wert={x.nachlass ? -x.nachlass : null} nurLesen={anFest(x.id)} onChange={(n) => bieterSetzen(x.id, { nachlass: n ? -Math.abs(n) : undefined })} title="Nachlass in Prozent (z. B. 3 für 3 %)" placeholder="0" />
                           <span aria-hidden="true">%</span>
                         </span>
                       )}
@@ -304,6 +308,7 @@ export function Angebote() {
                           wert={ep}
                           stellen={2}
                           label={`EP ${z.oz}`}
+                          nurLesen={anFest(bieterId) && gesperrt.has(el.id)}
                           onChange={(n) => preisSetzen(el, bieterId, n)}
                           onEnter={() => {
                             const naechste = document.querySelectorAll<HTMLInputElement>('.ava-erfassen-tabelle input.zelle');

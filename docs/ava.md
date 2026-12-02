@@ -122,9 +122,11 @@ des Felds). Beim Betreten öffnet sich das aktuellste LV. Wer mit ungespeicherte
 oder Projekt wechselt, wird gefragt. Die Tabs lassen sich mit ←/→ wechseln; bei schmalem Fenster tragen sie
 kurze Namen (LV, Angebote, Auftrag, Aufmaß, Rechnungen, Dateien).
 
-Was eine LV-Datei (.aslv) nicht aufnehmen kann – Nachträge, Auftragsdatum, Bieter gewertet/ausgeschlossen,
+Was eine LV-Datei (.aslv) nicht aufnehmen kann – Auftragsdatum, Bieter gewertet/ausgeschlossen,
 Angebotsdatum, Preisanteile, Grund-, Wahl- und Zulagepositionen –, ist bei einer .aslv gesperrt und mit dem
 Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.oalv) möglich“ gekennzeichnet.
+Nachträge (Nummer, Bezeichnung, Datum, Status, Betrag) einer .aslv stehen in der Projektdatei (`ava.nachtraege`)
+und kommen beim Öffnen wieder ins LV; ihre Positionen stehen in der LV-Datei.
 
 **Leistungsverzeichnis**
 
@@ -302,12 +304,30 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 
 **Auftrag & Nachträge**
 
-- Vergabe an einen Bieter vermerken (Spalte „Vergabe“ in der Rangfolge; den Auftrag erteilt der Bauherr), Auftragsdatum, Auftragssumme netto (leer = Angebot nach
+- Vergabe an einen Bieter vermerken (Spalte „Vergabe“ in der Rangfolge; den Auftrag erteilt der Auftraggeber), Auftragsdatum, Auftragssumme netto (leer = Angebot nach
   Nachlass), brutto. **„In die Kostenkontrolle übernehmen …“** trägt den Auftrag als neue Zeile in den
   Kostenanschlag des Gewerkblatts ein (und den Auftragnehmer, falls er fehlt) – nach einer Rückfrage, die sagt,
   wo.
 - Nachträge mit Nummer, Bezeichnung, Datum, Status (angeboten, beauftragt, abgelehnt) und Betrag (leer = Summe
   der Positionen mit dieser Nachtragsnummer); beauftragte lassen sich ebenso in den Kostenanschlag übernehmen.
+  Einen Nachtrag gibt es erst nach der Vergabe. **„+ Position“** legt eine Position des Nachtrags im LV an – im
+  Abschnitt „Nachtrag n: Bezeichnung“ am Ende des LV (wird angelegt; ohne Abschnitte am Ende) – und zeigt sie dort.
+  **„Prüfen“** klappt die Nachtragsprüfung auf: je Position Menge, Einheitspreis und Gesamtbetrag laut Angebot des
+  Auftragnehmers gegen den geprüften Preis, mit Differenz und Summen netto und brutto (ein vertraglich vereinbarter Nachlass ist nicht abgezogen). Beide Preise
+  lassen sich dort erfassen; der geprüfte ist der Kostenansatz der Nachtragsposition (im LV „EP geprüft
+  (Nachtrag)“), der angebotene ist mit der Beauftragung festgeschrieben. **„Prüfung drucken …“** gibt die Prüfung auf
+  A4 hoch aus, mit Unterschriften „Der Höhe nach geprüft (Planung)“ und „Anerkannt (Auftraggeber)“; die Prüfung dem Grunde nach
+  (Anordnung, Anspruchsgrundlage nach § 2 Abs. 5, 6, 8 VOB/B bzw. §§ 650b, 650c BGB) ist nicht Gegenstand des Blatts.
+- **Auftrags-LV festgeschrieben:** Mit der Vergabe gelten die Positionen des Auftrags und beauftragter Nachträge als
+  Vertrag. Ordnungszahl, Kurz- und Langtext, LV-Menge (Vordersatz), Einheit, Art, Nachtragsnummer und der Preis des Auftragnehmers
+  dieser Positionen sowie sein Nachlass lassen sich nicht mehr ändern, die Positionen nicht entfernen; neue Positionen
+  nur mit Nachtragsnummer (`lv/vertrag.ts`, geprüft bei jeder Änderung im Store). Die Felder zeigen die Angaben nur an,
+  über dem LV steht ein Hinweis. Frei bleiben Kostenansatz, Kostengruppe, angebotene Nachträge und alles außerhalb
+  der Positionen. Für die Korrektur eines Fehlers hebt „Für Korrektur freigeben …“ (nach Rückfrage) die
+  Festschreibung bis zum nächsten Öffnen des LV auf; die Vergabe zu ändern oder aufzuheben und eine Beauftragung
+  zurückzunehmen fragt ebenfalls nach. Abweichende Mengen sind kein Nachtrag: Abgerechnet wird nach Aufmaß, die
+  LV-Menge bleibt der Vordersatz (§ 2 Abs. 3 VOB/B); „Neu nummerieren“ und „Ermittelte Mengen ins LV übernehmen“
+  sind nach der Vergabe gesperrt.
 - Stand der Kostenkontrolle für das Gewerk (Aufträge A1 …, Kostenanschlag) mit Hinweis, wenn er von der
   Auftragssumme im LV abweicht.
 - Auftragnehmer & Zahlung: Firma, Ansprechpartner, E-Mail, Telefon, und wer die Rechnungen zahlt (für die
@@ -576,11 +596,11 @@ geändert haben. Neue Elemente bekommen den Aufbau des Originals, eine neue ID, 
 Kennung wie „APNSBVTNVFOUTUCD“; geänderte Elemente ein neues ChangeDate. Komprimiert wird mit zlib (fflate).
 Gesamtbeträge werden wie in der App gerechnet (kaufmännisch auf Cent, Brutto = Netto + USt je auf Cent).
 
-**Was eine LV-Datei nicht aufnimmt** (`ASLV_NICHT_GESPEICHERT` in `format/aslv.ts`): Nachträge (Titel, Status,
-Betrag), Auftragsdatum und -bemerkung, Status „ausgeschlossen“, Angebotsdatum, Anschrift, Skonto, Bemerkung und
+**Was eine LV-Datei nicht aufnimmt** (`ASLV_NICHT_GESPEICHERT` in `format/aslv.ts`): Auftragsdatum und -bemerkung, Status „ausgeschlossen“, Angebotsdatum, Anschrift, Skonto, Bemerkung und
 Kontakt der Bieter, geänderte Preisanteile, Grund-, Wahl- und Zulagepositionen. Für diese Angaben ist im Format kein
 bekanntes Feld vorhanden; beim Speichern als `.aslv` gehen sie verloren (`aslvVerluste` meldet, welche geändert
 sind). Die Oberfläche sperrt bzw. kennzeichnet sie bei LV-Dateien; voll speicherbar sind sie im eigenen Format.
+Nachträge (Titel, Status, Datum, Betrag) speichert FABRIO bei einer LV-Datei in der Projektdatei (`ava.nachtraege`).
 
 ### Projektdatei des Originalprogramms (`.asproj`)
 
@@ -629,7 +649,8 @@ Zahler, Kostengruppe), `rechnungen` (Prüfungen: Gewerk, Nummer, Art, laufende N
 Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`, `aufmasse` (je Gewerk und LV-Datei die
 Abrechnungsstände mit Nummer, Bezeichnung, Datum, Schlussrechnung und die Aufmaßzeilen mit OZ, Stand, Ort und
 Rechenansatz), `vergaben` (je Gewerk und LV-Datei Öffnungstermin, je Bieter Eingang, Endbetrag laut Angebot,
-Nebenangebote, Anschrift, Kontakt, Bemerkung sowie der Vergabevorschlag). Geändert wird
+Nebenangebote, Anschrift, Kontakt, Bemerkung sowie der Vergabevorschlag), `nachtraege` (je Gewerk und LV-Datei im
+Format `.aslv` die Nachträge mit Nummer, Bezeichnung, Datum, Status und Betrag). Geändert wird
 immer auf dem frisch gelesenen Stand der Datei (`avaDaten.ts`), damit Änderungen anderer Apps erhalten bleiben;
 Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines Kollegen), bleiben erhalten.
 
@@ -641,6 +662,7 @@ Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines 
 | `format/rtf.ts` | RTF lesen (Absätze, Auszeichnung, Listen, `\'xx`, `\u`) und im Stil des Originals schreiben |
 | `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts` | Dateiformate |
 | `lv/modell.ts`, `lv/rechnen.ts`, `lv/textbibliothek.ts` | LV-Modell, Summen, Preisspiegel, Rangfolge, Vorlagetexte |
+| `lv/vergabe.ts`, `lv/vertrag.ts` | Öffnung, rechnerische Prüfung, Vergabevorschlag; festgeschriebenes Auftrags-LV, Nachtragspositionen und -prüfung |
 | `abrechnung/kostenkontrolle.ts`, `aggregat.ts`, `ablauf.ts`, `pruefung.ts`, `benennung.ts`, `deckblatt.ts`, `mail.ts` | Kostenkontrolle, Zusammenführung, Prüfablauf, Rechnung, Dateinamen, Deckblatt (pdf-lib), .eml |
 | `bauleitung/mails.ts`, `berichte.ts`, `pdfDokument.ts`, `wetter.ts` | .eml/.msg lesen, PDFs der Bauleitung, Wetter |
 | `projekt.ts`, `avaDaten.ts`, `einstellungen.ts`, `dateien.ts`, `store.ts` | Projektstruktur, Abschnitt `ava`, Einstellungen, Dateizugriff, Zustand |
@@ -690,7 +712,8 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 - **Aufmaß:** Rechenansätze mit Zahlen und Grundrechenarten; die Formelnummern der REB 23.003 und der Austausch als
   GAEB X31 fehlen noch, ebenso ein gedrucktes Aufmaßblatt.
 - **Nachträge in der LV-Datei:** Nachtragspositionen tragen ihre Nummer (CONo); eigene Order-Einträge je Nachtrag
-  werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist.
+  werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist. Bis dahin stehen die Nachträge selbst in
+  der Projektdatei.
 - **Grund-, Wahl- und Zulagepositionen** gibt es nur im eigenen Format; ihre Kennzeichnung in der LV-Datei ist
   unbekannt.
 - **Deckblatt:** mit dem Briefbogen des Büros abgleichen (Lage der Felder); die Excel-Vorlage der
