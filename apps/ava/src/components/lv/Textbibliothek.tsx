@@ -3,6 +3,7 @@ import { eingabeAbschliessen } from '@core/platform/eingabe';
 import { Modal } from '@core/ui/Dialog';
 import { MenueKnopf, zeigeMenue, type MenuePunkt } from '@core/ui/Menue';
 import { bestaetigen, frageText, meldung } from '@core/ui/Rueckfrage';
+import { Symbol } from '@core/ui/Symbol';
 import { alsText } from '../../format/rtf';
 import type { Hinweis, Lv, Position } from '../../lv/modell';
 import type { VorlagenArt, Vorlagetext } from '../../lv/textbibliothek';
@@ -72,7 +73,8 @@ export function Textbibliothek({
 }) {
   const [liste, setListe] = useState<Vorlagetext[] | null>(null);
   const [suche, setSuche] = useState('');
-  const [gruppe, setGruppe] = useState('');
+  /** gewählte Gruppe; `null` = alle Gruppen (eine leere Gruppe „“ gibt es bei Altdaten) */
+  const [gruppe, setGruppe] = useState<string | null>(null);
   const [art, setArt] = useState<VorlagenArt | ''>(startArt);
   const [auswahl, setAuswahl] = useState<string[]>([]);
   /** Anfang (Anker) und bewegtes Ende (Fokus) der Auswahl */
@@ -105,20 +107,44 @@ export function Textbibliothek({
   };
 
   const schliessen = () => {
-    // laufende Eingabe (Kurztext, Langtext …) zuerst übernehmen
+    // laufende Eingabe (Kurztext, Langtext …) zuerst übernehmen – ihr Schreibvorgang reiht sich vor dem folgenden ein
     eingabeAbschliessen();
-    const leer = (liste ?? []).filter((x) => angelegt.current.includes(x.id) && !x.kurztext.trim() && !alsText(x.langtext).trim()).map((x) => x.id);
-    if (leer.length) void vorlagenAendern((alt) => vorlagenEntfernen(alt, leer)).catch(() => undefined);
+    // leer gebliebene neue Vorlagen erst im Schreibvorgang bestimmen: erst dann ist die gerade übernommene Eingabe drin
+    const neue = angelegt.current;
+    if (neue.length)
+      void vorlagenAendern((alt) =>
+        vorlagenEntfernen(
+          alt,
+          alt.filter((x) => neue.includes(x.id) && !x.kurztext.trim() && !alsText(x.langtext).trim()).map((x) => x.id),
+        ),
+      ).catch(() => undefined);
     onClose();
   };
 
   const gruppen = useMemo(() => vorlagenGruppen(liste ?? [], leereGruppen), [liste, leereGruppen]);
   const gruppenNamen = useMemo(() => gruppen.map((g) => g.name), [gruppen]);
   const welcheArten = art ? [art] : arten;
-  const treffer = useMemo(() => vorlagenSortiert(vorlagenSuchen(liste ?? [], suche, gruppe || undefined, welcheArten)), [liste, suche, gruppe, welcheArten]);
-  const gewaehlt = treffer.filter((x) => auswahl.includes(x.id));
-  const markiert = gewaehlt.length ? gewaehlt : treffer.slice(0, 1);
+  /** Treffer von Suche und Filtern – gewählte Vorlagen bleiben dabei, auch wenn eine Änderung sie aus dem Filter nimmt
+   *  (sonst spränge der Editor auf eine andere Vorlage); ein Wechsel von Suche oder Filter setzt die Auswahl zurück */
+  const treffer = useMemo(() => {
+    const t = vorlagenSuchen(liste ?? [], suche, gruppe ?? undefined, welcheArten);
+    const dazu = (liste ?? []).filter((x) => auswahl.includes(x.id) && !t.includes(x));
+    return vorlagenSortiert([...t, ...dazu]);
+  }, [liste, suche, gruppe, welcheArten, auswahl]);
+  const markiert = treffer.filter((x) => auswahl.includes(x.id));
   const v = markiert.length === 1 ? markiert[0] : null;
+  // ohne Auswahl die erste Vorlage wählen (sichtbar und verbindlich – Entf und Strg wirken nur auf die Auswahl)
+  useEffect(() => {
+    if (!markiert.length && treffer.length) {
+      setAuswahl([treffer[0].id]);
+      anker.current = fokus.current = treffer[0].id;
+    }
+  }, [markiert.length, treffer]);
+  const filtern = (f: () => void) => {
+    f();
+    setAuswahl([]);
+  };
+  const gruppeWaehlen = (g: string | null) => gruppe !== g && filtern(() => setGruppe(g));
 
   /** Mehrfachauswahl wie im Dateimanager: Klick wählt, Strg+Klick schaltet um, Umschalt erweitert vom Anker bis hier */
   const bereich = (von: string | null, bis: string) => {
@@ -130,7 +156,7 @@ export function Textbibliothek({
     fokus.current = id;
     if (e?.shiftKey && anker.current) return setAuswahl(bereich(anker.current, id));
     anker.current = id;
-    if (e?.ctrlKey || e?.metaKey) setAuswahl(markiert.some((x) => x.id === id) ? markiert.filter((x) => x.id !== id).map((x) => x.id) : [...markiert.map((x) => x.id), id]);
+    if (e?.ctrlKey || e?.metaKey) setAuswahl(auswahl.includes(id) ? auswahl.filter((x) => x !== id) : [...auswahl, id]);
     else setAuswahl([id]);
   };
   const zeigen = (id: string) => requestAnimationFrame(() => document.getElementById(`ava-vorlage-${id}`)?.scrollIntoView({ block: 'nearest' }));
@@ -147,7 +173,7 @@ export function Textbibliothek({
   /** neue, leere Vorlage – in der gewählten Gruppe, sonst der zuletzt benutzten */
   const anlegen = (a: VorlagenArt) => {
     const zuletzt = zuletztGruppe();
-    void anlegenIn(a, gruppe || (zuletzt && gruppenNamen.includes(zuletzt) ? zuletzt : gruppenNamen[0]) || 'Allgemein');
+    void anlegenIn(a, gruppe ?? (zuletzt && gruppenNamen.includes(zuletzt) ? zuletzt : gruppenNamen[0]) ?? 'Allgemein');
   };
   const anlegenIn = async (a: VorlagenArt, g: string) => {
     const neu = neueVorlage(a, g);
@@ -204,10 +230,17 @@ export function Textbibliothek({
   // ---------- Gruppen ----------
 
   const gruppeAnlegen = async () => {
-    const name = (await frageText('Neue Gruppe', '', 'Anlegen', 'Name der Gruppe, z. B. ein Gewerk („Fliesenarbeiten“) oder ein Thema („Allgemeine Vorbemerkungen“).'))?.trim();
+    const name = (
+      await frageText(
+        'Neue Gruppe',
+        '',
+        'Anlegen',
+        'Name der Gruppe, z. B. ein Gewerk („Fliesenarbeiten“) oder ein Thema („Allgemeine Vorbemerkungen“). Die Gruppe bleibt erhalten, sobald sie eine Vorlage enthält.',
+      )
+    )?.trim();
     if (!name) return;
     if (!gruppenNamen.includes(name)) setLeereGruppen((l) => [...l, name]);
-    setGruppe(name);
+    gruppeWaehlen(name);
   };
 
   const gruppeNeuBenennen = async (alt: string) => {
@@ -236,12 +269,12 @@ export function Textbibliothek({
       return;
     setLeereGruppen((l) => l.filter((x) => x !== name));
     if (n && !(await schreiben((alt) => alt.filter((x) => x.gruppe !== name), 'Gruppe nicht gelöscht'))) return;
-    if (gruppe === name) setGruppe('');
+    if (gruppe === name) gruppeWaehlen(null);
   };
 
   const gruppenPunkte = (name: string): MenuePunkt[] => [
     { text: 'Umbenennen …', aktion: () => void gruppeNeuBenennen(name) },
-    { text: 'Neue Vorlage hier', unter: arten.map((a) => ({ text: VORLAGEN_ART_NAME[a], aktion: () => (setGruppe(name), void anlegenIn(a, name)) })) },
+    { text: 'Neue Vorlage hier', unter: arten.map((a) => ({ text: VORLAGEN_ART_NAME[a], aktion: () => (gruppeWaehlen(name), void anlegenIn(a, name)) })) },
     { trenner: true },
     { text: 'Gruppe löschen …', gefahr: true, aktion: () => void gruppeLoeschen(name) },
   ];
@@ -266,7 +299,7 @@ export function Textbibliothek({
       zahl(neue.filter((x) => vorlagenArt(x) === 'hinweis').length, 'Hinweis', 'Hinweise'),
     ].filter(Boolean);
     const aufzaehlung = teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}` : teile[0];
-    if (neue.length) setGruppe(g);
+    if (neue.length) gruppeWaehlen(g);
     await meldung(
       'Vorlagetexte ergänzt',
       neue.length ? `${aufzaehlung} aus „${lv.lv.kopf.bezeichnung}“ in die Gruppe „${g}“ übernommen.` : 'Alle Positionen, Vorbemerkungen und Hinweise dieses LV stehen schon in den Vorlagetexten.',
@@ -343,16 +376,42 @@ export function Textbibliothek({
     }
   };
 
+  /** Gruppenliste: ↑/↓, Pos1/Ende wählen; F2 umbenennen, Entf löschen, Kontextmenütaste */
+  const gruppenTasten = (e: React.KeyboardEvent) => {
+    const eintraege: (string | null)[] = [null, ...gruppenNamen];
+    const i = eintraege.indexOf(gruppe);
+    const n = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? eintraege.length - 1 : null;
+    if (n !== null) {
+      e.preventDefault();
+      const ziel = Math.max(0, Math.min(eintraege.length - 1, n));
+      gruppeWaehlen(eintraege[ziel]);
+      requestAnimationFrame(() => document.getElementById(`ava-gruppe-${ziel}`)?.scrollIntoView({ block: 'nearest' }));
+    } else if (gruppe !== null && e.key === 'F2') {
+      e.preventDefault();
+      void gruppeNeuBenennen(gruppe);
+    } else if (gruppe !== null && e.key === 'Delete') {
+      e.preventDefault();
+      void gruppeLoeschen(gruppe);
+    } else if (gruppe !== null && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+      const el = document.getElementById(`ava-gruppe-${i}`);
+      if (!el) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zeigeMenue(new MouseEvent('contextmenu', { clientX: r.left + 12, clientY: r.top + Math.min(r.height, 24) }), gruppenPunkte(gruppe), gruppe || '(ohne Gruppe)');
+    }
+  };
+
   /** Vorlagen per Ziehen in eine Gruppe verschieben */
   const ziehen = useRef<string[] | null>(null);
 
   /** Leere Liste: „Keine Treffer“ nur, wenn Suche oder Filter etwas wegnehmen, sonst sagen, wie Vorlagen entstehen */
   const leerText = () => {
-    if (gruppe && !(liste ?? []).some((x) => x.gruppe === gruppe)) return `Die Gruppe „${gruppe}“ ist noch leer – „Neu“ legt hier eine Vorlage an, oder Vorlagen aus der Liste hierher ziehen.`;
-    if (vorlagenSuchen(liste ?? [], '', gruppe || undefined, welcheArten).length) return 'Keine Treffer.';
+    if (gruppe !== null && !(liste ?? []).some((x) => x.gruppe === gruppe))
+      return `Die Gruppe „${gruppe}“ ist noch leer – „Hinzufügen“ legt hier eine Vorlage an, oder Vorlagen aus der Liste hierher ziehen. Leer bleibt sie nur bis zum Schließen.`;
+    if (vorlagenSuchen(liste ?? [], '', gruppe ?? undefined, welcheArten).length) return 'Keine Treffer.';
     if (liste?.length || welcheArten.every((a) => a !== 'position'))
-      return `Noch keine Vorlagen für ${welcheArten.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – mit „Neu“ anlegen, im Eigenschaftsbereich „Als Vorlage speichern …“ oder „Aus diesem LV übernehmen …“.`;
-    return 'Noch keine Vorlagetexte – mit „Neu“ anlegen, „Aus diesem LV übernehmen …“ oder im Eigenschaftsbereich „Als Vorlage speichern …“.';
+      return `Noch keine Vorlagen für ${welcheArten.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – mit „Hinzufügen“ anlegen, im Eigenschaftsbereich „Als Vorlage speichern …“ oder „Aus diesem LV übernehmen …“.`;
+    return 'Noch keine Vorlagetexte – mit „Hinzufügen“ anlegen, „Aus diesem LV übernehmen …“ oder im Eigenschaftsbereich „Als Vorlage speichern …“.';
   };
 
   /** Art-Marke in der Liste nur, wenn mehrere Arten gemischt erscheinen */
@@ -361,7 +420,7 @@ export function Textbibliothek({
   const zaehlen = (g: string) => vorlagenSuchen(liste ?? [], '', g, welcheArten).length;
 
   return (
-    <Modal kopf titel="Vorlagetexte" onClose={schliessen} breit className="ava-bibliothek">
+    <Modal kopf titel="Vorlagetexte" onClose={schliessen} tabelle className="ava-bibliothek">
       <div className="ava-bib-filter">
         <input
           autoFocus
@@ -371,12 +430,22 @@ export function Textbibliothek({
           aria-controls="ava-vorlagen"
           aria-activedescendant={v ? `ava-vorlage-${v.id}` : undefined}
           value={suche}
-          onChange={(e) => setSuche(e.target.value)}
+          onChange={(e) => {
+            const t = e.target.value;
+            filtern(() => setSuche(t));
+          }}
           onKeyDown={suchTasten}
         />
         {arten.length > 1 && (
-          <select value={art} onChange={(e) => setArt(e.target.value as VorlagenArt | '')} aria-label="Art">
-            <option value="">alle Arten</option>
+          <select
+            value={art}
+            onChange={(e) => {
+              const a = e.target.value as VorlagenArt | '';
+              filtern(() => setArt(a));
+            }}
+            aria-label="Art"
+          >
+            <option value="">Alle Arten</option>
             {arten.map((a) => (
               <option key={a} value={a}>
                 {VORLAGEN_ART_MEHRZAHL[a]}
@@ -387,9 +456,9 @@ export function Textbibliothek({
         <MenueKnopf
           punkte={() => arten.map((a) => ({ text: VORLAGEN_ART_NAME[a], aktion: () => void anlegen(a) }))}
           title={`Neue, leere Vorlage${gruppe ? ` in der Gruppe „${gruppe}“` : ''} anlegen`}
-          name="Neue Vorlage"
+          name="Vorlage hinzufügen"
         >
-          Neu
+          <Symbol name="plus" /> Hinzufügen
         </MenueKnopf>
         {lv && (
           <button onClick={() => setDialog({ art: 'ausLv' })} title="Alle Positionen, Vorbemerkungen und Hinweise des geöffneten LV als Vorlagen aufnehmen (gleiche Texte nur einmal)">
@@ -399,22 +468,29 @@ export function Textbibliothek({
       </div>
       <div className="ava-bib-koerper">
         <div className="ava-bib-gruppen">
-          <ul className="list" role="listbox" aria-label="Gruppen">
-            <li role="option" aria-selected={!gruppe} className={!gruppe ? 'active' : ''} tabIndex={-1} onClick={() => setGruppe('')}>
+          <ul
+            className="list"
+            role="listbox"
+            aria-label="Gruppen – F2 umbenennen, Entf löschen"
+            tabIndex={0}
+            aria-activedescendant={`ava-gruppe-${gruppe === null ? 0 : gruppenNamen.indexOf(gruppe) + 1}`}
+            onKeyDown={gruppenTasten}
+          >
+            <li id="ava-gruppe-0" role="option" aria-selected={gruppe === null} className={gruppe === null ? 'active' : ''} onClick={() => gruppeWaehlen(null)}>
               <span>Alle Gruppen</span>
               <span className="muted small-text num">{gesamt}</span>
             </li>
-            {gruppen.map((g) => (
+            {gruppen.map((g, i) => (
               <li
                 key={g.name}
+                id={`ava-gruppe-${i + 1}`}
                 role="option"
                 aria-selected={gruppe === g.name}
                 className={gruppe === g.name ? 'active' : ''}
-                tabIndex={-1}
                 title={g.name}
-                onClick={() => setGruppe(g.name)}
+                onClick={() => gruppeWaehlen(g.name)}
                 onDoubleClick={() => void gruppeNeuBenennen(g.name)}
-                onContextMenu={(e) => (setGruppe(g.name), zeigeMenue(e, gruppenPunkte(g.name), g.name))}
+                onContextMenu={(e) => (gruppeWaehlen(g.name), zeigeMenue(e, gruppenPunkte(g.name), g.name || '(ohne Gruppe)'))}
                 onDragOver={(e) => ziehen.current && (e.preventDefault(), e.currentTarget.classList.add('ziel'))}
                 onDragLeave={(e) => e.currentTarget.classList.remove('ziel')}
                 onDrop={(e) => {
@@ -435,23 +511,32 @@ export function Textbibliothek({
             </button>
             <button
               className="small"
-              disabled={!gruppe}
-              onClick={() => void gruppeNeuBenennen(gruppe)}
-              title={gruppe ? `Gruppe „${gruppe}“ umbenennen (alle Vorlagen darin)` : 'Erst eine Gruppe wählen'}
+              disabled={gruppe === null}
+              onClick={() => gruppe !== null && void gruppeNeuBenennen(gruppe)}
+              title={gruppe !== null ? `Gruppe „${gruppe}“ umbenennen (alle Vorlagen darin; F2)` : 'Erst eine Gruppe wählen'}
             >
               Umbenennen …
             </button>
             <button
               className="small danger"
-              disabled={!gruppe}
-              onClick={() => void gruppeLoeschen(gruppe)}
-              title={gruppe ? `Gruppe „${gruppe}“ mit ihren Vorlagen löschen` : 'Erst eine Gruppe wählen'}
+              disabled={gruppe === null}
+              onClick={() => gruppe !== null && void gruppeLoeschen(gruppe)}
+              title={gruppe !== null ? `Gruppe „${gruppe}“ mit ihren Vorlagen löschen (Entf)` : 'Erst eine Gruppe wählen'}
             >
               Löschen …
             </button>
           </div>
         </div>
-        <ul className="list ava-bib-liste" id="ava-vorlagen" role="listbox" aria-multiselectable="true" aria-label="Vorlagetexte – Strg/Umschalt für mehrere" tabIndex={0} onKeyDown={listenTasten}>
+        <ul
+          className="list ava-bib-liste"
+          id="ava-vorlagen"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="Vorlagetexte – Strg/Umschalt für mehrere"
+          aria-activedescendant={markiert.length ? `ava-vorlage-${fokus.current && markiert.some((x) => x.id === fokus.current) ? fokus.current : markiert[0].id}` : undefined}
+          tabIndex={0}
+          onKeyDown={listenTasten}
+        >
           {liste === null && <li className="muted">Wird gelesen …</li>}
           {liste && !treffer.length && <li className="muted">{leerText()}</li>}
           {treffer.map((x) => (
@@ -460,7 +545,7 @@ export function Textbibliothek({
               id={`ava-vorlage-${x.id}`}
               role="option"
               aria-selected={markiert.includes(x)}
-              className={markiert.includes(x) ? 'active' : ''}
+              className={[markiert.includes(x) && 'active', markiert.length > 1 && fokus.current === x.id && 'fokus'].filter(Boolean).join(' ')}
               draggable
               onDragStart={(e) => {
                 ziehen.current = markiert.includes(x) ? markiert.map((m) => m.id) : [x.id];
@@ -469,7 +554,7 @@ export function Textbibliothek({
               }}
               onDragEnd={() => (ziehen.current = null)}
               onClick={(e) => waehlen(x.id, e)}
-              onDoubleClick={() => uebernehmen(x)}
+              onDoubleClick={() => (onUebernehmen ? uebernehmen(x) : kurztextFeld()?.focus())}
               onContextMenu={(e) => {
                 const xs = markiert.includes(x) ? markiert : [x];
                 if (!markiert.includes(x)) waehlen(x.id);
@@ -477,7 +562,7 @@ export function Textbibliothek({
               }}
             >
               <span className="muted small-text">
-                {!gruppe && x.gruppe}
+                {gruppe === null && x.gruppe}
                 {zeigeArt && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
                 {x.einheit && <span className="ava-bib-einheit">{x.einheit}</span>}
               </span>
@@ -487,7 +572,7 @@ export function Textbibliothek({
         </ul>
         <div className="ava-bib-vorschau">
           {v ? (
-            <VorlageEditor key={v.id} v={v} gruppen={gruppenNamen} aendern={(p) => aendern(v.id, p)} />
+            <VorlageEditor key={v.id} v={v} gruppen={gruppenNamen} aendern={(p) => aendern(v.id, p)} zurListe={() => document.getElementById('ava-vorlagen')?.focus()} />
           ) : markiert.length > 1 ? (
             <div className="ava-bib-mehrere">
               <h3 className="ava-bib-titel">{anzahlText(markiert.length)} gewählt</h3>
@@ -499,26 +584,24 @@ export function Textbibliothek({
               </ul>
             </div>
           ) : (
-            <p className="muted">Eine Vorlage wählen – oder mit „Neu“ anlegen.</p>
+            <p className="muted">Eine Vorlage wählen – oder mit „Hinzufügen“ anlegen.</p>
           )}
         </div>
       </div>
       <div className="dialog-buttons ava-bib-knoepfe">
-        {markiert.length > 0 && (
-          <>
-            {v && (
-              <button onClick={() => void duplizieren(v)} title="Kopie dieser Vorlage anlegen (Strg+D)">
-                Duplizieren
-              </button>
-            )}
-            <button onClick={() => setDialog({ art: 'verschieben', ids: markiert.map((x) => x.id) })} title="In eine andere oder neue Gruppe verschieben (auch per Ziehen auf eine Gruppe)">
-              Verschieben nach …
-            </button>
-            <button className="danger" onClick={() => void entfernen(markiert)} title="Aus den Vorlagetexten des Büros entfernen (Entf)">
-              {markiert.length === 1 ? 'Entfernen' : `${anzahlText(markiert.length)} entfernen`}
-            </button>
-          </>
-        )}
+        <button disabled={!v} onClick={() => v && void duplizieren(v)} title={v ? 'Kopie dieser Vorlage anlegen (Strg+D)' : 'Nur mit genau einer gewählten Vorlage'}>
+          Duplizieren
+        </button>
+        <button
+          disabled={!markiert.length}
+          onClick={() => setDialog({ art: 'verschieben', ids: markiert.map((x) => x.id) })}
+          title="In eine andere oder neue Gruppe verschieben (auch per Ziehen auf eine Gruppe)"
+        >
+          Verschieben nach …
+        </button>
+        <button className="danger" disabled={!markiert.length} onClick={() => void entfernen(markiert)} title="Aus den Vorlagetexten des Büros entfernen (Entf)">
+          {markiert.length > 1 ? `${anzahlText(markiert.length)} entfernen` : 'Entfernen'}
+        </button>
         <span className="tb-spacer" />
         <button onClick={schliessen}>Schließen</button>
         {onUebernehmen && (
@@ -559,13 +642,24 @@ export function Textbibliothek({
 }
 
 /** rechte Seite: eine Vorlage bearbeiten (jedes Feld übernimmt beim Verlassen) */
-function VorlageEditor({ v, gruppen, aendern }: { v: Vorlagetext; gruppen: string[]; aendern: (p: Parameters<typeof vorlageAendern>[2]) => void }) {
+function VorlageEditor({ v, gruppen, aendern, zurListe }: { v: Vorlagetext; gruppen: string[]; aendern: (p: Parameters<typeof vorlageAendern>[2]) => void; zurListe: () => void }) {
   const a = vorlagenArt(v);
+  /** aus der Position wird eine Vorbemerkung bzw. ein Hinweis: Einheit, Kostengruppe und Richtpreis fallen weg – vorher fragen */
+  const artWechseln = async (neu: VorlagenArt) => {
+    const weg = [v.einheit && 'Einheit', v.kostengruppe && 'Kostengruppe', v.richtpreis !== undefined && 'Richtpreis'].filter(Boolean);
+    if (a === 'position' && neu !== 'position' && weg.length) {
+      const liste = weg.length > 1 ? `${weg.slice(0, -1).join(', ')} und ${weg[weg.length - 1]}` : weg[0];
+      const art = neu === 'hinweis' ? 'ein Hinweis' : 'eine Vorbemerkung';
+      if (!(await bestaetigen('Art ändern?', `Vorbemerkungen und Hinweise haben keine Einheit, Kostengruppe und keinen Richtpreis: ${liste} fallen weg, wenn die Vorlage ${art} wird.`, 'Ändern')))
+        return;
+    }
+    aendern({ art: neu });
+  };
   return (
     <div className="ava-bib-editor">
       <div className="feldraster buendig fuellend ava-feld-reihe">
         <Feld label="Art">
-          <select value={a} onChange={(e) => aendern({ art: e.target.value as VorlagenArt })}>
+          <select value={a} onChange={(e) => void artWechseln(e.target.value as VorlagenArt)}>
             {ALLE_ARTEN.map((x) => (
               <option key={x} value={x}>
                 {VORLAGEN_ART_NAME[x]}
@@ -599,9 +693,18 @@ function VorlageEditor({ v, gruppen, aendern }: { v: Vorlagetext; gruppen: strin
           </Feld>
         </div>
       )}
-      <div className="field">
+      {/* zweites Esc im Langtext verlässt nur das Feld (zurück zur Liste), der Dialog bleibt offen */}
+      <div
+        className="field"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).classList.contains('ava-langtext-flaeche')) {
+            e.preventDefault();
+            zurListe();
+          }
+        }}
+      >
         <span className="field-label">{a === 'position' ? 'Langtext' : 'Text'}</span>
-        <Langtext wert={v.langtext} onChange={(langtext) => aendern({ langtext })} />
+        <Langtext wert={v.langtext} onChange={(langtext) => aendern({ langtext })} zurueck="zur Liste" />
       </div>
       {v.geaendert && <p className="muted small-text">Zuletzt geändert am {datumKurz(v.geaendert)}</p>}
     </div>
@@ -624,14 +727,16 @@ export function AlsVorlageSpeichern({ el, lv, onClose, onGespeichert }: { el: Po
   const ok = async (gruppe: string, ersetzenJa: boolean) => {
     onClose();
     try {
+      let ersetzt: Vorlagetext | undefined;
       await vorlagenAendern((alt) => {
         const v = kandidat(gruppe);
-        // gleiche Vorlage im Schreibvorgang neu suchen (andere Arbeitsplätze können inzwischen geschrieben haben)
-        const ziel = ersetzenJa ? gleicheVorlage(alt, v) : undefined;
-        return ziel ? vorlageErsetzen(alt, ziel.id, { ...v, gruppe: ziel.gruppe }) : [...alt, v];
+        // gleiche Vorlage im Schreibvorgang neu suchen (ein anderer Arbeitsplatz kann sie inzwischen entfernt haben – dann neu)
+        ersetzt = ersetzenJa ? gleicheVorlage(alt, v) : undefined;
+        return ersetzt ? vorlageErsetzen(alt, ersetzt.id, { ...v, gruppe: ersetzt.gruppe }) : [...alt, v];
       });
-      zuletztGruppeMerken(gruppe);
-      onGespeichert?.(ersetzenJa ? `Vorlage „${el.kurztext}“ ersetzt.` : `Als Vorlage gespeichert (Gruppe „${gruppe}“).`);
+      const ziel = (ersetzt as Vorlagetext | undefined)?.gruppe ?? gruppe;
+      zuletztGruppeMerken(ziel);
+      onGespeichert?.(ersetzt ? `Vorlage „${el.kurztext}“ ersetzt (Gruppe „${ziel}“).` : `Als Vorlage gespeichert (Gruppe „${ziel}“).`);
     } catch (e) {
       await meldung('Vorlage nicht gespeichert', SCHREIBFEHLER, e);
     }

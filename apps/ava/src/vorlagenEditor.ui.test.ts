@@ -111,6 +111,8 @@ describe('Vorlagen-Editor', () => {
     await warte(() => [...bib().querySelectorAll('.ava-bib-gruppen li')].some((li) => li.textContent === 'Mauerwerk1'));
     // Art wechseln: aus der Position wird eine Vorbemerkung (ohne Einheit)
     await waehle(bib().querySelector<HTMLSelectElement>('.ava-bib-editor select')!, 'vorbemerkung');
+    await warte(() => document.querySelector('.modal.rf'));
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Ändern')!.click());
     l = await gespeichert((x) => x.find((v) => v.id === 't1')?.art === 'vorbemerkung');
     expect(l.find((v) => v.id === 't1')!.einheit).toBeUndefined();
   });
@@ -152,7 +154,7 @@ describe('Vorlagen-Editor', () => {
     await oeffnen();
     const gruppe = [...bib().querySelectorAll<HTMLElement>('.ava-bib-gruppen li')].find((li) => li.textContent === 'Allgemein1')!;
     await act(async () => gruppe.click());
-    const neuKnopf = [...bib().querySelectorAll<HTMLButtonElement>('.ava-bib-filter button')].find((b) => b.textContent?.trim().startsWith('Neu'))!;
+    const neuKnopf = [...bib().querySelectorAll<HTMLButtonElement>('.ava-bib-filter button')].find((b) => b.textContent?.trim().startsWith('Hinzufügen'))!;
     await act(async () => neuKnopf.click());
     await warte(() => menuePunkt('Hinweis'));
     await act(async () => menuePunkt('Hinweis')!.click());
@@ -177,5 +179,85 @@ describe('Vorlagen-Editor', () => {
     expect(l.map((v) => v.id)).toEqual(['t3']);
     await warte(() => document.querySelector('.ava-bib-gruppen li.active')?.textContent?.startsWith('Alle'));
     expect(document.querySelector('.ava-bib-gruppen li.active')!.textContent).toBe('Alle Gruppen1');
+  });
+
+  /** „Hinzufügen“ › Art */
+  const hinzufuegen = async (art: string) => {
+    const k = [...bib().querySelectorAll<HTMLButtonElement>('.ava-bib-filter button')].find((b) => b.textContent?.trim().startsWith('Hinzufügen'))!;
+    await act(async () => k.click());
+    await warte(() => menuePunkt(art));
+    await act(async () => menuePunkt(art)!.click());
+  };
+
+  it('Schließen direkt nach dem Tippen (ohne das Feld zu verlassen) behält die neue Vorlage', async () => {
+    await oeffnen();
+    await hinzufuegen('Position');
+    await gespeichert((x) => x.length === 4);
+    await warte(() => document.activeElement === bib().querySelector('[data-feld="vorlage-kurztext"]'));
+    const kurz = bib().querySelector<HTMLInputElement>('[data-feld="vorlage-kurztext"]')!;
+    act(() => kurz.focus());
+    act(() => tippe(kurz, 'Estrich CT-C25'));
+    await act(async () => bibKnopf('Schließen')!.click());
+    const l = await gespeichert((x) => x.some((v) => v.kurztext === 'Estrich CT-C25'));
+    expect(l.map((v) => v.kurztext)).toContain('Estrich CT-C25');
+    expect(l).toHaveLength(4);
+  });
+
+  it('Esc im Langtext: erstes gibt Tab frei, zweites verlässt das Feld zur Liste – der Dialog bleibt offen', async () => {
+    await oeffnen();
+    await act(async () => eintrag('t1')!.click());
+    const flaeche = bib().querySelector<HTMLElement>('.ava-bib-editor .ava-langtext-flaeche')!;
+    expect(bib().querySelector('.ava-bib-editor .field-hint[aria-live]')!.textContent).toContain('Zurück zur Liste: zweimal Esc.');
+    act(() => flaeche.focus());
+    const esc = () => act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await esc();
+    await esc();
+    expect(document.querySelector('.ava-bibliothek')).not.toBeNull();
+    expect(document.activeElement).toBe(document.getElementById('ava-vorlagen'));
+  });
+
+  it('Gruppenliste per Tastatur: ↓ wählt die nächste Gruppe, F2 benennt um; Vorlagen ohne Gruppe lassen sich filtern', async () => {
+    await vorlagenAendern((alt) => [...alt, { id: 't4', gruppe: '', kurztext: 'Altlast', langtext: [], geaendert: '' }]);
+    await oeffnen();
+    const gruppenListe = bib().querySelector<HTMLElement>('.ava-bib-gruppen [role="listbox"]')!;
+    expect(gruppenListe.tabIndex).toBe(0);
+    const taste = (key: string) => act(() => void gruppenListe.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+    await taste('ArrowDown');
+    // „(ohne Gruppe)“ steht alphabetisch vorn und ist ein eigener Filter
+    expect(bib().querySelector('.ava-bib-gruppen li.active')!.textContent).toBe('(ohne Gruppe)1');
+    expect(gruppenListe.getAttribute('aria-activedescendant')).toBe('ava-gruppe-1');
+    expect([...bib().querySelectorAll('#ava-vorlagen li')].map((li) => li.id)).toEqual(['ava-vorlage-t4']);
+    await taste('ArrowDown');
+    expect(bib().querySelector('.ava-bib-gruppen li.active')!.textContent).toBe('Allgemein1');
+    await taste('F2');
+    await warte(() => document.querySelector('.modal.rf input'));
+    act(() => tippe(document.querySelector<HTMLInputElement>('.modal.rf input')!, 'Vorbemerkungen'));
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Umbenennen')!.click());
+    const l = await gespeichert((x) => x.find((v) => v.id === 't3')?.gruppe === 'Vorbemerkungen');
+    expect(l.find((v) => v.id === 't3')!.gruppe).toBe('Vorbemerkungen');
+  });
+
+  it('Gruppe im Editor ändern, während nach Gruppe gefiltert wird: der Editor bleibt bei der Vorlage', async () => {
+    await oeffnen();
+    const rohbau = [...bib().querySelectorAll<HTMLElement>('.ava-bib-gruppen li')].find((li) => li.textContent === 'Rohbau2')!;
+    await act(async () => rohbau.click());
+    await act(async () => eintrag('t1')!.click());
+    await waehle(bib().querySelector<HTMLSelectElement>('.ava-bib-editor .ava-gruppen-wahl select')!, 'Allgemein');
+    await gespeichert((x) => x.find((v) => v.id === 't1')?.gruppe === 'Allgemein');
+    await warte(() => bib().querySelector<HTMLSelectElement>('.ava-bib-editor .ava-gruppen-wahl select')?.value === 'Allgemein');
+    expect(bib().querySelector<HTMLInputElement>('[data-feld="vorlage-kurztext"]')!.value).toBe('Innenwand KS');
+    expect(eintrag('t1')!.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('Art wechseln fragt nach, wenn Einheit, Kostengruppe oder Richtpreis wegfielen', async () => {
+    await oeffnen();
+    await act(async () => eintrag('t1')!.click());
+    await waehle(bib().querySelector<HTMLSelectElement>('.ava-bib-editor select')!, 'hinweis');
+    await warte(() => document.querySelector('.modal.rf'));
+    expect(document.querySelector('.modal.rf')!.textContent).toContain('Einheit fallen weg');
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Abbrechen')!.click());
+    const l = await vorlagenLaden();
+    expect(l.find((v) => v.id === 't1')!.einheit).toBe('m²');
+    expect(l.find((v) => v.id === 't1')!.art).toBeUndefined();
   });
 });

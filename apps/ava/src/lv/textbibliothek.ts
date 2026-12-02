@@ -201,11 +201,11 @@ export function zuletztGruppeMerken(g: string) {
   }
 }
 
-/** Suche in Kurztext, Langtext, Gruppe und Kostengruppe (alle Wörter müssen vorkommen) */
+/** Suche in Kurztext, Langtext, Gruppe und Kostengruppe (alle Wörter müssen vorkommen); `gruppe` auch „“ (ohne Gruppe) */
 export function vorlagenSuchen(liste: Vorlagetext[], suche: string, gruppe?: string, arten?: readonly VorlagenArt[]): Vorlagetext[] {
   const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);
   return liste.filter((v) => {
-    if (gruppe && v.gruppe !== gruppe) return false;
+    if (gruppe !== undefined && v.gruppe !== gruppe) return false;
     if (arten && !arten.includes(vorlagenArt(v))) return false;
     if (!woerter.length) return true;
     const t = `${v.gruppe} ${v.kurztext} ${alsText(v.langtext)} ${v.kostengruppe ?? ''} ${v.einheit ?? ''}`.toLowerCase();

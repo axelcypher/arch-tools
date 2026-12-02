@@ -823,10 +823,6 @@
 
 /* ---------- Dialoge ---------- */
 
-.ava-bibliothek {
-  width: min(1280px, 96vw);
-}
-
 .ava-bib-filter {
   display: flex;
   flex-wrap: wrap;
@@ -879,7 +875,21 @@
 }
 
 .ava-bib-gruppen-knoepfe {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s1);
   margin: 0;
+}
+
+.ava-bib-gruppen > .list:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
+}
+
+/* bewegtes Ende einer Mehrfachauswahl (Umschalt+↑/↓) */
+.ava-bib-liste:focus-visible li.fokus {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
 }
 
 .ava-bib-liste:focus-visible {
@@ -901,6 +911,10 @@
   gap: var(--s2);
 }
 
+.ava-bib-editor > .field {
+  margin-bottom: 0;
+}
+
 .ava-bib-editor .ava-langtext-flaeche {
   min-height: 180px;
 }
@@ -913,10 +927,6 @@
 .ava-gruppen-wahl > * {
   flex: 1;
   min-width: 0;
-}
-
-.ava-gruppe-dialog {
-  width: min(480px, 96vw);
 }
 
 .ava-gleiche {

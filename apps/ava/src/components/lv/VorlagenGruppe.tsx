@@ -29,30 +29,37 @@ export function GruppenWahl({
 }) {
   const [neu, setNeu] = useState(startNeu || (!!wert && !gruppen.includes(wert)) || !gruppen.length);
   const [text, setText] = useState(neu ? wert : '');
+  /** im Editor übernommener neuer Name – bis der gespeicherte Wert nachzieht, zeigt die Auswahl ihn schon */
+  const [ausstehend, setAusstehend] = useState<string | null>(null);
   const feld = useRef<HTMLInputElement>(null);
   const id = useId();
-  // Auswahl wechselt (anderes Element im Editor): wieder die Gruppe zeigen
+  // gespeicherter Wert bzw. Gruppen ändern sich (Schreiben fertig, andere Vorlage im Editor): wieder die Gruppe zeigen
   useEffect(() => {
     if (!beimVerlassen) return;
+    setAusstehend(null);
     setNeu(!gruppen.includes(wert) && !!wert);
     setText('');
-  }, [wert, beimVerlassen]);
+  }, [wert, gruppen, beimVerlassen]);
 
   const uebernehmen = () => {
     const name = text.trim();
-    if (name && name !== wert) onChange(name);
-    if (gruppen.includes(name) || name) setNeu(false);
     setText('');
+    setNeu(false);
+    // leer: wieder die bisherige Gruppe
+    if (!name || name === wert) return;
+    setAusstehend(name);
+    onChange(name);
   };
   const verwerfen = () => {
     setText('');
     setNeu(false);
   };
+  const gezeigt = ausstehend ?? wert;
 
   return (
     <span className="ava-gruppen-wahl">
       <select
-        value={neu ? NEU : wert}
+        value={neu ? NEU : gezeigt}
         autoFocus={autoFocus && !neu}
         aria-label="Gruppe"
         aria-controls={neu ? id : undefined}
@@ -68,7 +75,8 @@ export function GruppenWahl({
           }
         }}
       >
-        {!neu && !wert && <option value="">– Gruppe wählen –</option>}
+        {!neu && !gezeigt && <option value="">– Gruppe wählen –</option>}
+        {gezeigt && !gruppen.includes(gezeigt) && <option value={gezeigt}>{gezeigt}</option>}
         {gruppen.map((g) => (
           <option key={g} value={g}>
             {g}

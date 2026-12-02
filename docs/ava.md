@@ -134,13 +134,14 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 - **Vorlagetexte** (eigene Datenbank statt externer Textquellen) für Positionen, Vorbemerkungen und Hinweise – Bibliothek
   und Editor in einem Dialog („LV“ › „Vorlagetexte …“, „Hinzufügen“ › „Aus Vorlage …“, „Text aus Vorlage …“ im
   Eigenschaftsbereich). Links die **Gruppen** mit Anzahl („Neue Gruppe …“, „Umbenennen …“ – vor dem Zusammenführen
-  mit einer gleichnamigen kommt eine Rückfrage –, „Löschen …“ mit Rückfrage samt Anzahl; auch per Kontextmenü bzw.
-  Doppelklick zum Umbenennen), in der Mitte die **Vorlagen** nach Gruppe und Kurztext (Suche in Kurz- und Langtext,
+  mit einer gleichnamigen kommt eine Rückfrage –, „Löschen …“ mit Rückfrage samt Anzahl; auch per Kontextmenü, Doppelklick
+  zum Umbenennen und Tastatur: ↑/↓, F2 umbenennen, Entf löschen; eine leere Gruppe bleibt nur, bis der Dialog schließt), in der Mitte die **Vorlagen** nach Gruppe und Kurztext (Suche in Kurz- und Langtext,
   Filter nach Art; Mehrfachauswahl mit Strg/Umschalt, Strg+A; ↑/↓, Enter übernimmt bzw. springt in den Kurztext, F2
   Kurztext, Strg+D duplizieren, Entf entfernen, Kontextmenü), rechts der **Editor** der gewählten Vorlage: Art, Gruppe
   (Auswahl oder „Neue Gruppe …“), Kurztext bzw. Überschrift, Langtext mit Formatierung (dieselbe Leiste wie im LV,
   also nur, was die LV-Datei halten kann), bei Positionen Einheit, Kostengruppe und Richtpreis. Jedes Feld gilt beim
-  Verlassen und wird sofort gespeichert. „Neu“ legt eine leere Vorlage in der gewählten Gruppe an (bleibt sie leer,
+  Verlassen und wird sofort gespeichert; im Langtext führt das zweite Esc zurück zur Liste. Ein Wechsel von der Position
+  zur Vorbemerkung bzw. zum Hinweis fragt nach, wenn Einheit, Kostengruppe oder Richtpreis wegfielen. „Hinzufügen“ legt eine leere Vorlage in der gewählten Gruppe an (bleibt sie leer,
   fällt sie beim Schließen weg), „Duplizieren“, „Verschieben nach …“ (auch per Ziehen auf eine Gruppe) und
   „Entfernen“ wirken auf die Auswahl. Als Position, Vorbemerkung bzw. Hinweis einfügen oder die Texte des gewählten
   Elements ersetzen (an einer Position nur Positionsvorlagen, an einer Vorbemerkung bzw. einem Hinweis nur deren
