@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { bestaetigen, frageText, meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
-import { leeresLv, neuNummerieren } from '../lv/modell';
+import { leeresLv } from '../lv/modell';
 import { ASLV_NICHT_GESPEICHERT, aslvVerluste } from '../format/aslv';
 import { gewerkZweistellig } from '../abrechnung/gewerk';
 import { vollerPfad } from '../dateien';
@@ -10,7 +10,7 @@ import { aktuelleLvs } from '../projekt';
 import type { GewerkTab } from '../store';
 import { gewerkOrdner, lvGeaendert, useAva } from '../store';
 import { lvSpeichernMitMeldung, lvWeiter } from '../App';
-import { LvEditor } from './lv/LvEditor';
+import { LvEditor, lvNeuNummerieren } from './lv/LvEditor';
 import { Angebote } from './lv/Angebote';
 import { AuftragAnsicht } from './lv/Auftrag';
 import { RechnungenAnsicht } from './abrechnung/RechnungenAnsicht';
@@ -108,19 +108,12 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
     requestAnimationFrame(() => document.getElementById(`ava-tab-${id}`)?.focus());
   };
 
-  const nummerieren = async () => {
-    if (!offenesLv) return;
-    const schritt = offenesLv.lv.ozMaske.position.schritt;
-    if (!(await bestaetigen('Neu nummerieren?', `Alle Abschnitte und Positionen bekommen fortlaufende Ordnungszahlen nach der OZ-Maske (Positionen in Schritten von ${schritt}). Nach dem Versand an die Bieter nicht mehr empfehlenswert.`, 'Neu nummerieren'))) return;
-    useAva.getState().lvAendern((l) => ({ ...l, elemente: neuNummerieren(l.elemente, l.ozMaske) }));
-  };
-
   /** Befehle für das offene LV – im Menü „LV“ und im Kontextmenü der LV-Liste */
   const lvBefehle = (): MenuePunkt[] =>
     offenesLv
       ? [
           { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber, OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
-          { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void nummerieren() },
+          { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void lvNeuNummerieren() },
           { text: 'Drucken …', symbol: 'drucken', titel: 'Leistungsbeschreibung mit Leistungsverzeichnis drucken bzw. als PDF', aktion: () => setDialog('druck') },
           { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
         ]

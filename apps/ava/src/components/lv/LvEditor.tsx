@@ -3,13 +3,31 @@ import { flushSync } from 'react-dom';
 import { bestaetigen } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
 import type { Abschnitt, Hinweis, Lv, LvElement, Position } from '../../lv/modell';
-import { aendereElement, elementKopie, entferneElement, finde, fuegeEin, naechsteOz, neueId, neuNummerieren, ozFormat, POSITIONSARTEN, positionsOrt, zaehltInSumme } from '../../lv/modell';
+import {
+  abschnittNeuNummerieren,
+  aendereElement,
+  elementKopie,
+  entferneElement,
+  finde,
+  fuegeEin,
+  istFortlaufend,
+  neueId,
+  neuNummerieren,
+  ozFestGrund,
+  ozFormat,
+  ozProbleme,
+  POSITIONSARTEN,
+  positionsOrt,
+  zaehltInSumme,
+  zwischenOz,
+} from '../../lv/modell';
+import { mitOzNachfuehren, useOzAutomatik } from '../../lv/ozAutomatik';
 import { useLvAblage } from '../../lv/ablage';
 import { summen } from '../../lv/rechnen';
 import { euro } from '../../abrechnung/pruefung';
 import { useAva } from '../../store';
 import { TextEingabe, zahlDE, ZahlEingabe } from '../eingaben';
-import { MenueKnopf, zeigeMenue, type MenuePunkt } from '@core/ui/Menue';
+import { MenueKnopf, zeigeMenue, zeigeMenueAn, type MenuePunkt } from '@core/ui/Menue';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
 import { Karte } from '@core/ui/Karte';
 import { BreitenLeiste } from '@core/ui/Leiste';
@@ -54,6 +72,25 @@ export function fuerEinfuegen(el: LvElement): LvElement {
   return saeubern(kopie);
 }
 
+/**
+ * „Neu nummerieren“ für das ganze LV (im Menü „LV“ und im Menü „OZ“) bzw. – mit `abschnitt` – für den Inhalt eines
+ * Abschnitts. Das ganze LV immer nach Rückfrage, ein Abschnitt nur, wenn die OZ fest sind (Bieter, Angebote, Auftrag,
+ * Nachträge); sonst direkt (Strg+Z macht es rückgängig).
+ */
+export async function lvNeuNummerieren(abschnitt?: { id: string; oz: string }) {
+  const o = useAva.getState().lv;
+  if (!o) return;
+  const fest = ozFestGrund(o.lv);
+  if (!abschnitt || fest) {
+    const umfang = abschnitt ? `Die Abschnitte und Positionen in Abschnitt ${abschnitt.oz} bekommen` : 'Alle Abschnitte und Positionen bekommen';
+    const text = `${umfang} fortlaufende Ordnungszahlen nach der OZ-Maske (Positionen in Schritten von ${o.lv.ozMaske.position.schritt}).${
+      fest ? ` ${fest.split(' – ')[0]}: Die Preise bleiben bei ihren Positionen, die OZ weichen danach aber von den Unterlagen der Bieter ab.` : ' Nach dem Versand an die Bieter nicht mehr empfehlenswert.'
+    } Rückgängig mit Strg+Z.`;
+    if (!(await bestaetigen('Neu nummerieren?', text, 'Neu nummerieren'))) return;
+  }
+  useAva.getState().lvAendern((l) => (abschnitt ? abschnittNeuNummerieren(l, abschnitt.id) : { ...l, elemente: neuNummerieren(l.elemente, l.ozMaske) }));
+}
+
 /** Längste OZ nach der Maske (in Zeichen) – die OZ-Spalte hält diese Breite, damit sie beim Ein- und Ausrücken nicht springt */
 const ozBreite = (lv: Lv) => {
   const ebenen = lv.ozMaske.ebenen.filter((e) => e.aktiv);
@@ -73,6 +110,12 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   const [bearbeitet, setBearbeitet] = useState<string | null>(null);
   const tabelle = useRef<HTMLDivElement>(null);
   const aendern = useAva.getState().lvAendern;
+  /** Änderung der Gliederung (hinzufügen, einfügen, verschieben, entfernen): führt die OZ nach, wenn eingeschaltet */
+  const gliederung = (f: (l: Lv) => Lv) => aendern((l) => mitOzNachfuehren(l, f(l)));
+  const ozAutomatisch = useOzAutomatik((z) => z.an);
+  const probleme = useMemo(() => ozProbleme(lv), [lv]);
+  const problemIds = useMemo(() => new Set([...probleme.dubletten, ...probleme.ungeordnet]), [probleme]);
+  const dublettenIds = useMemo(() => new Set(probleme.dubletten), [probleme]);
   const ablage = useLvAblage((a) => a.element);
   const gewaehlt = auswahl ? finde(lv.elemente, auswahl) : null;
   /** Gegenstand der Symbolknöpfe (Umsortieren, Ein-/Ausrücken); ohne Auswahl sind sie gesperrt */
@@ -138,12 +181,12 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
           : ort(art);
     const ebene = aktiveEbenen[o.tiefe];
     let el: LvElement;
-    if (art === 'abschnitt' || art === 'unterabschnitt') el = { id: neueId(), art: 'abschnitt', oz: naechsteOz(o.geschwister, 'abschnitt', ebene?.stellen ?? 2, ebene?.schritt ?? 1), kurztext: 'Neuer Abschnitt', langtext: [], kinder: [] } satisfies Abschnitt;
+    if (art === 'abschnitt' || art === 'unterabschnitt') el = { id: neueId(), art: 'abschnitt', oz: zwischenOz(o.geschwister, o.index, 'abschnitt', ebene?.stellen ?? 2, ebene?.schritt ?? 1), kurztext: 'Neuer Abschnitt', langtext: [], kinder: [] } satisfies Abschnitt;
     else if (art === 'position')
       el = {
         id: neueId(),
         art: 'position',
-        oz: naechsteOz(o.geschwister, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt),
+        oz: zwischenOz(o.geschwister, o.index, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt),
         kurztext: vorlage?.kurztext ?? 'Neue Position',
         langtext: vorlage?.langtext ?? [],
         einheit: vorlage?.einheit ?? 'm²',
@@ -160,7 +203,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         langtext: vorlage?.langtext ?? [],
         ...(art === 'vorbemerkung' ? { vorbemerkung: true } : {}),
       } satisfies Hinweis;
-    aendern((l) => ({ ...l, elemente: fuegeEin(l.elemente, el, o.in, o.index) }));
+    gliederung((l) => ({ ...l, elemente: fuegeEin(l.elemente, el, o.in, o.index) }));
     useAva.getState().setAuswahl(el.id);
   };
 
@@ -171,7 +214,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     const anzahl = el.art === 'abschnitt' ? zeilen.filter((z) => z.oz.startsWith(`${zeilen.find((x) => x.el.id === el.id)!.oz}.`)).length : 0;
     if (fragen && el.art === 'abschnitt' && anzahl && !(await bestaetigen('Abschnitt entfernen?', `„${el.kurztext}“ mit ${anzahl} Element(en) darin entfernen? (Rückgängig mit Strg+Z)`, 'Entfernen', true))) return;
     const i = zeilen.findIndex((z) => z.el.id === el.id);
-    aendern((l) => ({ ...l, elemente: entferneElement(l.elemente, el.id) }));
+    gliederung((l) => ({ ...l, elemente: entferneElement(l.elemente, el.id) }));
     const naechste = zeilen.slice(i + 1).find((z) => !z.oz.startsWith(`${zeilen[i].oz}.`) || !zeilen[i].oz) ?? zeilen[i - 1];
     useAva.getState().setAuswahl(naechste?.el.id ?? null);
   };
@@ -184,7 +227,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     const liste = [...eltern];
     [liste[index], liste[ziel]] = [liste[ziel], liste[index]];
     const elternAbschnitt = pfad[pfad.length - 1];
-    aendern((l) => ({ ...l, elemente: elternAbschnitt ? aendereElement(l.elemente, elternAbschnitt.id, (a) => ({ ...(a as Abschnitt), kinder: liste })) : liste }));
+    gliederung((l) => ({ ...l, elemente: elternAbschnitt ? aendereElement(l.elemente, elternAbschnitt.id, (a) => ({ ...(a as Abschnitt), kinder: liste })) : liste }));
   };
 
   /** in den Abschnitt davor (eine Ebene tiefer) bzw. aus dem Abschnitt heraus */
@@ -194,7 +237,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     if (rein) {
       const vorher = [...gewaehlt.eltern.slice(0, gewaehlt.index)].reverse().find((e) => e.art === 'abschnitt') as Abschnitt | undefined;
       if (!vorher) return;
-      aendern((l) => ({ ...l, elemente: fuegeEin(entferneElement(l.elemente, el.id), el, vorher.id) }));
+      gliederung((l) => ({ ...l, elemente: fuegeEin(entferneElement(l.elemente, el.id), el, vorher.id) }));
     } else {
       const eltern = gewaehlt.pfad[gewaehlt.pfad.length - 1];
       if (!eltern) return;
@@ -202,21 +245,21 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
       const ohne = entferneElement(lv.elemente, el.id);
       const liste = grosseltern ? (finde(ohne, grosseltern.id)!.el as Abschnitt).kinder : ohne;
       const pos = liste.findIndex((e) => e.id === eltern.id) + 1;
-      aendern((l) => ({ ...l, elemente: fuegeEin(entferneElement(l.elemente, el.id), el, grosseltern?.id ?? null, pos) }));
+      gliederung((l) => ({ ...l, elemente: fuegeEin(entferneElement(l.elemente, el.id), el, grosseltern?.id ?? null, pos) }));
     }
   };
 
   const duplizieren = () => {
     if (!gewaehlt) return;
     const kopie = elementKopie(gewaehlt.el);
-    if (kopie.art === 'position') kopie.oz = naechsteOz(gewaehlt.eltern, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt);
+    // die Kopie bekommt eine freie OZ direkt dahinter (0010 → 0015), sonst hinter der höchsten – keine doppelte Ordnungszahl
+    if (kopie.art === 'position') kopie.oz = zwischenOz(gewaehlt.eltern, gewaehlt.index + 1, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt);
     else if (kopie.art === 'abschnitt') {
-      // ein kopierter Abschnitt bekommt die nächste freie OZ seiner Ebene (keine doppelte Ordnungszahl)
       const ebene = lv.ozMaske.ebenen.filter((e) => e.aktiv)[gewaehlt.pfad.length];
-      kopie.oz = naechsteOz(gewaehlt.eltern, 'abschnitt', ebene?.stellen ?? 2, ebene?.schritt ?? 1);
+      kopie.oz = zwischenOz(gewaehlt.eltern, gewaehlt.index + 1, 'abschnitt', ebene?.stellen ?? 2, ebene?.schritt ?? 1);
     }
     const eltern = gewaehlt.pfad[gewaehlt.pfad.length - 1];
-    aendern((l) => ({ ...l, elemente: fuegeEin(l.elemente, kopie, eltern?.id ?? null, gewaehlt.index + 1) }));
+    gliederung((l) => ({ ...l, elemente: fuegeEin(l.elemente, kopie, eltern?.id ?? null, gewaehlt.index + 1) }));
     useAva.getState().setAuswahl(kopie.id);
   };
 
@@ -234,13 +277,13 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     if (!quelle) return;
     const kopie = fuerEinfuegen(quelle);
     const o = ort(kopie.art);
-    if (kopie.art === 'position') kopie.oz = naechsteOz(o.geschwister, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt);
+    if (kopie.art === 'position') kopie.oz = zwischenOz(o.geschwister, o.index, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt);
     else if (kopie.art === 'abschnitt') {
-      kopie.oz = naechsteOz(o.geschwister, 'abschnitt', aktiveEbenen[o.tiefe]?.stellen ?? 2, aktiveEbenen[o.tiefe]?.schritt ?? 1);
+      kopie.oz = zwischenOz(o.geschwister, o.index, 'abschnitt', aktiveEbenen[o.tiefe]?.stellen ?? 2, aktiveEbenen[o.tiefe]?.schritt ?? 1);
       // der Inhalt nach der OZ-Maske dieses LV (die Ablage kann aus einem anderen LV stammen)
       kopie.kinder = neuNummerieren(kopie.kinder, lv.ozMaske, o.tiefe + 1);
     }
-    aendern((l) => ({ ...l, elemente: fuegeEin(l.elemente, kopie, o.in, o.index) }));
+    gliederung((l) => ({ ...l, elemente: fuegeEin(l.elemente, kopie, o.in, o.index) }));
     useAva.getState().setAuswahl(kopie.id);
   };
 
@@ -295,6 +338,19 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     }
   };
 
+  const ozKlasse = (id: string) => `ava-oz${problemIds.has(id) ? ' ava-oz-problem' : ''}`;
+  /** Grund einer auffälligen OZ: als Tooltip und – für Screenreader – als Text in der Zelle (die Farbe allein reicht nicht) */
+  const ozGrund = (id: string) => (dublettenIds.has(id) ? 'OZ doppelt' : problemIds.has(id) ? 'OZ nicht aufsteigend' : undefined);
+  const ozZelle = (id: string, oz: string) => {
+    const grund = ozGrund(id);
+    return (
+      <td className={ozKlasse(id)} title={grund}>
+        {oz}
+        {grund && <span className="unsichtbar">, {grund}</span>}
+      </td>
+    );
+  };
+
   const ka = s.bieter.get(0);
   const positionsZahl = zeilen.filter((z) => z.el.art === 'position').length;
 
@@ -314,6 +370,52 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     { text: 'Hinweis', titel: 'Hinweistext im Abschnitt', aktion: () => neu('hinweis') },
     { text: 'Vorbemerkung', titel: 'Vorbemerkung vor der Gliederung', aktion: () => neu('vorbemerkung') },
     { text: 'Aus Vorlage …', titel: 'Position, Vorbemerkung oder Hinweis aus den Vorlagetexten des Büros hinzufügen', aktion: () => setBibliothek('einfuegen') },
+  ];
+
+  const fortlaufend = useMemo(() => istFortlaufend(lv.elemente, lv.ozMaske), [lv]);
+  const fest = useMemo(() => ozFestGrund(lv), [lv]);
+  /** Abschnitt für „Abschnitt neu nummerieren“: der gewählte bzw. der um das gewählte Element */
+  const ozAbschnitt = gewaehlt ? (gewaehlt.el.art === 'abschnitt' ? gewaehlt.el : gewaehlt.pfad[gewaehlt.pfad.length - 1]) : undefined;
+  const ozAbschnittZeile = ozAbschnitt ? zeilen.find((z) => z.el.id === ozAbschnitt.id) : undefined;
+  /** zur nächsten doppelten bzw. nicht aufsteigenden OZ (hinter der Wahl, dann wieder von vorn) */
+  const naechstesProblem = () => {
+    const reihe = zeilen.filter((z) => problemIds.has(z.el.id));
+    if (!reihe.length) return;
+    const i = zeilen.findIndex((z) => z.el.id === auswahl);
+    const ziel = reihe.find((z) => zeilen.indexOf(z) > i) ?? reihe[0];
+    if (!sichtbar.includes(ziel)) setSuche('');
+    useAva.getState().setAuswahl(ziel.el.id);
+    tabelle.current?.focus();
+  };
+  const problemText = [
+    probleme.dubletten.length ? `${probleme.dubletten.length} OZ doppelt` : '',
+    probleme.ungeordnet.length ? `${probleme.ungeordnet.length} OZ nicht aufsteigend` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  /** Menü „OZ“: automatisch nachführen, neu nummerieren (LV bzw. Abschnitt), auffällige OZ zeigen */
+  const ozPunkte = (): MenuePunkt[] => [
+    {
+      text: 'OZ automatisch nachführen',
+      haken: ozAutomatisch,
+      titel: fest
+        ? fest
+        : !fortlaufend
+          ? 'Das LV ist nicht fortlaufend nach der OZ-Maske nummeriert – seine OZ bleiben, wie sie sind. Erst „Neu nummerieren“, dann wird nachgeführt.'
+          : 'Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen fortlaufend nach der OZ-Maske nummerieren (persönliche Einstellung)',
+      hinweis: !ozAutomatisch ? undefined : fest ? fest.split(' – ')[0] : !fortlaufend ? 'LV nicht fortlaufend' : undefined,
+      aktion: () => useOzAutomatik.getState().setzen(!ozAutomatisch),
+    },
+    { trenner: true },
+    { text: 'Neu nummerieren …', titel: 'Alle Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void lvNeuNummerieren() },
+    {
+      text: ozAbschnittZeile ? `Abschnitt ${ozAbschnittZeile.oz} neu nummerieren` : 'Abschnitt neu nummerieren',
+      titel: 'Nur den Inhalt des Abschnitts neu nummerieren – der Abschnitt behält seine OZ',
+      deaktiviert: !ozAbschnitt,
+      hinweis: ozAbschnitt ? undefined : 'Erst Abschnitt wählen',
+      aktion: () => ozAbschnitt && ozAbschnittZeile && void lvNeuNummerieren({ id: ozAbschnitt.id, oz: ozAbschnittZeile.oz }),
+    },
+    ...(problemIds.size ? ([{ trenner: true }, { text: 'Nächste auffällige OZ zeigen', symbol: 'ziel', titel: problemText, aktion: naechstesProblem }] satisfies MenuePunkt[]) : []),
   ];
 
   const ablageHinweis = ablage ? undefined : 'Ablage leer';
@@ -357,7 +459,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     );
     if (el) {
       punkte.push(
-        { text: 'Duplizieren', tasten: 'Strg+D', aktion: duplizieren },
+        { text: 'Duplizieren', symbol: 'stapel', tasten: 'Strg+D', aktion: duplizieren },
         { trenner: true },
         { text: 'Nach oben', symbol: 'nachOben', deaktiviert: !kannHoch, hinweis: kannHoch ? undefined : 'Schon oben', aktion: () => verschieben(-1) },
         { text: 'Nach unten', symbol: 'nachUnten', deaktiviert: !kannRunter, hinweis: kannRunter ? undefined : 'Schon unten', aktion: () => verschieben(1) },
@@ -365,8 +467,9 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         { text: 'Einrücken', titel: 'In den Abschnitt davor (eine Ebene tiefer)', symbol: 'einruecken', deaktiviert: !kannEin, hinweis: kannEin ? undefined : 'Kein Abschnitt davor', aktion: () => einruecken(true) },
       );
     }
+    punkte.push({ trenner: true }, { text: 'OZ', unter: ozPunkte() });
     const lvPunkte = lvBefehle?.() ?? [];
-    if (lvPunkte.length) punkte.push({ trenner: true }, { text: 'LV', unter: lvPunkte });
+    if (lvPunkte.length) punkte.push({ text: 'LV', unter: lvPunkte });
     if (el) punkte.push({ trenner: true }, { text: 'Entfernen', symbol: 'muell', tasten: 'Entf', gefahr: true, aktion: () => void loeschen() });
     return punkte;
   };
@@ -432,7 +535,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         {
           id: 'hinzufuegen',
           gruppe: true,
-          rang: 3,
+          rang: 5,
           inhalt: (
             <MenueKnopf title="Abschnitt, Hinweis, Vorbemerkung oder Position aus den Vorlagetexten hinzufügen" punkte={hinzufuegenPunkte}>
               <Symbol name="plus" /> Hinzufügen
@@ -466,6 +569,58 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
             { text: `${gegenstand} ausrücken`, symbol: 'ausruecken', deaktiviert: !kannAus, aktion: () => einruecken(false) },
             { text: `${gegenstand} einrücken`, symbol: 'einruecken', deaktiviert: !kannEin, aktion: () => einruecken(true) },
           ],
+        },
+        {
+          id: 'ablage',
+          gruppe: true,
+          rang: 3,
+          inhalt: (
+            <>
+              <button className="icon" onClick={kopieren} disabled={!gewaehlt} title={`${gegenstand} kopieren (Strg+C)`} aria-label={`${gegenstand} kopieren`} aria-keyshortcuts="Control+C">
+                <Symbol name="kopie" />
+              </button>
+              <button
+                className="icon"
+                onClick={einfuegen}
+                disabled={!ablage}
+                title={ablage ? `„${ablage.kurztext}“ einfügen (Strg+V)` : 'Einfügen (Strg+V) – erst etwas kopieren'}
+                aria-label="Einfügen"
+                aria-keyshortcuts="Control+V"
+              >
+                <Symbol name="einfuegen" />
+              </button>
+              <button className="icon" onClick={duplizieren} disabled={!gewaehlt} title={`${gegenstand} duplizieren (Strg+D)`} aria-label={`${gegenstand} duplizieren`} aria-keyshortcuts="Control+D">
+                <Symbol name="stapel" />
+              </button>
+            </>
+          ),
+          menue: [
+            { text: 'Kopieren', symbol: 'kopie', tasten: 'Strg+C', deaktiviert: !gewaehlt, hinweis: erstWaehlen, aktion: kopieren },
+            { text: 'Einfügen', symbol: 'einfuegen', tasten: 'Strg+V', deaktiviert: !ablage, hinweis: ablageHinweis, aktion: einfuegen },
+            { text: 'Duplizieren', symbol: 'stapel', tasten: 'Strg+D', deaktiviert: !gewaehlt, hinweis: erstWaehlen, aktion: duplizieren },
+          ],
+        },
+        {
+          id: 'oz',
+          gruppe: true,
+          rang: 4,
+          inhalt: (
+            <MenueKnopf
+              title={`Ordnungszahlen: automatisch nachführen (${ozAutomatisch ? 'an' : 'aus'}), neu nummerieren${problemIds.size ? ` – ${problemText}` : ''}`}
+              ariaLabel={problemIds.size ? `OZ – ${problemText}` : undefined}
+              punkte={ozPunkte}
+            >
+              OZ{problemIds.size ? (
+                <>
+                  {' '}
+                  <span className="ava-oz-warnsymbol">
+                    <Symbol name="warnung" />
+                  </span>
+                </>
+              ) : null}
+            </MenueKnopf>
+          ),
+          menue: { text: 'OZ', unter: ozPunkte() },
         },
         {
           id: 'verlauf',
@@ -510,7 +665,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         },
       ]}
       mehr={() => [
-        { text: 'Duplizieren', titel: `${gegenstand} duplizieren`, tasten: 'Strg+D', deaktiviert: !gewaehlt, hinweis: gewaehlt ? undefined : 'Erst wählen', aktion: duplizieren },
+        { text: 'Ausschneiden', titel: `${gegenstand} ausschneiden`, tasten: 'Strg+X', deaktiviert: !gewaehlt, hinweis: erstWaehlen, aktion: ausschneiden },
         { trenner: true },
         { text: 'Entfernen', titel: `${gegenstand} entfernen`, tasten: 'Entf', gefahr: true, deaktiviert: !gewaehlt, hinweis: gewaehlt ? undefined : 'Erst wählen', aktion: () => void loeschen() },
       ]}
@@ -533,6 +688,25 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
               USt {lv.kopf.mwst} % {euro(ka?.mwst ?? 0)}
             </span>
             <strong title="Kostenansatz brutto">brutto {euro(ka?.brutto ?? 0)}</strong>
+            {problemIds.size > 0 && (
+              <button
+                className="small ava-oz-warnung ava-fuss-neben"
+                aria-haspopup="menu"
+                title={`${problemText} – zeigen oder neu nummerieren`}
+                onClick={(e) =>
+                  zeigeMenueAn(
+                    e.currentTarget,
+                    [
+                      { text: 'Nächste auffällige OZ zeigen', symbol: 'ziel', titel: problemText, aktion: naechstesProblem },
+                      { text: 'Neu nummerieren …', aktion: () => void lvNeuNummerieren() },
+                    ],
+                    problemText,
+                  )
+                }
+              >
+                <Symbol name="warnung" /> <span className="ava-oz-warnung-text">{problemText}</span>
+              </button>
+            )}
             {(ka?.ohnePreis ?? 0) > 0 && (
               <span className="muted ava-fuss-neben" title={`${ka!.ohnePreis} Position(en) ohne Preis im Kostenansatz`}>
                 {ka!.ohnePreis} ohne Preis
@@ -588,7 +762,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                       onClick={() => useAva.getState().setAuswahl(el.id)}
                       onContextMenu={(e) => zeilenMenue(e, z)}
                     >
-                      <td className="ava-oz">{z.oz}</td>
+                      {ozZelle(el.id, z.oz)}
                       <td style={bearbeitet === el.id ? einzugFeld : einzug} className="ava-kurztext" title={el.kurztext}>
                         {titelInhalt(el, `Kurztext ${z.oz}`, el.nachtrag ? <span className="ava-chip">NT {el.nachtrag}</span> : null)}
                       </td>
@@ -623,7 +797,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                   const summe = s.abschnitte.get(el.id)?.get(0);
                   return (
                     <tr key={el.id} data-id={el.id} className={kl} aria-selected={aktiv} onClick={() => useAva.getState().setAuswahl(el.id)} onContextMenu={(e) => zeilenMenue(e, z)}>
-                      <td className="ava-oz">{z.oz}</td>
+                      {ozZelle(el.id, z.oz)}
                       <td style={bearbeitet === el.id ? einzugFeld : einzug} colSpan={4} title={el.kurztext}>
                         {titelInhalt(el, `Bezeichnung ${z.oz}`)}
                       </td>
