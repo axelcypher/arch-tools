@@ -10,6 +10,7 @@ import { ProjektEinstieg, ProjektWahl } from '@core/ui/ProjektWahl';
 import { aenderungenSpeichern, bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { ASLV_NICHT_GESPEICHERT, aslvVerluste } from './format/aslv';
 import { TitleBar } from '@core/ui/TitleBar';
+import { AppLeiste } from './components/AppLeiste';
 import { Flaeche } from '@core/ui/Karte';
 import { Navigation } from './components/Navigation';
 import { Uebersicht } from './components/Uebersicht';
@@ -23,8 +24,9 @@ import { Maengel } from './components/bauleitung/Maengel';
 import { Notizen } from './components/bauleitung/Notizen';
 import { Beteiligte } from './components/bauleitung/Beteiligte';
 import { Mailverlauf } from './components/bauleitung/Mailverlauf';
-import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva } from './store';
+import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva, type GewerkTab } from './store';
 import { useEntwurf } from './components/eingaben';
+import type { LvDatei } from './projekt';
 import { GaebExportHost } from './components/lv/Gaeb';
 
 const log = logger('app');
@@ -45,6 +47,37 @@ export async function lvWeiter(): Promise<boolean> {
   const { lv } = useAva.getState();
   if (!lvGeaendert(lv)) return true;
   return aenderungenSpeichern(lv!.datei.name, () => lvSpeichernMitMeldung(), LV_UNGESPEICHERT);
+}
+
+/** Ergebnis eines LV-Wechsels: geöffnet, vom Nutzer abgebrochen oder Fehlertext (Datei nicht lesbar) */
+export type LvWechsel = { art: 'geoeffnet' } | { art: 'abgebrochen' } | { art: 'fehler'; text: string };
+
+/**
+ * LV-Datei eines Gewerks öffnen und zeigen – aus „Datei → LV öffnen“ und der Auswahl im LV-Kopf. Fragt bei
+ * ungespeicherten Änderungen nach. `tab` ist der Tab, auf dem das Gewerk danach steht: die Auswahl im LV-Kopf bleibt
+ * auf dem aktuellen Tab (z. B. Preisspiegel), „Datei → LV öffnen“ zeigt den LV-Editor.
+ */
+export async function lvWechseln(gewerk: string, d: LvDatei, tab: GewerkTab = 'lv'): Promise<LvWechsel> {
+  const zeigen = () => useAva.getState().setAnsicht({ art: 'gewerk', gewerk, tab });
+  if (d.pfad === useAva.getState().lv?.datei.pfad) {
+    zeigen();
+    return { art: 'geoeffnet' };
+  }
+  if (!(await lvWeiter())) return { art: 'abgebrochen' };
+  zeigen();
+  try {
+    await useAva.getState().lvOeffnen(gewerk, d);
+    return { art: 'geoeffnet' };
+  } catch (e) {
+    return { art: 'fehler', text: `${d.name}: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** ungespeicherte LV-Änderungen – auch eine begonnene Eingabe im Feld zählt bei offenem LV mit (Titelleiste, Speichern) */
+export function useLvUngespeichert(): boolean {
+  const lv = useAva((s) => s.lv);
+  const entwurfOffen = useEntwurf((s) => s.offen);
+  return lvGeaendert(lv) || (!!lv && entwurfOffen);
 }
 
 export async function lvSpeichernMitMeldung(): Promise<boolean> {
@@ -77,13 +110,11 @@ export function App() {
   const projekt = useAva((s) => s.projekt);
   const lv = useAva((s) => s.lv);
   const ansicht = useAva((s) => s.ansicht);
-  const busy = useAva((s) => s.busy);
   const [logOffen, setLogOffen] = useState(false);
   const [projekteOffen, setProjekteOffen] = useState(() => isTauri());
   // begonnene Eingabe im Feld zählt bei offenem LV mit – sonst fragte Arkly beim Schließen nicht, solange der Cursor im
   // Feld steht, und die Eingabe ginge verloren (vorDemSchliessen übernimmt sie nur in den Speicher)
-  const entwurfOffen = useEntwurf((s) => s.offen);
-  const dirty = lvGeaendert(lv) || (!!lv && entwurfOffen);
+  const dirty = useLvUngespeichert();
   const name = projekt ? `${projekt.meta.projektcode ? `${projekt.meta.projektcode} ` : ''}${projekt.name}${lv ? ` – ${lv.datei.name}` : ''}` : 'Kein Projekt';
 
   // Seite „FABRIO“ im zentralen Einstellungsdialog
@@ -118,6 +149,10 @@ export function App() {
       if (k === 's') {
         e.preventDefault();
         if (useAva.getState().lv) void lvSpeichernMitMeldung();
+      } else if (k === 'o' && !e.shiftKey && !e.altKey) {
+        // Strg+O: Projekt öffnen (wie „Öffnen …“ in den anderen Apps)
+        e.preventDefault();
+        if (!dialogOffen() && !useAva.getState().busy) setProjekteOffen(true);
       } else if ((istEingabeZiel(e.target) || dialogOffen()) && (k === 'z' || k === 'y')) {
         // in Eingabefeldern: Rückgängig des Felds
       } else if (k === 'z' && !e.shiftKey) {
@@ -186,6 +221,7 @@ export function App() {
         zeichenflaeche={false}
         onSpeichern={() => lvSpeichernMitMeldung()}
       />
+      <AppLeiste onProjekte={() => setProjekteOffen(true)} projektwahlOffen={projekteOffen || !projekt} />
       {projekteOffen || !projekt ? (
         isTauri() ? (
           <ProjektWahl
@@ -228,7 +264,6 @@ export function App() {
       )}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
       <GaebExportHost />
-      {busy && <div className="ava-busy">{busy}</div>}
     </div>
   );
 }
