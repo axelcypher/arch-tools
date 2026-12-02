@@ -13,6 +13,8 @@ import { nameErkennen } from '../abrechnung/benennung';
 import { mailVariablen } from '../platzhalter';
 import type { AvaEinstellungen, MailVorlage } from '../einstellungen';
 import { EinstellungenKonflikt, VORGABE } from '../einstellungen';
+import type { LvDruckStil } from '../lv/druckStile';
+import { DRUCK_STILE } from '../lv/druckStile';
 import { neueId } from '../lv/modell';
 import { useAva } from '../store';
 import { Feld, TextEingabe, ZahlEingabe } from './eingaben';
@@ -284,6 +286,15 @@ export function FabrioSeite() {
           text="Für Deckblatt und Seiten der LV-PDF (LV-Menü › „Als PDF / Drucken …“). Bauvorhaben, Bauherr, Termine und LV-Nummer gehören zum LV und stehen in der LV-Datei; Büro und Anschrift kommen aus „Deckblatt der Rechnungsprüfung“."
         >
           <div className="feldraster">
+            <Feld label="Stil" hinweis={`${DRUCK_STILE.find((st) => st.id === e.lvDruck.stil)?.text ?? ''} – mit diesem Stil öffnet der Dialog; dort lässt er sich je PDF wechseln`} breit>
+              <select value={e.lvDruck.stil} onChange={(x) => setze('lvDruck', { stil: x.target.value as LvDruckStil })}>
+                {DRUCK_STILE.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+            </Feld>
             <Feld label="Logo (PNG oder JPG)" hinweis="oben rechts auf dem Deckblatt; leer = ohne Logo" breit>
               <div className="ava-reihe">
                 <TextEingabe wert={e.lvDruck.logo} onChange={(logo) => setze('lvDruck', { logo: logo.trim() })} />
@@ -299,9 +310,9 @@ export function FabrioSeite() {
               </div>
             </Feld>
             <label className="toggle feldraster-breit">
-              <input type="checkbox" checked={e.lvDruck.logoInKopf} onChange={(x) => setze('lvDruck', { logoInKopf: x.target.checked })} /> Logo auch klein in der Kopfzeile jeder Seite
+              <input type="checkbox" checked={e.lvDruck.logoInKopf} onChange={(x) => setze('lvDruck', { logoInKopf: x.target.checked })} /> Logo auch in der Kopfzeile jeder Seite
             </label>
-            <Feld label="Fußzeile links" hinweis="leer = Name des Büros" breit>
+            <Feld label="Fußzeile links" hinweis="leer = Name des Büros; im Stil „Modern“ steht ohne eigenen Text unten links das Datum des LV auf dem Deckblatt" breit>
               <TextEingabe wert={e.lvDruck.fusszeile} onChange={(fusszeile) => setze('lvDruck', { fusszeile })} />
             </Feld>
             <Feld label="Felder für den Bieter" hinweis="je Zeile eine Beschriftung; leere Zeile = weitere Zeile ohne Beschriftung (z. B. zweite Zeile der Anschrift)">

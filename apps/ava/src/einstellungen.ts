@@ -10,6 +10,7 @@ import { VORGABE_ARTEN, VORGABE_MUSTER } from './abrechnung/benennung';
 import type { PruefVorgaben } from './abrechnung/pruefung';
 import { VORGABE_PRUEFUNG } from './abrechnung/pruefung';
 import { VORGABE_SCHLUSSTEXT } from './abrechnung/deckblatt';
+import type { LvDruckStil } from './lv/druckStile';
 
 export interface MailVorlage {
   id: string;
@@ -78,6 +79,8 @@ export interface AvaEinstellungen {
     bieterfelder: string[];
     /** Erklärung des Bieters über der Unterschrift */
     erklaerung: string;
+    /** Stil, mit dem der Dialog „LV als PDF“ öffnet */
+    stil: LvDruckStil;
   };
   lv: {
     /** Format neuer LV-Dateien */
@@ -135,7 +138,7 @@ export const VORGABE: AvaEinstellungen = {
   scan: { ordner: '', endungen: ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'] },
   deckblatt: { briefbogen: '', buero: '', bearbeiter: '', fusszeile: '', schlusstext: VORGABE_SCHLUSSTEXT },
   mail: { vorlagen: VORGABE_MAIL },
-  lvDruck: { logo: '', logoInKopf: true, fusszeile: '', bieterfelder: VORGABE_BIETERFELDER, erklaerung: VORGABE_ERKLAERUNG },
+  lvDruck: { logo: '', logoInKopf: true, fusszeile: '', bieterfelder: VORGABE_BIETERFELDER, erklaerung: VORGABE_ERKLAERUNG, stil: 'klassisch' },
   lv: { neuesFormat: 'aslv', dateiname: '{PROJEKT_KUERZEL} {DATUM} LV {Gewerk}' },
 };
 
@@ -158,6 +161,7 @@ export function einstellungenAus(roh: unknown): AvaEinstellungen {
   if (!Array.isArray(e.lvDruck.bieterfelder) || !e.lvDruck.bieterfelder.every((f) => typeof f === 'string')) e.lvDruck.bieterfelder = VORGABE.lvDruck.bieterfelder;
   for (const k of ['logo', 'fusszeile', 'erklaerung'] as const) if (typeof e.lvDruck[k] !== 'string') e.lvDruck[k] = VORGABE.lvDruck[k];
   if (typeof e.lvDruck.logoInKopf !== 'boolean') e.lvDruck.logoInKopf = VORGABE.lvDruck.logoInKopf;
+  if (e.lvDruck.stil !== 'klassisch' && e.lvDruck.stil !== 'modern') e.lvDruck.stil = VORGABE.lvDruck.stil;
   if (!Array.isArray(e.ablage.archive)) e.ablage.archive = VORGABE.ablage.archive;
   if (!Array.isArray(e.ablage.mailOrdner)) e.ablage.mailOrdner = VORGABE.ablage.mailOrdner;
   if (!Array.isArray(e.rechnungen.muster) || !e.rechnungen.muster.length) e.rechnungen.muster = VORGABE.rechnungen.muster;
