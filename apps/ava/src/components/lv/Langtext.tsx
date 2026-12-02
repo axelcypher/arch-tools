@@ -65,67 +65,107 @@ export function alsHtml(f: Formattext): string {
 
 type Art = Omit<Lauf, 'text'>;
 
-/** HTML aus dem Editor zurück in Absätze */
+/** Blockelemente im Editor: Absätze, Listen und Listeneinträge – alles andere ist Text bzw. Auszeichnung darin */
+const BLOCK = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE']);
+
+/**
+ * HTML aus dem Editor zurück in Absätze. Der Editor des Browsers verschachtelt frei: Chrome setzt z. B. eine Liste in den
+ * Absatz, in dem sie angelegt wurde (`<p><ol>…</ol></p>`), oder legt neue Zeilen als `<div>` an. Deshalb wird die Struktur
+ * rekursiv gelesen – jedes Blockelement beginnt einen eigenen Absatz, Listeneinträge nehmen die Art ihrer Liste mit.
+ */
 export function ausHtml(wurzel: HTMLElement): Formattext {
   const absaetze: Absatz[] = [];
-  const laeufe = (el: Node, art: Art, out: Lauf[]) => {
-    for (const k of Array.from(el.childNodes)) {
-      if (k.nodeType === 3) {
-        const t = (k.textContent ?? '').replace(/ /g, '\t').replace(/ /g, ' ');
-        if (t) out.push(laufNormal({ text: t, ...art }));
-      } else if (k instanceof HTMLElement) {
-        const tag = k.tagName.toLowerCase();
-        if (tag === 'br') {
-          out.push(laufNormal({ text: '\n', ergaenzung: art.ergaenzung }));
-          continue;
-        }
-        // leere Bieterangabe (nur das Lesezeichen) bleibt erhalten
-        if (tag === 'mark' && k.dataset.ergaenzung && !k.textContent) {
-          out.push({ text: '', ergaenzung: k.dataset.ergaenzung });
-          continue;
-        }
-        const s = k.style;
-        const farbe = k.dataset.farbe ? Number(k.dataset.farbe) : farbIndex(k.getAttribute('color') ?? s.color);
-        laeufe(
-          k,
-          {
-            fett: art.fett || tag === 'b' || tag === 'strong' || s.fontWeight === 'bold' || Number(s.fontWeight) >= 600,
-            kursiv: art.kursiv || tag === 'i' || tag === 'em' || s.fontStyle === 'italic',
-            unterstrichen: art.unterstrichen || tag === 'u' || s.textDecoration.includes('underline'),
-            farbe: farbe || art.farbe,
-            ergaenzung: (tag === 'mark' && k.dataset.ergaenzung) || art.ergaenzung,
-          },
-          out,
-        );
-      }
-    }
-  };
-  const absatz = (el: Node, liste?: Absatz['liste']) => {
-    const out: Lauf[] = [];
-    laeufe(el, {}, out);
+  /** Läufe des Absatzes, der gerade entsteht */
+  let offen: Lauf[] = [];
+  type Block = { el: HTMLElement; liste?: Absatz['liste']; einzug: number };
+  const ausgeben = (b: Block, leerErlaubt: boolean) => {
+    const out = offen;
+    offen = [];
     // Zeilenumbruch am Ende (Platzhalter des Editors) entfällt
     while (out.length && out[out.length - 1].text === '\n') out.pop();
+    if (!out.length && !leerErlaubt) return;
     const zusammen: Lauf[] = [];
     for (const l of out) {
       const v = zusammen[zusammen.length - 1];
       if (v && gleicheArt(v, l)) v.text += l.text;
       else zusammen.push({ ...l });
     }
-    const einzug = !liste && el instanceof HTMLElement ? Math.min(EINZUG_MAX, Number(el.dataset.einzug) || 0) : 0;
-    const ergaenzung = !zusammen.length && el instanceof HTMLElement ? el.dataset.ergaenzung : undefined;
-    absaetze.push({ laeufe: zusammen, ...(liste ? { liste } : {}), ...(einzug > 0 ? { einzug } : {}), ...(ergaenzung ? { ergaenzung } : {}) });
+    const ergaenzung = !zusammen.length ? b.el.dataset.ergaenzung : undefined;
+    absaetze.push({ laeufe: zusammen, ...(b.liste ? { liste: b.liste } : {}), ...(!b.liste && b.einzug > 0 ? { einzug: b.einzug } : {}), ...(ergaenzung ? { ergaenzung } : {}) });
   };
-  for (const k of Array.from(wurzel.childNodes)) {
-    if (k instanceof HTMLElement && (k.tagName === 'UL' || k.tagName === 'OL')) {
-      for (const li of Array.from(k.children)) absatz(li, k.tagName === 'UL' ? 'punkt' : 'nummer');
-    } else if (k instanceof HTMLElement && (k.tagName === 'P' || k.tagName === 'DIV')) absatz(k);
-    else if (k.nodeType === 3 && k.textContent?.trim()) absatz(k);
-    else if (k instanceof HTMLElement) absatz(k);
-  }
+  const lesen = (el: Node, art: Art, b: Block) => {
+    for (const k of Array.from(el.childNodes)) {
+      if (k.nodeType === 3) {
+        let roh = k.textContent ?? '';
+        // Leerraum aus dem Quelltext (Leerzeichen, Zeilenumbrüche) vor oder zwischen Blöcken ist kein Inhalt; mitten im
+        // Text zeigt der Browser einen Zeilenumbruch im Quelltext als Leerzeichen (umgebrochen wird mit <br> bzw. Absätzen)
+        if (/^[ \n\r]*$/.test(roh)) {
+          const danach = k.nextSibling;
+          if (!offen.length || !danach || (danach instanceof HTMLElement && BLOCK.has(danach.tagName))) continue;
+        }
+        roh = roh.replace(/[\r\n]+/g, ' ');
+        const t = roh.replace(/\u2003/g, '\t').replace(/\u00a0/g, ' ');
+        if (t) offen.push(laufNormal({ text: t, ...art }));
+        continue;
+      }
+      if (!(k instanceof HTMLElement)) continue;
+      const tag = k.tagName;
+      if (BLOCK.has(tag)) {
+        // was bisher im umgebenden Block stand, wird ein eigener Absatz; danach der Block selbst
+        ausgeben(b, false);
+        const liste = tag === 'UL' ? 'punkt' : tag === 'OL' ? 'nummer' : b.liste;
+        const einzug = tag === 'P' || tag === 'DIV' ? Math.min(EINZUG_MAX, Number(k.dataset.einzug) || 0) : b.einzug;
+        const innen: Block = { el: k, liste: tag === 'UL' || tag === 'OL' || tag === 'LI' ? liste : b.liste, einzug };
+        const vorher = absaetze.length;
+        lesen(k, art, innen);
+        // ein leerer Absatz mit Platzhalter (<p><br></p>) bleibt als Leerzeile; ganz leere Blöcke und Listen zeigt der
+        // Browser nicht an, sie entfallen
+        ausgeben(innen, absaetze.length === vorher && tag !== 'UL' && tag !== 'OL' && k.hasChildNodes());
+        continue;
+      }
+      if (tag === 'BR') {
+        offen.push(laufNormal({ text: '\n', ergaenzung: art.ergaenzung }));
+        continue;
+      }
+      // leere Bieterangabe (nur das Lesezeichen) bleibt erhalten
+      if (tag === 'MARK' && k.dataset.ergaenzung && !k.textContent) {
+        offen.push({ text: '', ergaenzung: k.dataset.ergaenzung });
+        continue;
+      }
+      lesen(k, artVon(k, art), b);
+    }
+  };
+  const wurzelBlock: Block = { el: wurzel, einzug: 0 };
+  lesen(wurzel, {}, wurzelBlock);
+  ausgeben(wurzelBlock, false);
   // leere Schlussabsätze entfallen – außer sie tragen eine (leere) Bieterangabe
   const leer = (a: Absatz) => !a.ergaenzung && !a.laeufe.some((l) => l.text.trim() || l.ergaenzung);
   while (absaetze.length && leer(absaetze[absaetze.length - 1])) absaetze.pop();
   return absaetze;
+}
+
+/**
+ * Auszeichnung eines Elements auf die geerbte anwenden. Der Editor hebt Formate auch mit Stilangaben auf (z. B. „nicht
+ * fett“ als `<span style="font-weight: normal">` in `<b>`) und ändert beim Umfärben die Farbe am vorhandenen `<font>` –
+ * deshalb zählt die tatsächliche Farbe vor data-farbe, das nur Farben ohne Bildschirmwert (nicht angeboten) hält.
+ */
+function artVon(k: HTMLElement, art: Art): Art {
+  const tag = k.tagName;
+  const s = k.style;
+  const gewicht = s.fontWeight === 'bold' || s.fontWeight === 'bolder' ? 700 : s.fontWeight === 'normal' || s.fontWeight === 'lighter' ? 400 : Number(s.fontWeight) || 0;
+  const linie = `${s.textDecoration} ${s.getPropertyValue('text-decoration-line')}`;
+  const angabe = (k.getAttribute('color') || s.color).trim().toLowerCase();
+  const farbangabe = angabe === 'inherit' || angabe === 'currentcolor' ? '' : angabe;
+  const farbe = farbangabe ? farbIndex(farbangabe) : k.dataset.farbe ? Number(k.dataset.farbe) : undefined;
+  return {
+    fett: gewicht ? gewicht >= 600 : !!art.fett || tag === 'B' || tag === 'STRONG',
+    kursiv: s.fontStyle ? s.fontStyle === 'italic' || s.fontStyle === 'oblique' : !!art.kursiv || tag === 'I' || tag === 'EM',
+    // text-decoration erbt nicht, der Browser zeichnet die Unterstreichung des Vorfahren trotzdem – „none“ hebt sie nicht auf
+    unterstrichen: !!art.unterstrichen || tag === 'U' || linie.includes('underline'),
+    // eine Farbangabe, die keiner angebotenen Farbe entspricht (z. B. Schwarz), setzt auf Automatisch zurück
+    farbe: farbangabe ? farbe : farbe || art.farbe,
+    ergaenzung: (tag === 'MARK' && k.dataset.ergaenzung) || art.ergaenzung,
+  };
 }
 
 /** Absätze (direkte Kinder der Fläche, keine Listen) im markierten Bereich */
@@ -153,7 +193,9 @@ function markierteAbsaetze(feld: HTMLElement): HTMLElement[] {
 /** Einzug der markierten Absätze um eine Stufe ändern (Listen haben in AVAPLAN keinen eigenen Einzug) */
 export function einzugAendern(feld: HTMLElement, richtung: 1 | -1): boolean {
   const absaetze = markierteAbsaetze(feld);
-  for (const p of absaetze) {
+  // Chrome legt Listen auch in einen Absatz (<p><ol>…</ol></p>); Listen haben keinen Einzug, ein solcher Absatz bleibt daher
+  // unverändert (sonst rückte die Liste im Feld ein und spränge beim Verlassen zurück)
+  for (const p of absaetze.filter((a) => !a.querySelector('ul, ol'))) {
     const neu = Math.max(0, Math.min(EINZUG_MAX, (Number(p.dataset.einzug) || 0) + richtung * EINZUG_STUFE));
     if (neu) {
       p.dataset.einzug = String(neu);
