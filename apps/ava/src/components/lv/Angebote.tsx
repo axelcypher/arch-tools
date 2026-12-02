@@ -140,8 +140,8 @@ export function Angebote() {
       ]}
       mehr={() => [
         {
-          text: 'Angebot aus GAEB (X84) …',
-          titel: 'Angebot eines Bieters als GAEB-Datei (X84) einlesen – Preise über die Ordnungszahl',
+          text: 'Angebot aus GAEB (X84, D84) …',
+          titel: 'Angebot eines Bieters als GAEB-Datei (X84 bzw. D84) einlesen – Preise über die Ordnungszahl',
           aktion: () =>
             void angebotEinlesen().then((id) => {
               if (id !== null) setBieterId(id);
@@ -353,7 +353,7 @@ export function Preisspiegel({ nurAuffaellige = false, nurAbschnitte = false, dr
   if (!druck && !ids.length)
     return (
       <div className="ava-leer-hinweis">
-        {lv.bieter.some((b) => b.id !== 0) ? 'Kein Bieter wird gewertet – in der Tabelle oben „gewertet“ ankreuzen.' : 'Noch keine Angebote – mit „Bieter …“ hinzufügen oder „Angebot aus GAEB (X84) …“ einlesen.'}
+        {lv.bieter.some((b) => b.id !== 0) ? 'Kein Bieter wird gewertet – in der Tabelle oben „gewertet“ ankreuzen.' : 'Noch keine Angebote – mit „Bieter …“ hinzufügen oder „Angebot aus GAEB (X84, D84) …“ einlesen.'}
       </div>
     );
   return (

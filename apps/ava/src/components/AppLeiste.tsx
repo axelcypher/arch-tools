@@ -89,9 +89,9 @@ export function AppLeiste({ onProjekte, projektwahlOffen = false }: { onProjekte
       hinweis: ohneProjekt ?? (lv ? undefined : 'Erst ein LV öffnen'),
       unter: [
         {
-          text: 'GAEB DA XML …',
+          text: 'GAEB …',
           symbol: 'export',
-          titel: 'Das offene LV als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)',
+          titel: 'Das offene LV als GAEB DA XML oder GAEB 90 für die Bieter bzw. andere AVA-Software (X81–X86, D81–D86)',
           aktion: () => useGaebExport.getState().oeffnen(),
         },
         {

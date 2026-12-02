@@ -81,7 +81,7 @@ export function VergabeAnsicht() {
       return { ...x, vorschlag: { begruendung: '', ...x.vorschlag, ...patch, bieterId: id } };
     });
 
-  if (!zeilen.length) return <div className="ava-leer-hinweis">Noch keine Bieter – mit „Bieter …“ hinzufügen oder „Angebot aus GAEB (X84) …“ einlesen.</div>;
+  if (!zeilen.length) return <div className="ava-leer-hinweis">Noch keine Bieter – mit „Bieter …“ hinzufügen oder „Angebot aus GAEB (X84, D84) …“ einlesen.</div>;
 
   return (
     <div className="ava-vergabe">

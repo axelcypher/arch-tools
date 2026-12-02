@@ -115,7 +115,7 @@ describe('Datei (Werkzeugleiste oben links, wie in allen Apps)', () => {
 
   const gaebDialog = () => [...document.querySelectorAll('.modal-kopf')].find((k) => k.textContent?.includes('GAEB-Export'));
 
-  it('mit offenem LV öffnet „Datei → Exportieren → GAEB DA XML …“ den GAEB-Export; schließt das LV, schließt der Dialog und springt nicht wieder auf', async () => {
+  it('mit offenem LV öffnet „Datei → Exportieren → GAEB …“ den GAEB-Export; schließt das LV, schließt der Dialog und springt nicht wieder auf', async () => {
     await lvOeffnen();
     act(() => root?.unmount());
     await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(GaebExportHost), createElement(MenueHost)));
@@ -124,7 +124,7 @@ describe('Datei (Werkzeugleiste oben links, wie in allen Apps)', () => {
     expect(punkte[3].getAttribute('aria-haspopup')).toBeTruthy();
     await act(async () => punkte[3].click());
     await warte(() => document.querySelectorAll('[role="menu"]').length > 1);
-    const gaeb = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((p) => p.textContent?.includes('GAEB DA XML …'))!;
+    const gaeb = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((p) => p.textContent?.trim().startsWith('GAEB …'))!;
     await act(async () => gaeb.click());
     await warte(() => gaebDialog());
     expect(gaebDialog()).toBeTruthy();
@@ -389,7 +389,7 @@ describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)',
     expect(menue.getAttribute('aria-label')).toBe('LV');
     expect([...menue.querySelectorAll('[role="menuitem"]')].map((p) => p.textContent?.trim())).toEqual([
       'Neues leeres LV …',
-      'Neues LV aus GAEB-Datei (X81–X86) …',
+      'Neues LV aus GAEB-Datei …',
       'Vorlagetexte …',
       'LV-Eigenschaften …',
       'Neu nummerieren …',

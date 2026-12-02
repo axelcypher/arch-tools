@@ -321,6 +321,8 @@ function texteAus(desc: XmlElement | undefined, quelle?: string): { kurz: string
 
 export interface GaebGelesen {
   dp: number;
+  /** Herkunft: GAEB DA XML (Vorgabe) oder GAEB 90 */
+  format?: 'xml' | '90';
   lv: Lv;
   /** vollständige OZ → Einheitspreis (X84/X86) */
   preise: Map<string, number>;
@@ -354,7 +356,7 @@ export function gaebLesen(bytes: Uint8Array): GaebGelesen {
     throw new Error(`Die GAEB-Datei ist beschädigt oder unvollständig (vermutlich abgeschnitten – bitte neu anfordern): ${e instanceof Error ? e.message : String(e)}`);
   }
   const gaeb = doc.kinder.find((x) => ohnePraefix(x.name) === 'GAEB');
-  if (!gaeb) throw new Error('Keine GAEB-XML-Datei (Wurzel „GAEB“ fehlt). GAEB 90/2000 (D8x/P8x) bitte als XML exportieren lassen.');
+  if (!gaeb) throw new Error('Keine GAEB-XML-Datei (Wurzel „GAEB“ fehlt). GAEB 2000 (P8x) bitte als GAEB DA XML oder GAEB 90 exportieren lassen.');
   const award = k(gaeb, 'Award');
   const boq = k(award, 'BoQ');
   if (!boq) throw new Error('Die GAEB-Datei enthält kein Leistungsverzeichnis (BoQ).');

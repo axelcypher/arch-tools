@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { bestaetigen, frageText, meldung } from '@core/ui/Rueckfrage';
+import { bestaetigen, fragen, frageText, meldung } from '@core/ui/Rueckfrage';
+import { openFileWithPath, saveBinaryFile } from '@core/platform/files';
+import { logger } from '@core/platform/log';
 import { Symbol } from '@core/ui/Symbol';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
 import type { MenuePunkt } from '@core/ui/Menue';
@@ -24,9 +26,18 @@ import {
   zeilenOhnePosition,
 } from '../../abrechnung/aufmass';
 import { gewerkOrdner, useAva } from '../../store';
+import { vollerPfad } from '../../dateien';
+import { aufmassAusGaeb, gaebAufmassLesen, x31Schreiben } from '../../format/gaebAufmass';
 import { ozBreite } from '../lv/LvEditor';
 import { AnsichtKarte } from '../AnsichtKarte';
 import { DatumEingabe, TextEingabe, zahlDE } from '../eingaben';
+
+const log = logger('aufmass');
+/** Grund für gesperrte Befehle zu einem Abrechnungsstand */
+const STAND_HINWEIS = 'Erst einen Abrechnungsstand wählen';
+
+/** Abweichung Rechnung gegen Aufmaß in Worten (Richtung nicht nur am Vorzeichen) */
+const abweichungText = (d: number) => (Math.abs(d) < 0.005 ? 'Keine Abweichung' : `Abweichung: Rechnung liegt ${euro(Math.abs(d))} ${d > 0 ? 'über' : 'unter'} dem Aufmaß`);
 
 /** „1 Zeile“, „3 Zeilen“ */
 const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
@@ -185,18 +196,115 @@ export function AufmassAnsicht() {
     }
   };
 
+  const ordner = () => {
+    const g = gewerkOrdner(projekt, gewerk);
+    return g ? vollerPfad(projekt.ordner, g.pfad) : projekt.ordner;
+  };
+  const standName = stand === 0 ? MENGENERMITTLUNG : (standInfo?.bezeichnung ?? `Stand ${stand}`);
+  const zeilenImStand = a.zeilen.filter((z) => z.stand === stand).length;
+
+  /** Aufmaß des gewählten Stands als GAEB X31 (für das gemeinsame Aufmaß bzw. den Auftragnehmer) */
+  const x31Export = async () => {
+    try {
+      const daten = x31Schreiben(lv, a, { stand, bezeichnung: standName, datum: standInfo?.datum, projektNummer: projekt.meta.projektcode, projektName: projekt.meta.vorhaben || projekt.name });
+      const name = `${offen.datei.name.replace(/\.(aslv|oalv)$/i, '')} ${standName.replace(/[\\/:*?"<>|]/g, ' ')}.X31`;
+      await saveBinaryFile({ defaultName: name, defaultDir: ordner(), data: daten, filterName: 'GAEB DA XML (X31)', extension: 'X31', moreExtensions: ['x31'], mime: 'application/xml' });
+    } catch (e) {
+      log.error('X31-Export fehlgeschlagen', e);
+      await meldung('GAEB-Export fehlgeschlagen', String(e instanceof Error ? e.message : e), e);
+    }
+  };
+
+  /** Aufmaß (X31) bzw. Rechnung (X89) des Auftragnehmers als neuen Stand einlesen */
+  const gaebEinlesen = async () => {
+    try {
+      const d = await openFileWithPath({ filterName: 'GAEB-Aufmaß bzw. -Rechnung (X31, X89)', extensions: ['x31', 'x89', 'xml'], defaultDir: ordner() });
+      if (!d) return;
+      const g = gaebAufmassLesen(d.bytes);
+      const mitZeilen = g.positionen.filter((p) => p.zeilen.length).length;
+      const nurMenge = g.positionen.filter((p) => !p.zeilen.length && p.menge).length;
+      if (!mitZeilen && !nurMenge) {
+        await meldung('Nichts zu übernehmen', `${d.name} enthält weder Aufmaßzeilen noch Mengen.`);
+        return;
+      }
+      const rechnung = g.rechnung;
+      // Ziel: neuer Abrechnungsstand; eine Mengenermittlung (X31) vor der Vergabe auch als Stand 0
+      let ziel: 'neu' | 'ermittlung' = 'neu';
+      if (g.dp === 31 && !lv.auftrag) {
+        const w = await fragen({
+          titel: 'Aufmaß einlesen',
+          text: `${d.name}: ${anzahl(mitZeilen + nurMenge, 'Position', 'Positionen')}. Wohin sollen die Zeilen?`,
+          knoepfe: [
+            { id: 'abbrechen', label: 'Abbrechen' },
+            { id: 'ermittlung', label: MENGENERMITTLUNG },
+            { id: 'neu', label: 'Neuer Abrechnungsstand', art: 'primary' },
+          ],
+        });
+        if (w !== 'neu' && w !== 'ermittlung') return;
+        ziel = w;
+      }
+      // Rechnung nur mit Mengen: kumuliert (bis heute) oder nur diese Rechnung?
+      let kumuliert = false;
+      if (nurMenge && ziel === 'neu') {
+        const w = await fragen({
+          titel: 'Mengen der Rechnung',
+          text: `${anzahl(nurMenge, 'Position hat', 'Positionen haben')} nur eine Menge, keine Aufmaßzeilen. Sind die Mengen bis heute aufgelaufen (kumuliert, üblich bei Abschlagsrechnungen) oder nur die Leistung dieser Rechnung?`,
+          knoepfe: [
+            { id: 'abbrechen', label: 'Abbrechen' },
+            { id: 'einzeln', label: 'Nur diese Rechnung' },
+            { id: 'kumuliert', label: 'Bis heute (kumuliert)', art: 'primary' },
+          ],
+        });
+        if (w !== 'kumuliert' && w !== 'einzeln') return;
+        kumuliert = w === 'kumuliert';
+      }
+      let nr = 0;
+      let ergebnis: ReturnType<typeof aufmassAusGaeb> | null = null;
+      const bezeichnung = rechnung?.nr ? `Rechnung ${rechnung.nr}` : g.dp === 89 ? 'Rechnung (GAEB)' : `Aufmaß ${d.name.replace(/\.[^.]+$/, '')}`;
+      const ok = await schreiben((x) => {
+        nr = ziel === 'ermittlung' ? 0 : Math.max(0, ...x.staende.map((s) => s.nr)) + 1;
+        const mitStand = nr ? { ...x, staende: [...x.staende, { nr, bezeichnung, datum: rechnung?.datum ?? g.datum ?? heuteIso() }] } : x;
+        ergebnis = aufmassAusGaeb(lv, mitStand, g, nr, { kumuliert, quelle: rechnung?.nr ? `laut Rechnung ${rechnung.nr}` : undefined });
+        return ergebnis.aufmass;
+      });
+      if (!ok || !ergebnis) return;
+      const r: ReturnType<typeof aufmassAusGaeb> = ergebnis;
+      setStandWahl(nr);
+      const s = nr ? abrechnungsSumme(abrechnung(lv, r.aufmass, nr)) : null;
+      const zeilen = [
+        `${anzahl(r.zeilen, 'Zeile', 'Zeilen')} zu ${positionenText(r.positionen)} in „${nr ? bezeichnung : MENGENERMITTLUNG}“ übernommen.`,
+        ...(r.ohnePosition.length ? [`Ohne passende Position im LV (OZ): ${r.ohnePosition.slice(0, 15).join(', ')}${r.ohnePosition.length > 15 ? ' …' : ''}`] : []),
+        ...(rechnung?.netto !== undefined && s
+          ? [
+              [
+                `Rechnung netto laut Datei: ${euro(rechnung.netto)}`,
+                // eine kumulierte Rechnung nennt den Betrag bis heute, sonst nur diese Leistung
+                `Nach Aufmaß (Preise des Auftrags, ohne Nachlass): ${euro(kumuliert ? s.gesamt : s.dieser)}${kumuliert ? ' bis heute' : ''}`,
+                abweichungText(rechnung.netto - (kumuliert ? s.gesamt : s.dieser)),
+              ].join('\n'),
+            ]
+          : []),
+        ...g.hinweise,
+      ];
+      await meldung(g.dp === 89 ? 'Rechnung eingelesen' : 'Aufmaß eingelesen', zeilen.join('\n\n'));
+    } catch (e) {
+      log.error('GAEB-Aufmaß nicht gelesen', e);
+      await meldung('Datei nicht gelesen', String(e instanceof Error ? e.message : e), e);
+    }
+  };
+
   const abrechnen = stand > 0;
   const mehr = (): MenuePunkt[] => [
-    { text: 'Stand umbenennen …', deaktiviert: !abrechnen, aktion: () => void standUmbenennen() },
     {
       text: 'Schlussrechnung',
       haken: !!standInfo?.schluss,
       deaktiviert: !abrechnen,
+      hinweis: abrechnen ? undefined : STAND_HINWEIS,
       titel: 'Als Schlussrechnung kennzeichnen (nur ein Stand): dann zählen auch Mindermengen über 10 % und nicht voll abgerechnete Pauschalen',
       aktion: () => standAendern({ schluss: !standInfo?.schluss }),
     },
-    { text: 'Stand löschen …', symbol: 'muell', gefahr: true, deaktiviert: !abrechnen, aktion: () => void standLoeschen() },
     { trenner: true },
+    { text: 'Stand umbenennen …', deaktiviert: !abrechnen, hinweis: abrechnen ? undefined : STAND_HINWEIS, aktion: () => void standUmbenennen() },
     {
       text: 'Ermittelte Mengen ins LV übernehmen …',
       deaktiviert: !!mengenFest,
@@ -204,6 +312,21 @@ export function AufmassAnsicht() {
       titel: 'Ergebnis der Mengenermittlung als LV-Menge der Positionen eintragen',
       aktion: () => void mengenInsLv(),
     },
+    {
+      text: 'Als GAEB X31 exportieren …',
+      symbol: 'export',
+      deaktiviert: !zeilenImStand,
+      hinweis: zeilenImStand ? undefined : 'Erst Aufmaßzeilen erfassen',
+      titel: `Aufmaßzeilen von „${standName}“ als GAEB-Mengenermittlung (X31), z. B. für das gemeinsame Aufmaß mit dem Auftragnehmer`,
+      aktion: () => void x31Export(),
+    },
+    {
+      text: 'GAEB-Aufmaß oder -Rechnung einlesen (X31, X89) …',
+      titel: 'Aufmaß bzw. Rechnung des Auftragnehmers als Abrechnungsstand (vor der Vergabe auch als Mengenermittlung) übernehmen und prüfen',
+      aktion: () => void gaebEinlesen(),
+    },
+    { trenner: true },
+    { text: 'Stand löschen …', symbol: 'muell', gefahr: true, deaktiviert: !abrechnen, hinweis: abrechnen ? undefined : STAND_HINWEIS, aktion: () => void standLoeschen() },
   ];
 
   const werkzeuge = (

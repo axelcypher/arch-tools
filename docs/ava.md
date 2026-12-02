@@ -669,7 +669,7 @@ Export X81, X83 (ohne Preise), X84, X86 (mit den Preisen eines Bieters bzw. des 
 Phasen als neues LV, X84 als Angebot eines Bieters (`format/gaeb.ts`). Abschnitte (`BoQCtgy`), Positionen (`Item`:
 `Qty`, `QU`, `UP`, `IT`, `Provis` für Bedarfspositionen, `ALNGroupNo`/`ALNSerNo` für Grund- und Wahlpositionen,
 `HourIt`, `LumpSumItem`), Hinweise (`Remark`), Texte als `<p>/<span>` mit Auszeichnung, OZ-Maske (`BoQBkdn`),
-Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
+Nachlass (`DiscountPcnt`). GAEB 90 (D8x) siehe unten, GAEB 2000 (P8x) wird nicht gelesen.
 
 - **Export nach dem Schema:** Hinweise stehen nur in Positionslisten (`Itemlist`). Vorbemerkungen vor einer
   Gliederung mit Abschnitten kommen in einen eigenen Abschnitt „0 Vorbemerkungen“, der Langtext eines Abschnitts als
@@ -688,6 +688,41 @@ Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
   Positionen ohne Preis in der neuen Datei ihren alten Preis.
 - **Rangfolge:** Unvollständige Angebote (fehlende Preise) stehen hinter den vollständigen und sind
   gekennzeichnet (§ 16a Abs. 2 VOB/A prüfen); ihre Summe ist nicht vergleichbar.
+
+### GAEB 90 (D81–D86)
+
+Für Programme ohne GAEB DA XML: Im GAEB-Export „Format → GAEB 90“, eingelesen wird es am Inhalt erkannt wie DA XML
+(neues LV, D84 als Angebot; `format/gaeb90.ts`). Sätze zu 80 Zeichen, Satzart in Spalte 1–2, Satznummer in 75–80,
+Zeichensatz IBM 850, Zeilenende CR LF. Geschrieben werden 00 (Datenart in 11–12, „L“, OZ-Maske in 63–71, Ausgabejahr
+„90“ in 72–73), 01 Datum, 02 Projekt, 03 Auftraggeber, 08 Währung, 11/12/31 LV-Gruppen, 20/26 Hinweise, 21
+Position (OZ 3–11, Positionsart 12–13: N/G/A und N/E, Menge mit 3 Nachkommastellen ohne Komma in 24–34, Einheit
+35–38), 23 Einheitspreis (13–22 mit 2 Stellen, Zehntelcent in 23) und Gesamtbetrag (25–36), 25 Kurztext, 26
+Langtext (55 Zeichen je Zeile), 32 Summe der Gruppe, 99 Abschluss. Die OZ steht ohne Punkte nach der Maske (z. B.
+`1122PPPP0`); höchstens 9 Stellen, nur Ziffern – sonst sperrt der Dialog den Export mit Grund (`gaeb90Pruefen`).
+Texte ohne Formatierung, Listen als „- “ bzw. „1. “. Lesen nimmt Zahlen auch aus verschobenen Spalten und Dateien
+ohne Füllzeichen; Unterbeschreibungen (Satz 24) werden gemeldet, nicht übernommen. **Nach der Feldbeschreibung
+gebaut, nicht gegen eine Musterdatei geprüft.**
+
+### GAEB X31 und X89 (Aufmaß, Rechnung)
+
+Im Aufmaß unter „Mehr“: „Als GAEB X31 exportieren …“ schreibt die Aufmaßzeilen des gewählten Stands als
+Mengenermittlung (`format/gaebAufmass.ts`): `QtyDeterm` mit `DP` 31 und `MethodDescription` „REB23003-2009“,
+darin das LV mit den gemessenen Positionen (`Item` mit `Qty` = Summe des Stands) und je Aufmaßzeile ein
+`QDetermItem` mit Zeilen `QTakeoff/@Row` im Aufbau der REB-VB 23.003 (Kennzeichen Spalte 13, Erläuterung 14–22,
+Formel 91 in 30–31 mit dem Ansatz in 32–69, Blattnummer, Zeile, Index in 70–75; längerer Ort als Kommentarzeile „*“
+davor, Ansätze über 38 Zeichen als Ergebnis mit dem Ansatz im Kommentar). Die erste Zeile ist der Kommentar „Aufmaß
+am TT MM JJJJ …“ (ohne Datum nur „Aufmaß …“). Zeilen nur mit Text (Überschriften wie „EG“) stehen als Kommentarzeile.
+
+„GAEB-Aufmaß oder -Rechnung einlesen (X31, X89) …“ legt einen neuen Abrechnungsstand an (vor der Vergabe wahlweise
+die Mengenermittlung) und übernimmt die Zeilen über die OZ; Kommentarzeilen werden zum Ort der folgenden Zeile derselben Gruppe
+(`QDetermItem`), allein stehende zu einer Textzeile; die erste Kommentarzeile der Datei gilt als Kopf, wenn sie mit
+„Aufmaß“ beginnt. Positionen, deren OZ im LV nicht vorkommt (etwa Positionen ohne Abschnitt), meldet die Meldung danach.
+Zwischen- und Positionssummen (Z, P) übergangen, Hilfswerte (H) und andere REB-Formeln als 91 gemeldet. Eine
+Rechnung (X89) ohne Aufmaßzeilen bringt ihre Mengen als je eine Zeile; vorher fragt FABRIO, ob sie kumuliert sind
+(dann zählt nur der Zuwachs gegenüber den Ständen davor). Die Meldung danach stellt den Rechnungsbetrag laut Datei
+der Summe nach Aufmaß mit den Preisen des Auftrags gegenüber. X89 gibt es nur zum Lesen, weil FABRIO keine
+Rechnungen ausstellt. **Ohne Schema und Musterdatei gebaut** (Elementnamen nach Fachdokumentation und REB-Buch);
+gekürzte Zeilen anderer Programme („ 910,25= 0001D0“) werden nach ihrem Aussehen gelesen.
 
 ### Abschnitt `ava` der Projektdatei
 
@@ -757,8 +792,8 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
   Originalprogramms werden noch nicht geschrieben, nur unverändert bewahrt – dafür fehlt eine LV-Datei mit
   erfassten Rechnungen als Muster. Bis dahin stehen Aufmaß und Rechnungen in der Projektdatei bzw. der
   Kostenkontrolle.
-- **Aufmaß:** Rechenansätze mit Zahlen und Grundrechenarten; die Formelnummern der REB 23.003 und der Austausch als
-  GAEB X31 fehlen noch, ebenso ein gedrucktes Aufmaßblatt.
+- **Aufmaß:** Rechenansätze mit Zahlen und Grundrechenarten (im GAEB-Austausch als freie Formel 91); die übrigen
+  Formelnummern der REB 23.003 und ein gedrucktes Aufmaßblatt fehlen noch.
 - **Nachträge in der LV-Datei:** Nachtragspositionen tragen ihre Nummer (CONo); eigene Order-Einträge je Nachtrag
   werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist. Bis dahin stehen die Nachträge selbst in
   der Projektdatei.
@@ -771,9 +806,9 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 - **Steuern in der Prüfung:** Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG) und Bauabzugsteuer
   (§ 48 EStG, Freistellungsbescheinigung) sind nicht abgebildet – bei Bedarf USt 0 % eintragen und in der
   Anmerkung vermerken.
-- **GAEB X31 (Mengenermittlung), X89 (Rechnung) und GAEB 90 (D8x):** noch nicht gebaut – dafür fehlen Musterdateien
-  bzw. die Schemadateien, gegen die geprüft werden kann. Bis dahin gehen Aufmaß und Rechnung über die Projektdatei
-  und den Excel-Export.
+- **GAEB X31, X89 und GAEB 90** sind ohne Schemadateien und Musterdateien gebaut (aus der Arbeitsumgebung nicht
+  erreichbar). Sobald echte Dateien anderer Programme vorliegen: dagegen testen, vor allem die Spalten der GAEB-90-
+  Sätze 21/23 und die Elementnamen der Rechnung (X89).
 
 ## Zentrale Einstellungen
 
