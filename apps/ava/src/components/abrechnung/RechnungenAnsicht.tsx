@@ -239,9 +239,9 @@ export function RechnungenAnsicht({ gewerk }: { gewerk?: string }) {
 }
 
 const STAND: Record<RechnungsDatensatz['status'], { text: string; titel: string; klasse: string }> = {
-  erfasst: { text: 'ohne Scan', titel: 'Geprüft und erfasst, der Scan ist noch nicht abgelegt (Rechnungseingang)', klasse: 'ava-chip' },
-  abgelegt: { text: 'abgelegt', titel: 'Scan im Auftragsordner, noch nicht weitergeleitet', klasse: 'ava-chip ava-chip-info' },
-  versendet: { text: 'weitergeleitet', titel: 'Mailentwurf an den Zahler erstellt', klasse: 'ava-chip ava-chip-ok' },
+  erfasst: { text: 'ohne Scan', titel: 'Geprüft und erfasst, der Scan ist noch nicht abgelegt (Rechnungseingang)', klasse: 'marke' },
+  abgelegt: { text: 'abgelegt', titel: 'Scan im Auftragsordner, noch nicht weitergeleitet', klasse: 'marke info' },
+  versendet: { text: 'weitergeleitet', titel: 'Mailentwurf an den Zahler erstellt', klasse: 'marke ok' },
 };
 
 /** Stand einer Rechnung: aus der Prüfung der App, sonst nur aus der Kostenkontrolle */

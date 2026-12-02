@@ -35,7 +35,7 @@ export function Navigation({ onStammdaten }: { onStammdaten: (meta: ProjectMeta,
       <li key={a.art === 'gewerk' ? `g${a.gewerk}` : a.art} className={aktiv ? 'active' : ''}>
         <button type="button" className="ava-nav-knopf" onClick={() => void gehe(a)} title={title} aria-current={aktiv ? 'page' : undefined}>
           <span className="ava-nav-text">{text}</span>
-          {marke ? <span className="ava-marke">{marke}</span> : null}
+          {marke ? <span className="marke pille">{marke}</span> : null}
         </button>
       </li>
     );

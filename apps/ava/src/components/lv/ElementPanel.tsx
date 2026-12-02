@@ -49,7 +49,7 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   return (
     <div className="ava-panel" onKeyDown={tasten}>
       <div className="ava-panel-kopf">
-        <span className="ava-chip">{el.art === 'position' ? 'Position' : el.art === 'abschnitt' ? 'Abschnitt' : (el as Hinweis).vorbemerkung ? 'Vorbemerkung' : 'Hinweis'}</span>
+        <span className="marke">{el.art === 'position' ? 'Position' : el.art === 'abschnitt' ? 'Abschnitt' : (el as Hinweis).vorbemerkung ? 'Vorbemerkung' : 'Hinweis'}</span>
         {pfadText && <span className="muted small-text">{pfadText}</span>}
       </div>
       {el.art !== 'hinweis' && (
