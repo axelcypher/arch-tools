@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { AnsichtKarte } from '../AnsichtKarte';
 import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
+import { KOSTENGRUPPEN } from '@core/din276';
 import type { GewerkAngaben } from '../../avaDaten';
 import { auftragEintragen } from '../../abrechnung/kostenkontrolle';
+import { kgAus } from '../../abrechnung/kostengruppen';
 import { datumDE, euro } from '../../abrechnung/pruefung';
 import type { Nachtrag } from '../../lv/modell';
 import { heuteIso } from '../../lv/modell';
@@ -282,6 +284,25 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           </Feld>
           <Feld label="Rechnungen zahlt (E-Mail)" hinweis={`leer = für das Projekt: ${projekt.ava.zahler || projekt.meta.bauherr.kontakte.find((k) => k.art === 'email')?.wert || 'Bauherr'}`}>
             <TextEingabe wert={angaben.zahler} onChange={(zahler) => angabenSetzen({ zahler })} />
+          </Feld>
+          <Feld label="Kostengruppe (DIN 276)" hinweis={angaben.kostengruppe && !kgAus(angaben.kostengruppe) ? undefined : 'für Positionen ohne eigene Kostengruppe, z. B. 334'}>
+            <TextEingabe
+              wert={angaben.kostengruppe}
+              onChange={(kostengruppe) => angabenSetzen({ kostengruppe: kostengruppe.trim() || undefined })}
+              ungueltig={!!angaben.kostengruppe && !kgAus(angaben.kostengruppe)}
+              liste="ava-kg-gewerk"
+              className={!!angaben.kostengruppe && !kgAus(angaben.kostengruppe) ? 'feld-fehler' : ''}
+            />
+            {!!angaben.kostengruppe && !kgAus(angaben.kostengruppe) && (
+              <span className="feld-meldung">
+                Dreistellige Kostengruppe angeben, z. B. 334
+              </span>
+            )}
+            <datalist id="ava-kg-gewerk">
+              {Object.entries(KOSTENGRUPPEN).map(([kg, name]) => (
+                <option key={kg} value={`${kg} ${name}`} />
+              ))}
+            </datalist>
           </Feld>
         </div>
       </section>

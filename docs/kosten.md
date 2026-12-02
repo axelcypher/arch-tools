@@ -290,6 +290,12 @@ DIN 276 auf bepreisten Leistungsverzeichnissen, Aufträgen bzw. abgerechneten Ko
 Kennwerten und Pauschalen; Druck und Excel vermerken deshalb, dass die Grundlage von der Verfasserin bzw. dem
 Verfasser zu belegen ist. Die Kostenfeststellung erscheint im Druck ohne Bandbreite (in Excel von = bis = Wert).
 
+Festgehaltene Stände liest FABRIO aus derselben Projektdatei: Die Ansicht „Kosten nach DIN 276“ stellt einen Stand
+(vorgeschlagen die jüngste Kostenberechnung, sonst die jüngste Kostenschätzung; Mittelwert der Bandbreite, 1. und
+2. Ebene, ohne Kostenrisiken) dem Kostenvoranschlag, dem Kostenanschlag und der Prognose aus den
+Leistungsverzeichnissen gegenüber; Gruppen ohne LV schreibt sie aus dem Stand fort. Die Liste der Kostengruppen liegt dafür im gemeinsamen Kern
+(`packages/core/src/din276.ts`).
+
 ## Ausgabe
 
 - **Kosten drucken …** (Strg+P): Kostenermittlung auf A4 hoch – Grundlagen, Kostenübersicht nach Kostengruppen

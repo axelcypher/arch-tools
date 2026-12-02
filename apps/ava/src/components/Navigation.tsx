@@ -64,6 +64,7 @@ export function Navigation({ onStammdaten }: { onStammdaten: (meta: ProjectMeta,
           </div>
           <ul className="ava-nav-liste">
             {eintrag({ art: 'uebersicht' }, 'Kostenübersicht', 'Kostenschätzung, Kostenanschlag (Aufträge) und Zahlungsfreigaben je Gewerk')}
+            {eintrag({ art: 'kostengruppen' }, 'Kosten nach DIN 276', 'Kostenberechnung, Voranschlag, Anschlag, abgerechnet und Prognose je Kostengruppe über alle LV')}
             {eintrag({ art: 'rechnungen' }, 'Rechnungen', 'Alle Rechnungen des Projekts aus Kostenkontrolle, Auftragsordnern und Prüfungen', offeneRechnungen ? `${offeneRechnungen} offen` : null)}
             {eintrag({ art: 'eingang' }, 'Rechnungseingang', 'Neue Rechnung prüfen, Scan zuordnen und ablegen')}
           </ul>

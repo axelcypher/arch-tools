@@ -34,6 +34,7 @@ export type GewerkTab = 'lv' | 'angebote' | 'auftrag' | 'aufmass' | 'rechnungen'
 
 export type Ansicht =
   | { art: 'uebersicht' }
+  | { art: 'kostengruppen' }
   | { art: 'gewerk'; gewerk: string; tab: GewerkTab }
   | { art: 'rechnungen' }
   | { art: 'eingang' }

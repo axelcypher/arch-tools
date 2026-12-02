@@ -1,6 +1,10 @@
 {
   "ava": {
     "stufe": "minor",
-    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“; neuer Bereich „Aufmaß & Abrechnung“ mit Mengenermittlung, Aufmaßzeilen je Abrechnungsstand, Mengenvergleich und Vorschlag für die Rechnungsprüfung."
+    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“; neuer Bereich „Aufmaß & Abrechnung“ mit Mengenermittlung, Aufmaßzeilen je Abrechnungsstand, Mengenvergleich und Vorschlag für die Rechnungsprüfung; neue Ansicht „Kosten nach DIN 276“ mit Kostenberechnung, Kostenvoranschlag, Kostenanschlag, abgerechnet und Prognose je Kostengruppe."
+  },
+  "kosten": {
+    "stufe": "patch",
+    "notiz": "Die Liste der Kostengruppen nach DIN 276 liegt jetzt im gemeinsamen Kern, damit FABRIO dieselben Namen zeigt."
   }
 }

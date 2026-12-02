@@ -1775,7 +1775,7 @@
 
 /* Meldungen über der Tabelle im bündigen Rumpf: mit Abstand zum Kartenrand */
 .ava-aufmass-meldung {
-  margin: var(--s2) var(--s3) 0;
+  margin: var(--s2) var(--karte-pad) 0;
 }
 
 .ava-aufmass-vorschlag {
@@ -1783,4 +1783,24 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+}
+
+/* ---------- Kosten nach DIN 276 ---------- */
+
+.ava-kostengruppen-tabelle .ava-kg {
+  width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ava-kosten-hinweis {
+  margin: var(--s2) var(--karte-pad);
+}
+
+.ava-kosten-grundlagen {
+  margin: var(--s2) var(--karte-pad) var(--s3);
+}
+
+.ava-kosten-grundlagen ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s3);
 }

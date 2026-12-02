@@ -61,7 +61,7 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   und die Ansicht als Karten mit Kartenkopf; jede Karte scrollt für sich, Werkzeugleisten stehen fest unter dem
   Kartenkopf. Bautagebuch und Protokolle zeigen links die Liste, rechts den Bericht; der Rechnungseingang Scans,
   Vorschau und Zuordnung als drei Karten (Listen in der Breite ziehbar).
-- **Navigation** (links, Breite ziehbar): Kostenübersicht, Rechnungen, Rechnungseingang; die **Gewerke** aus
+- **Navigation** (links, Breite ziehbar): Kostenübersicht, Kosten nach DIN 276, Rechnungen, Rechnungseingang; die **Gewerke** aus
   Ordnern, Kostenkontrolle und Prüfungen (Zahl der LV-Dateien, wenn es mehr als eine gibt); **Bauleitung**
   (Objektüberwachung nach HOAI Leistungsphase 8); Einstellungen (Strg+,). Die Einträge sind Knöpfe: mit Tab
   erreichbar, Enter öffnet, der aktive Bereich ist für Screenreader markiert.
@@ -72,6 +72,41 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   **Hinweise** (siehe Abrechnung). Ein Klick auf die Zeile (oder Enter) führt zu den Rechnungen des Gewerks, der
   Knopf mit der Kennung öffnet das Gewerk. „Kostenkontrolle öffnen“ im Kopf öffnet die Excel-Datei mit dem
   Standardprogramm.
+- **Kosten nach DIN 276** (`abrechnung/kostengruppen.ts`, `components/Kostengruppen.tsx`): Kostenverfolgung über
+  alle aktuellen LV-Dateien des Projekts (ohne Archiv; das offene LV mit ungespeicherten Änderungen), gegliedert nach
+  Kostengruppen in 1., 2. und 3. Ebene (umschaltbar), netto oder brutto (je LV mit dessen Umsatzsteuer). Spalten:
+  - **Kostenberechnung** – Mittelwert der Bandbreite aus einem in NUMIO festgehaltenen Stand derselben Projektdatei
+    (`kosten.staende`, 1. und 2. Ebene, **ohne Kostenrisiken**, die DIN 276 gesondert ausweist). Vorgeschlagen wird die
+    jüngste Kostenberechnung, sonst die jüngste Kostenschätzung, sonst der jüngste übrige Stand; die Spalte heißt nach
+    der Stufe des gewählten Stands (Kostenvoranschlag bzw. -anschlag mit „(Stand)“). Brutto im Verhältnis
+    brutto/netto des Stands. Ohne Stand entfallen die Vergleichsspalten.
+  - **Voranschlag** (Kostenvoranschlag) – Kostenansatz der Positionen, die in die Summe zählen (ohne Bedarfs- und
+    Wahlpositionen, ohne Nachtragspositionen).
+  - **Anschlag** (Kostenanschlag) – Auftragswert des beauftragten Bieters nach Nachlass, dazu beauftragte Nachträge
+    wie auf dem Tab „Auftrag & Nachträge“: ohne Nachlass, ein von Hand eingetragener Nachtragsbetrag geht der Summe seiner
+    Positionen vor (ein Nachtrag nur mit Betrag zählt zur Kostengruppe des Gewerks). Ob der Nachlass auch für Nachtragspreise gilt,
+    regelt der Vertrag; die App rechnet einheitlich ohne. Ist eine verhandelte
+    Auftragssumme vermerkt, werden die Positionen des Hauptauftrags im Verhältnis zur gerechneten Summe angepasst.
+  - **Abgerechnet** – Aufmaß bis zur Schlussrechnung, sonst bis zum letzten Abrechnungsstand, zu denselben Preisen
+    wie der Anschlag (Nachlass bzw. verhandelte Summe).
+  - **Prognose** – je Position der Auftragswert (solange das LV nicht vergeben ist der Kostenansatz), mindestens aber
+    das Abgerechnete (Mehrmengen); abgerechnete Bedarfs- und Wahlpositionen zählen mit ihrem Auftragswert, eine
+    Grundposition, deren Wahlposition abgerechnet ist, entfällt; mit Schlussrechnung das Abgerechnete (Nachträge nur mit
+    Betrag bleiben mit ihrem Betrag stehen, sie haben keine Aufmaßzeilen). **Gruppen
+    ohne LV** (noch nicht ausgeschrieben, z. B. KG 700) werden aus dem Stand fortgeschrieben: Sie tragen den
+    Vergleichswert als Prognose, die Marke „kein LV“ und keine Abweichung – sonst erschienen sie als Einsparung.
+    Ebenso in der 2. Ebene: Gibt es zu KG 440 ein LV, zu KG 410 nicht, geht KG 410 mit dem Stand in die Prognose der
+    KG 400 ein. Hält der Stand eine Gruppe nur in der 1. Ebene fest, lässt sich das nicht trennen; die Abweichung
+    erhält dann ein Sternchen mit Hinweis.
+  - **Abweichung** – Prognose minus Vergleichswert in Euro und Prozent; die Summe im Fuß vergleicht die ganze
+    Prognose (mit den fortgeschriebenen Gruppen) mit dem ganzen Stand.
+
+  Die Kostengruppe kommt von der Position, sonst vom Gewerk (Feld „Kostengruppe (DIN 276)“ auf dem Tab „Auftrag & Nachträge“, mit
+  Vorschlagsliste und Fehlermeldung bei ungültiger Angabe); gelesen werden die ersten drei Ziffern („345
+  Innenwandbekleidungen“, „330.1“). Positionen ohne Kostengruppe stehen in einer eigenen Zeile, darüber ein Hinweis,
+  wo sie einzutragen ist; gibt es zugleich fortgeschriebene Gruppen, heißt die Abweichung im Fuß „unsicher“ (die
+  Positionen könnten zu einer solchen Gruppe gehören und doppelt zählen). Der Fuß nennt außerdem die LV ohne vermerkten Auftrag. Die Namen der Kostengruppen teilen
+  sich FABRIO und NUMIO (`packages/core/src/din276.ts`).
 
 ### Gewerk
 

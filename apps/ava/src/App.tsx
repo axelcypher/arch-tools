@@ -14,6 +14,7 @@ import { AppLeiste } from './components/AppLeiste';
 import { Flaeche } from '@core/ui/Karte';
 import { Navigation } from './components/Navigation';
 import { Uebersicht } from './components/Uebersicht';
+import { Kostengruppen } from './components/Kostengruppen';
 import { GewerkAnsicht } from './components/GewerkAnsicht';
 import { RechnungenAnsicht } from './components/abrechnung/RechnungenAnsicht';
 import { Eingang } from './components/abrechnung/Eingang';
@@ -188,6 +189,8 @@ export function App() {
     switch (ansicht.art) {
       case 'uebersicht':
         return <Uebersicht />;
+      case 'kostengruppen':
+        return <Kostengruppen />;
       case 'gewerk':
         return <GewerkAnsicht key={ansicht.gewerk} gewerk={ansicht.gewerk} tab={ansicht.tab} />;
       case 'rechnungen':
