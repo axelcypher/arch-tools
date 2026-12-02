@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@core/ui/Dialog';
 import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { alsText } from '../../format/rtf';
-import type { Vorlagetext } from '../../lv/textbibliothek';
-import { vorlagenAendern, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
+import type { VorlagenArt, Vorlagetext } from '../../lv/textbibliothek';
+import { VORLAGEN_ART_NAME, vorlagenAendern, vorlagenArt, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
 import { useAva } from '../../store';
 import { zahlDE } from '../eingaben';
 
-/** Vorlagetexte des Büros: suchen, übernehmen, aus dem LV füllen, pflegen */
-export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { onClose: () => void; onUebernehmen: (v: Vorlagetext) => void; ersetzen?: boolean }) {
+const ALLE_ARTEN: VorlagenArt[] = ['position', 'vorbemerkung', 'hinweis'];
+
+/** Vorlagetexte des Büros (Positionen, Vorbemerkungen, Hinweise): suchen, übernehmen, aus dem LV füllen, pflegen.
+ *  `arten` beschränkt die Auswahl (z. B. nur Positionen, wenn die Texte einer Position ersetzt werden) */
+export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten = ALLE_ARTEN }: { onClose: () => void; onUebernehmen: (v: Vorlagetext) => void; ersetzen?: boolean; arten?: VorlagenArt[] }) {
   const [liste, setListe] = useState<Vorlagetext[] | null>(null);
   const [suche, setSuche] = useState('');
   const [gruppe, setGruppe] = useState('');
+  const [art, setArt] = useState<VorlagenArt | ''>('');
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const lv = useAva((s) => s.lv);
 
@@ -23,7 +27,7 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { o
   }, []);
 
   const gruppen = useMemo(() => [...new Set((liste ?? []).map((v) => v.gruppe))].sort(), [liste]);
-  const treffer = useMemo(() => vorlagenSuchen(liste ?? [], suche, gruppe || undefined), [liste, suche, gruppe]);
+  const treffer = useMemo(() => vorlagenSuchen(liste ?? [], suche, gruppe || undefined, art ? [art] : arten), [liste, suche, gruppe, art, arten]);
   const v = treffer.find((x) => x.id === gewaehlt) ?? treffer[0];
 
   /** Tastatur im Suchfeld: ↑/↓ durch die Treffer, Enter übernimmt */
@@ -47,7 +51,7 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { o
     const neu = await vorlagenAendern((alt) => [...alt, ...vorlagenAusLv(lv.lv, g, alt)]);
     const dazu = neu.length - (liste?.length ?? 0);
     setListe(neu);
-    await meldung('Vorlagetexte ergänzt', dazu ? `${dazu} Position(en) aus „${lv.lv.kopf.bezeichnung}“ in die Gruppe „${g}“ übernommen.` : 'Alle Positionen dieses LV stehen schon in den Vorlagetexten.');
+    await meldung('Vorlagetexte ergänzt', dazu ? `${dazu} Text(e) aus „${lv.lv.kopf.bezeichnung}“ in die Gruppe „${g}“ übernommen.` : 'Alle Positionen, Vorbemerkungen und Hinweise dieses LV stehen schon in den Vorlagetexten.');
   };
 
   const entfernen = async (x: Vorlagetext) => {
@@ -75,8 +79,18 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { o
             <option key={g}>{g}</option>
           ))}
         </select>
+        {arten.length > 1 && (
+          <select value={art} onChange={(e) => setArt(e.target.value as VorlagenArt | '')} aria-label="Art">
+            <option value="">alle Arten</option>
+            {arten.map((a) => (
+              <option key={a} value={a}>
+                {a === 'position' ? 'Positionen' : a === 'vorbemerkung' ? 'Vorbemerkungen' : 'Hinweise'}
+              </option>
+            ))}
+          </select>
+        )}
         {lv && (
-          <button onClick={() => void ausLv()} title="Alle Positionen des geöffneten LV als Vorlagen aufnehmen (gleiche Texte nur einmal)">
+          <button onClick={() => void ausLv()} title="Alle Positionen, Vorbemerkungen und Hinweise des geöffneten LV als Vorlagen aufnehmen (gleiche Texte nur einmal)">
             Aus diesem LV übernehmen
           </button>
         )}
@@ -84,10 +98,13 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { o
       <div className="ava-bib-koerper">
         <ul className="list ava-bib-liste" id="ava-vorlagen" role="listbox" aria-label="Vorlagetexte">
           {liste === null && <li className="muted">Wird gelesen …</li>}
-          {liste && !treffer.length && <li className="muted">{liste.length ? 'Keine Treffer.' : 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder an einer Position „Als Vorlage speichern“.'}</li>}
+          {liste && !treffer.length && <li className="muted">{liste.length ? 'Keine Treffer.' : 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder an einer Position, Vorbemerkung bzw. einem Hinweis „Als Vorlage speichern“.'}</li>}
           {treffer.map((x) => (
             <li key={x.id} id={`ava-vorlage-${x.id}`} role="option" aria-selected={x.id === v?.id} className={x.id === v?.id ? 'active' : ''} onClick={() => setGewaehlt(x.id)} onDoubleClick={() => (onUebernehmen(x), onClose())}>
-              <span className="muted small-text">{x.gruppe}</span>
+              <span className="muted small-text">
+                {x.gruppe}
+                {vorlagenArt(x) !== 'position' && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
+              </span>
               <div>{x.kurztext}</div>
             </li>
           ))}
@@ -102,7 +119,7 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false }: { o
               <pre className="ava-bib-text">{alsText(v.langtext)}</pre>
               <div className="button-row">
                 <button className="primary" onClick={() => (onUebernehmen(v), onClose())}>
-                  {ersetzen ? 'Texte übernehmen' : 'Als Position einfügen'}
+                  {ersetzen ? 'Texte übernehmen' : `Als ${VORLAGEN_ART_NAME[vorlagenArt(v)]} einfügen`}
                 </button>
                 <span className="tb-spacer" />
                 <button className="small danger" onClick={() => void entfernen(v)} title="Diese Vorlage aus den Vorlagetexten des Büros entfernen">

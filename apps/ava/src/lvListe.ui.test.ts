@@ -328,3 +328,38 @@ describe('Kurztext und Einheit direkt in der Liste', () => {
     expect(neu.stundenlohn).toBe(true);
   });
 });
+
+describe('Vorlagetexte für Vorbemerkungen und Hinweise', () => {
+  it('Hinweis als Vorlage speichern und über „Aus Vorlage …“ wieder als Hinweis einfügen', async () => {
+    const { vorlagenAendern, vorlagenLaden } = await import('./lv/textbibliothek');
+    await vorlagenAendern(() => []);
+    // Hinweis mit Text anlegen
+    act(() => useAva.getState().setAuswahl(null));
+    await hinzufuegen('Hinweis');
+    const id = useAva.getState().auswahl!;
+    act(() =>
+      useAva.getState().lvAendern((l) => ({
+        ...l,
+        elemente: l.elemente.map((e) => (e.id === id ? { ...e, kurztext: 'Hinweis Statik', langtext: [{ laeufe: [{ text: 'Statik beachten.' }] }] } : e)),
+      })),
+    );
+    await warte(() => [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].some((b) => b.textContent === 'Als Vorlage speichern'));
+    const speichern = [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].find((b) => b.textContent === 'Als Vorlage speichern')!;
+    expect(speichern.title).toBe('Diesen Hinweis in die Vorlagetexte des Büros aufnehmen');
+    await act(async () => speichern.click());
+    await warte(async () => (await vorlagenLaden()).length);
+    const gespeichert = await vorlagenLaden();
+    expect(gespeichert.map((v) => [v.art, v.kurztext])).toEqual([['hinweis', 'Hinweis Statik']]);
+    // wieder einfügen
+    const vorher = lv().elemente.length;
+    act(() => useAva.getState().setAuswahl(null));
+    await hinzufuegen('Aus Vorlage …');
+    await warte(() => [...document.querySelectorAll<HTMLButtonElement>('.ava-bibliothek button')].some((b) => b.textContent === 'Als Hinweis einfügen'));
+    const einfuegen = [...document.querySelectorAll<HTMLButtonElement>('.ava-bibliothek button')].find((b) => b.textContent === 'Als Hinweis einfügen')!;
+    await act(async () => einfuegen.click());
+    const neu = finde(lv().elemente, useAva.getState().auswahl!)!.el;
+    expect(lv().elemente.length).toBe(vorher + 1);
+    expect(neu).toMatchObject({ art: 'hinweis', kurztext: 'Hinweis Statik', langtext: [{ laeufe: [{ text: 'Statik beachten.' }] }] });
+    expect((neu as { vorbemerkung?: boolean }).vorbemerkung).toBeUndefined();
+  });
+});

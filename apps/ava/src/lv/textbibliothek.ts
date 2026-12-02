@@ -1,18 +1,27 @@
 /**
  * Eigene Datenbank der Vorlagetexte (statt externer Textquellen): Positionen mit Kurz- und Langtext, Einheit
- * und Kostengruppe, gruppiert nach Gewerk. Sie liegt für das ganze Büro im gemeinsamen Konfigurationsordner
+ * und Kostengruppe sowie Vorbemerkungen und Hinweise (Überschrift und Text), gruppiert nach Gewerk. Sie liegt für das ganze Büro im gemeinsamen Konfigurationsordner
  * (Bereich „ava-texte“) und lässt sich aus jedem LV füllen.
  */
 
 import { konfigAendern, konfigLesen } from '@core/platform/konfig';
 import type { Formattext } from '../format/rtf';
 import { alsText } from '../format/rtf';
-import type { Lv, Position } from './modell';
-import { neueId, positionen } from './modell';
+import type { Hinweis, Lv, Position } from './modell';
+import { durchlaufen, neueId } from './modell';
+
+/** Art der Vorlage; fehlt sie (ältere Einträge), ist es eine Position */
+export type VorlagenArt = 'position' | 'vorbemerkung' | 'hinweis';
+
+export const VORLAGEN_ART_NAME: Record<VorlagenArt, string> = { position: 'Position', vorbemerkung: 'Vorbemerkung', hinweis: 'Hinweis' };
+
+export const vorlagenArt = (v: Pick<Vorlagetext, 'art'>): VorlagenArt => v.art ?? 'position';
 import { schreibend } from '../schreiben';
 
 export interface Vorlagetext {
   id: string;
+  /** fehlt bei Positionen (so bleiben ältere Einträge gültig) */
+  art?: Exclude<VorlagenArt, 'position'>;
   /** Gruppe, z. B. „Fliesenarbeiten“ */
   gruppe: string;
   kurztext: string;
@@ -37,6 +46,7 @@ export async function vorlagenLaden(): Promise<Vorlagetext[]> {
         ({
           ...v,
           id: typeof v.id === 'string' && v.id ? v.id : neueId('t'),
+          art: v.art === 'vorbemerkung' || v.art === 'hinweis' ? v.art : undefined,
           gruppe: typeof v.gruppe === 'string' ? v.gruppe : '',
           langtext: Array.isArray(v.langtext) ? v.langtext : [],
           geaendert: typeof v.geaendert === 'string' ? v.geaendert : '',
@@ -62,24 +72,35 @@ export function vorlageAusPosition(p: Position, gruppe: string): Vorlagetext {
   };
 }
 
-/** alle Positionen eines LV als Vorlagen (gleiche Kurz- und Langtexte werden nicht doppelt aufgenommen) */
+/** Vorbemerkung bzw. Hinweis als Vorlage (Überschrift und Text) */
+export function vorlageAusHinweis(h: Hinweis, gruppe: string): Vorlagetext {
+  return { id: neueId('t'), art: h.vorbemerkung ? 'vorbemerkung' : 'hinweis', gruppe, kurztext: h.kurztext, langtext: h.langtext, geaendert: new Date().toISOString() };
+}
+
+const schluessel = (art: VorlagenArt, kurztext: string, langtext: Formattext) => `${art}\u0000${kurztext}\u0000${alsText(langtext)}`;
+
+/** alle Positionen, Vorbemerkungen und Hinweise eines LV als Vorlagen (gleiche Texte derselben Art nicht doppelt) */
 export function vorlagenAusLv(lv: Lv, gruppe: string, vorhanden: Vorlagetext[]): Vorlagetext[] {
-  const schon = new Set(vorhanden.map((v) => `${v.kurztext}\u0000${alsText(v.langtext)}`));
+  const schon = new Set(vorhanden.map((v) => schluessel(vorlagenArt(v), v.kurztext, v.langtext)));
   const neu: Vorlagetext[] = [];
-  for (const { pos } of positionen(lv)) {
-    const k = `${pos.kurztext}\u0000${alsText(pos.langtext)}`;
-    if (schon.has(k) || !pos.kurztext.trim()) continue;
+  for (const { el } of durchlaufen(lv.elemente)) {
+    if (el.art === 'abschnitt') continue;
+    const v = el.art === 'position' ? vorlageAusPosition(el, gruppe) : vorlageAusHinweis(el, gruppe);
+    const k = schluessel(vorlagenArt(v), v.kurztext, v.langtext);
+    // Hinweise ohne Text (nur die vorgegebene Überschrift) sind keine Vorlage wert
+    if (schon.has(k) || !v.kurztext.trim() || (el.art === 'hinweis' && !alsText(el.langtext).trim())) continue;
     schon.add(k);
-    neu.push(vorlageAusPosition(pos, gruppe));
+    neu.push(v);
   }
   return neu;
 }
 
 /** Suche in Kurztext, Langtext, Gruppe und Kostengruppe (alle Wörter müssen vorkommen) */
-export function vorlagenSuchen(liste: Vorlagetext[], suche: string, gruppe?: string): Vorlagetext[] {
+export function vorlagenSuchen(liste: Vorlagetext[], suche: string, gruppe?: string, arten?: readonly VorlagenArt[]): Vorlagetext[] {
   const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);
   return liste.filter((v) => {
     if (gruppe && v.gruppe !== gruppe) return false;
+    if (arten && !arten.includes(vorlagenArt(v))) return false;
     if (!woerter.length) return true;
     const t = `${v.gruppe} ${v.kurztext} ${alsText(v.langtext)} ${v.kostengruppe ?? ''} ${v.einheit ?? ''}`.toLowerCase();
     return woerter.every((w) => t.includes(w));

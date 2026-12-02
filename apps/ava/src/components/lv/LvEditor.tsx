@@ -127,6 +127,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   const kannUnter = gewaehlt?.el.art === 'abschnitt' && !!aktiveEbenen[gewaehlt.pfad.length + 1];
 
   const neu = (art: 'abschnitt' | 'unterabschnitt' | 'position' | 'hinweis' | 'vorbemerkung', vorlage?: Partial<Position>) => {
+    // Vorbemerkung und Hinweis aus einer Vorlage übernehmen nur Überschrift und Text
     const o =
       art === 'vorbemerkung'
         ? { in: null, index: lv.elemente.filter((e) => e.art === 'hinweis' && e.vorbemerkung).length, geschwister: lv.elemente, tiefe: 0 }
@@ -151,7 +152,14 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         ...(vorlage?.kostengruppe ? { kostengruppe: vorlage.kostengruppe } : {}),
         preise: vorlage?.preise ?? {},
       } satisfies Position;
-    else el = { id: neueId(), art: 'hinweis', kurztext: art === 'vorbemerkung' ? 'Vorbemerkung' : 'Hinweis', langtext: [], ...(art === 'vorbemerkung' ? { vorbemerkung: true } : {}) } satisfies Hinweis;
+    else
+      el = {
+        id: neueId(),
+        art: 'hinweis',
+        kurztext: vorlage?.kurztext ?? (art === 'vorbemerkung' ? 'Vorbemerkung' : 'Hinweis'),
+        langtext: vorlage?.langtext ?? [],
+        ...(art === 'vorbemerkung' ? { vorbemerkung: true } : {}),
+      } satisfies Hinweis;
     aendern((l) => ({ ...l, elemente: fuegeEin(l.elemente, el, o.in, o.index) }));
     useAva.getState().setAuswahl(el.id);
   };
@@ -305,7 +313,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     },
     { text: 'Hinweis', titel: 'Hinweistext im Abschnitt', aktion: () => neu('hinweis') },
     { text: 'Vorbemerkung', titel: 'Vorbemerkung vor der Gliederung', aktion: () => neu('vorbemerkung') },
-    { text: 'Aus Vorlage …', titel: 'Position aus den Vorlagetexten des Büros hinzufügen', aktion: () => setBibliothek('einfuegen') },
+    { text: 'Aus Vorlage …', titel: 'Position, Vorbemerkung oder Hinweis aus den Vorlagetexten des Büros hinzufügen', aktion: () => setBibliothek('einfuegen') },
   ];
 
   const ablageHinweis = ablage ? undefined : 'Ablage leer';
@@ -663,6 +671,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         <Textbibliothek
           onClose={() => setBibliothek(null)}
           onUebernehmen={(v) => {
+            if (v.art) return neu(v.art, { kurztext: v.kurztext, langtext: v.langtext });
             neu('position', { kurztext: v.kurztext, langtext: v.langtext, einheit: v.einheit ?? '', kostengruppe: v.kostengruppe, preise: v.richtpreis !== undefined ? { '0': { ep: v.richtpreis } } : {} });
           }}
         />
