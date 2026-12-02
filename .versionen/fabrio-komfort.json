@@ -6,5 +6,9 @@
   "kosten": {
     "stufe": "patch",
     "notiz": "Die Liste der Kostengruppen nach DIN 276 liegt jetzt im gemeinsamen Kern, damit FABRIO dieselben Namen zeigt."
+  },
+  "baurecht": {
+    "stufe": "patch",
+    "notiz": "Die Liste der Kostengruppen nach DIN 276 liegt jetzt im gemeinsamen Kern (für FABRIO und NUMIO); in LEXIO ändert sich dadurch nichts Sichtbares."
   }
 }
