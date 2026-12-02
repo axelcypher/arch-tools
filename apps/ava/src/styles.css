@@ -1492,3 +1492,37 @@
   align-items: flex-start;
   gap: var(--s1);
 }
+
+/* Titel (Kurztext, Bezeichnung) in der LV-Liste: Text (bricht um), mit F2 bzw. Doppelklick ein Feld, das die Zelle füllt;
+   daneben ggf. die Nachtrags-Marke; in Abschnittszeilen halbfett wie die Zeile */
+.ava-titel-zelle {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.ava-titel-zelle .ava-chip {
+  margin-left: 0;
+}
+
+.ava-titel-text {
+  min-width: 0;
+}
+
+/* OZ-Spalte so breit wie die längste OZ der Maske (in der Schrift der Zellen) – springt beim Ein-/Ausrücken nicht */
+.ava-lv-zeilen td.ava-oz {
+  min-width: var(--ava-oz-breite);
+}
+
+.ava-lv-zeilen input.ava-titel-feld {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.ava-lv-zeilen input.ava-einheit-feld {
+  width: 5em;
+  text-align: left;
+}

@@ -113,6 +113,17 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
     useAva.getState().lvAendern((l) => ({ ...l, elemente: neuNummerieren(l.elemente, l.ozMaske) }));
   };
 
+  /** Befehle für das offene LV – im Menü „LV“ und im Kontextmenü der LV-Liste */
+  const lvBefehle = (): MenuePunkt[] =>
+    offenesLv
+      ? [
+          { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber, OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
+          { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void nummerieren() },
+          { text: 'Drucken …', symbol: 'drucken', titel: 'Leistungsbeschreibung mit Leistungsverzeichnis drucken bzw. als PDF', aktion: () => setDialog('druck') },
+          { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
+        ]
+      : [];
+
   /** Tabs mit ←/→, Pos1 und Ende wechseln (Fokus wandert mit) */
   const tabTasten = (e: React.KeyboardEvent) => {
     const i = TABS.findIndex((x) => x.id === t.id);
@@ -158,15 +169,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           punkte={() => [
             { text: 'Neues leeres LV …', titel: 'Neues, leeres LV in diesem Gewerk anlegen', aktion: () => void neu() },
             { text: 'Neues LV aus GAEB-Datei (X81–X86) …', titel: 'LV aus einer GAEB-Datei als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },
-            ...(offenesLv
-              ? ([
-                  { trenner: true },
-                  { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber, OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
-                  { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void nummerieren() },
-                  { text: 'Drucken …', symbol: 'drucken', titel: 'Leistungsbeschreibung mit Leistungsverzeichnis drucken bzw. als PDF', aktion: () => setDialog('druck') },
-                  { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
-                ] satisfies MenuePunkt[])
-              : []),
+            ...(offenesLv ? ([{ trenner: true }, ...lvBefehle()] satisfies MenuePunkt[]) : []),
           ]}
         >
           LV
@@ -237,7 +240,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </div>
         </AnsichtKarte>
       ) : t.id === 'lv' ? (
-        <LvEditor />
+        <LvEditor lvBefehle={lvBefehle} />
       ) : t.id === 'angebote' ? (
         <Angebote />
       ) : t.id === 'auftrag' ? (
