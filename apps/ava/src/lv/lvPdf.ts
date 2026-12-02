@@ -11,11 +11,17 @@
  * Die Angaben des Deckblatts stehen im LV-Kopf und damit in der LV-Datei; Büro, Logo und Bieterfelder kommen aus den
  * Einstellungen des Büros.
  *
- * Geschrieben wird mit den Standardschriften (Helvetica); Zeichen, die sie nicht kennen, ersetzt `pdfText`.
+ * Zwei Stile: **Klassisch** (Helvetica, Kopfzeile mit Projekt und LV-Bezeichnung) und **Modern** (großes
+ * Projektkürzel, gesperrter Titel in Versalien und Überschriften in Poppins, Menge und Preise unter dem Text, jeder
+ * Titel der obersten Ebene auf einer neuen Seite, Deckblatt mit Bild). Die Vorbemerkungen stehen in beiden Stilen
+ * vor dem eigentlichen LV auf eigenen Seiten.
+ *
+ * Text schreibt Helvetica (Standardschrift); Zeichen, die sie nicht kennen, ersetzt `pdfText`. Poppins (SIL Open
+ * Font License, `schriften/OFL.txt`) wird nur für den Stil „Modern“ geladen und eingebettet.
  */
 
 import type { PDFFont, PDFImage, PDFPage, RGB } from 'pdf-lib';
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument, rgb, setCharacterSpacing, StandardFonts } from 'pdf-lib';
 import { APP_NAMEN } from '@core/appNamen';
 import type { Absatz, Formattext } from '../format/rtf';
 import { alsText, FARBEN } from '../format/rtf';
@@ -24,6 +30,10 @@ import { datumDE } from '../abrechnung/pruefung';
 import type { Abschnitt, Lv, LvElement, Position } from './modell';
 import { ozFormat, zaehltInSumme } from './modell';
 import { summen } from './rechnen';
+import type { LvDruckStil } from './druckStile';
+
+export type { LvDruckStil } from './druckStile';
+export { DRUCK_STILE } from './druckStile';
 
 /* ---------- Optionen ---------- */
 
@@ -34,6 +44,7 @@ export type LvDruckPreise = 'felder' | 'ohne' | number;
 
 export interface LvDruckOptionen {
   art: LvDruckArt;
+  stil: LvDruckStil;
   preise: LvDruckPreise;
   deckblatt: boolean;
   /** Vorbemerkungen und Hinweise mit ihren Texten */
@@ -54,7 +65,17 @@ export const DRUCK_ARTEN: { id: LvDruckArt; name: string; titel: string; text: s
 
 /** Vorgaben einer Art (beim Wechsel der Art); was die Art nicht festlegt, bleibt */
 export function optionenFuer(art: LvDruckArt, vorher?: LvDruckOptionen): LvDruckOptionen {
-  const basis: LvDruckOptionen = vorher ?? { art, preise: 'felder', deckblatt: true, hinweise: true, abschnittSummen: true, zusammenstellung: true, uebertrag: true, bieterangaben: true };
+  const basis: LvDruckOptionen = vorher ?? {
+    art,
+    stil: 'klassisch',
+    preise: 'felder',
+    deckblatt: true,
+    hinweise: true,
+    abschnittSummen: true,
+    zusammenstellung: true,
+    uebertrag: true,
+    bieterangaben: true,
+  };
   if (art === 'langtext') return { ...basis, art, preise: basis.preise === 'ohne' ? 'felder' : basis.preise, hinweise: true };
   if (art === 'kurztext') return { ...basis, art, preise: basis.preise === 'felder' ? 'ohne' : basis.preise, hinweise: false };
   return { ...basis, art, preise: 'felder', hinweise: false, bieterangaben: true };
@@ -102,10 +123,12 @@ export interface LvPdfDaten {
   bieterfelder: string[];
   /** Erklärung des Bieters über der Unterschrift */
   erklaerung: string;
+  /** Bild auf dem Deckblatt (nur Stil „Modern“), z. B. ein Foto des Gebäudes */
+  bild?: { daten: Uint8Array } | null;
 }
 
-/** Bauvorhaben, Bauherr usw. wie gedruckt: LV-Kopf, sonst Projekt */
-export function deckblattAngaben(d: Pick<LvPdfDaten, 'lv' | 'projekt' | 'buero'>): [string, string][] {
+/** Bauvorhaben (Name und Bezeichnung bzw. Anschrift), Termin der Angebotsabgabe – wie auf beiden Deckblättern */
+function kopfAngaben(d: Pick<LvPdfDaten, 'lv' | 'projekt'>) {
   const k = d.lv.kopf;
   const name = k.projektName || d.projekt.vorhaben || d.projekt.name;
   // Projektbezeichnung ohne Zeilen, die nur den Namen wiederholen
@@ -115,11 +138,18 @@ export function deckblattAngaben(d: Pick<LvPdfDaten, 'lv' | 'projekt' | 'buero'>
     .join('\n');
   const vorhaben = [name, bezeichnung || (!k.projekt ? d.projekt.adresse : '')].filter(Boolean).join('\n');
   const termin = k.eroeffnung ? `${datumDE(k.eroeffnung)}${k.eroeffnung.length > 10 ? `, ${k.eroeffnung.slice(11, 16)} Uhr` : ''}` : '';
+  return { vorhaben, termin, bauherr: k.auftraggeber || d.projekt.bauherr || '' };
+}
+
+/** Bauvorhaben, Bauherr usw. wie gedruckt (Stil „Klassisch“): LV-Kopf, sonst Projekt */
+export function deckblattAngaben(d: Pick<LvPdfDaten, 'lv' | 'projekt' | 'buero'>): [string, string][] {
+  const k = d.lv.kopf;
+  const { vorhaben, termin, bauherr } = kopfAngaben(d);
   const ausfuehrung = k.ausfuehrungVon || k.ausfuehrungBis ? [datumDE(k.ausfuehrungVon) || '…', datumDE(k.ausfuehrungBis) || '…'].join(' bis ') : '';
   return (
     [
       ['Bauvorhaben', vorhaben],
-      ['Bauherr / Auftraggeber', k.auftraggeber || d.projekt.bauherr || ''],
+      ['Bauherr / Auftraggeber', bauherr],
       ['Aufgestellt von', k.ersteller || (d.buero.split('\n')[0] ?? '')],
       ['Vergabeart', k.vergabeart ?? ''],
       ['Datum des LV', datumDE(k.datum)],
@@ -131,6 +161,37 @@ export function deckblattAngaben(d: Pick<LvPdfDaten, 'lv' | 'projekt' | 'buero'>
   ).filter(([, v]) => v.trim());
 }
 
+/**
+ * Angaben des Deckblatts im Stil „Modern“: Projekt, Bauherr, Bild (Platzhalter „Bild“), Gewerk, LV-Nummer,
+ * Unternehmen (Bieter), Planung (mit Anschrift des Büros), Termine. Das Datum des LV steht in der Fußzeile.
+ */
+export function deckblattAngabenModern(d: Pick<LvPdfDaten, 'lv' | 'projekt' | 'buero'>, bieter?: { id: number; name: string; anschrift?: string }): [string, string][] {
+  const k = d.lv.kopf;
+  const { vorhaben, termin, bauherr } = kopfAngaben(d);
+  const ausfuehrung = k.ausfuehrungVon || k.ausfuehrungBis ? [datumDE(k.ausfuehrungVon) || '…', datumDE(k.ausfuehrungBis) || '…'].join(' / ') : '';
+  const buero = d.buero
+    .split('\n')
+    .filter((z) => z.trim())
+    .slice(0, 4)
+    .join('\n');
+  return (
+    [
+      ['Projekt', vorhaben],
+      ['Bauherr', bauherr],
+      ['Bild', 'Bild'],
+      ['Gewerk', k.bezeichnung],
+      ['LV-Nummer', k.nummer ?? ''],
+      bieter ? (bieter.id === 0 ? ['Preise', 'Kostenansatz'] : ['Unternehmen', [bieter.name, bieter.anschrift ?? ''].filter(Boolean).join('\n')]) : ['', ''],
+      ['Planung', k.ersteller || buero],
+      ['Vergabeart', k.vergabeart ?? ''],
+      ['Angebotsabgabe', termin],
+      ['Ort der Angebotsabgabe', k.abgabeort ?? ''],
+      ['Bindefrist bis', datumDE(k.bindefrist)],
+      ['Ausführungsbeginn / -ende', ausfuehrung],
+    ] as [string, string][]
+  ).filter(([l, v]) => l && v.trim());
+}
+
 /* ---------- Logo ---------- */
 
 function logoEinbetten(doc: PDFDocument, b: Uint8Array): Promise<PDFImage> {
@@ -139,13 +200,13 @@ function logoEinbetten(doc: PDFDocument, b: Uint8Array): Promise<PDFImage> {
   return Promise.reject(new Error('kein PNG- oder JPG-Bild'));
 }
 
-/** Lässt sich das Logo einbetten? null = ja, sonst der Grund (für die Meldung im Dialog) */
-export async function logoPruefen(b: Uint8Array): Promise<string | null> {
+/** Lässt sich das Logo (bzw. Bild) einbetten? null = ja, sonst der Grund (für die Meldung im Dialog) */
+export async function logoPruefen(b: Uint8Array, was = 'Das Logo'): Promise<string | null> {
   try {
     await logoEinbetten(await PDFDocument.create(), b);
     return null;
   } catch (e) {
-    return e instanceof Error && e.message === 'kein PNG- oder JPG-Bild' ? 'Das Logo ist kein PNG- oder JPG-Bild.' : 'Das Logo ist beschädigt und lässt sich nicht lesen.';
+    return e instanceof Error && e.message === 'kein PNG- oder JPG-Bild' ? `${was} ist kein PNG- oder JPG-Bild.` : `${was} ist beschädigt und lässt sich nicht lesen.`;
   }
 }
 
@@ -161,6 +222,8 @@ const FUSS = 17 * MM;
 const SCHWARZ = rgb(0, 0, 0);
 const GRAU = rgb(0.38, 0.38, 0.38);
 const LINIE = rgb(0.72, 0.72, 0.72);
+/** Projektkürzel im Kopf des Stils „Modern“ */
+const KUERZEL = rgb(0.45, 0.43, 0.42);
 
 interface Schriften {
   normal: PDFFont;
@@ -169,7 +232,83 @@ interface Schriften {
   fettKursiv: PDFFont;
 }
 
+/** Abstände im LV-Teil (pt); Zeilenhöhe als Vielfaches der Schriftgröße */
+interface Abstaende {
+  zeile: number;
+  /** zwischen Kurztext und Langtext */
+  vorLangtext: number;
+  /** über der Zeile mit Menge und Preisen (Langtext-LV) */
+  vorPreiszeile: number;
+  nachPositionLang: number;
+  nachPositionKurz: number;
+  /** über einem Abschnitt (unterhalb der obersten Ebene bzw. im Stil „Klassisch“) */
+  vorAbschnitt: number;
+  nachAbschnitt: number;
+  vorSumme: number;
+  nachSumme: number;
+  nachHinweis: number;
+  /** zwischen zwei Absätzen eines Langtexts */
+  absatz: number;
+}
+
+const ABSTAENDE: Record<LvDruckStil, Abstaende> = {
+  klassisch: {
+    zeile: 1.4,
+    vorLangtext: 1 * MM,
+    vorPreiszeile: 2.5 * MM,
+    nachPositionLang: 5 * MM,
+    nachPositionKurz: 2 * MM,
+    vorAbschnitt: 5 * MM,
+    nachAbschnitt: 3.5 * MM,
+    vorSumme: 2.5 * MM,
+    nachSumme: 5 * MM,
+    nachHinweis: 4.5 * MM,
+    absatz: 1 * MM,
+  },
+  modern: {
+    zeile: 1.38,
+    vorLangtext: 1.6 * MM,
+    vorPreiszeile: 4 * MM,
+    nachPositionLang: 7 * MM,
+    nachPositionKurz: 2.4 * MM,
+    vorAbschnitt: 6 * MM,
+    nachAbschnitt: 4.5 * MM,
+    vorSumme: 3 * MM,
+    nachSumme: 6 * MM,
+    nachHinweis: 5 * MM,
+    absatz: 1.6 * MM,
+  },
+};
+
+/** Poppins (Bold, Regular, Light) für den Stil „Modern“ – erst bei Bedarf geladen */
+interface Poppins {
+  fett: PDFFont;
+  normal: PDFFont;
+  leicht: PDFFont;
+}
+
+function ausDatenUrl(url: string): Uint8Array {
+  const bin = atob(url.slice(url.indexOf(',') + 1));
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b;
+}
+
+async function poppinsEinbetten(doc: PDFDocument): Promise<Poppins> {
+  const [fontkit, fett, normal, leicht] = await Promise.all([
+    import('@pdf-lib/fontkit'),
+    import('./schriften/Poppins-Bold.ttf?inline'),
+    import('./schriften/Poppins-Regular.ttf?inline'),
+    import('./schriften/Poppins-Light.ttf?inline'),
+  ]);
+  doc.registerFontkit(fontkit.default);
+  const einbetten = (url: string) => doc.embedFont(ausDatenUrl(url), { subset: true });
+  return { fett: await einbetten(fett.default), normal: await einbetten(normal.default), leicht: await einbetten(leicht.default) };
+}
+
 const zahl = (n: number, stellen: number) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+/** Menge ohne Nullen am Ende („36“, „14,15“) */
+const mengeKurz = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 const hexRgb = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 const FARBE = new Map(FARBEN.map((f) => [f.index, hexRgb(f.rgb)]));
 
@@ -188,12 +327,12 @@ interface Spalten {
   mitPreisen: boolean;
 }
 
-function spaltenFuer(mitPreisen: boolean): Spalten {
-  const gb = RECHTS - 25 * MM;
-  const ep = gb - 22 * MM;
+function spaltenFuer(mitPreisen: boolean, modern: boolean): Spalten {
+  const gb = RECHTS - (modern ? 28 : 25) * MM;
+  const ep = gb - (modern ? 26 : 22) * MM;
   const einheit = mitPreisen ? ep - 12 * MM : RECHTS - 12 * MM;
   const menge = einheit - 21 * MM;
-  return { oz: LINKS, text: LINKS + 21 * MM, textEnde: menge - 2 * MM, langEnde: mitPreisen ? ep - 3 * MM : RECHTS, menge, einheit, ep, gb, mitPreisen };
+  return { oz: LINKS, text: LINKS + (modern ? 23 : 21) * MM, textEnde: menge - 2 * MM, langEnde: mitPreisen ? ep - 3 * MM : RECHTS, menge, einheit, ep, gb, mitPreisen };
 }
 
 /* ---------- formatierter Text ---------- */
@@ -212,6 +351,8 @@ interface TextZeile {
   teile: (Teil & { x: number })[];
   /** Aufzählungszeichen bzw. Nummer (nur erste Zeile eines Listenabsatzes) */
   marke?: { text: string; x: number };
+  /** erste Zeile eines Absatzes, der auf einen Absatz mit Text folgt (Abstand darüber) */
+  absatz?: boolean;
 }
 
 const FELD_BREITE = 32 * MM;
@@ -302,9 +443,15 @@ export function absatzUmbrechen(a: Absatz, s: Schriften, size: number, breite: n
 function langtextZeilen(f: Formattext, s: Schriften, size: number, breite: number): TextZeile[] {
   const out: TextZeile[] = [];
   let nr = 0;
+  let vorherText = false;
   for (const a of f) {
     nr = a.liste === 'nummer' ? nr + 1 : 0;
-    out.push(...absatzUmbrechen(a, s, size, breite, nr));
+    const z = absatzUmbrechen(a, s, size, breite, nr);
+    const mitText = z.some((zz) => zz.teile.length || zz.marke);
+    // Abstand nur zwischen zwei Absätzen mit Text (nicht vor Listenpunkten); Leerabsätze bleiben Leerzeilen
+    if (vorherText && mitText && !a.liste) z[0].absatz = true;
+    vorherText = mitText;
+    out.push(...z);
   }
   while (out.length && !out[out.length - 1].teile.length && !out[out.length - 1].marke) out.pop();
   return out;
@@ -337,12 +484,14 @@ interface Block {
   neueSeite?: boolean;
 }
 
-type Phase = 'deckblatt' | 'lv' | 'zusammenstellung';
+type Phase = 'deckblatt' | 'vorbemerkungen' | 'lv' | 'zusammenstellung';
 
 class Fluss {
   seiten: PDFPage[] = [];
   private seite: PDFPage | null = null;
   private y = 0;
+  /** Oberkante des Inhalts unter dem Kopf der aktuellen Seite */
+  private start = A4[1] - 40 * MM;
   private uebertrag = 0;
   private hatBetrag = false;
 
@@ -362,6 +511,7 @@ class Fluss {
     this.seite = this.doc.addPage(A4);
     this.seiten.push(this.seite);
     this.y = this.kopf(this.seite, phase);
+    this.start = this.y;
     if (alt && phase === 'lv' && this.uebertragZeile && this.hatBetrag) {
       this.uebertragZeile(this.seite, this.y, this.uebertrag);
       this.y -= 7 * MM;
@@ -376,7 +526,7 @@ class Fluss {
       let kette = b.h;
       for (let k = i; bloecke[k].mitNaechstem && k + 1 < bloecke.length && !bloecke[k + 1].neueSeite; k++) kette += bloecke[k + 1].h;
       const frei = this.y - this.unten(phase);
-      const ganzeSeite = A4[1] - 40 * MM - this.unten(phase);
+      const ganzeSeite = this.start - this.unten(phase);
       if (b.h > frei || (kette > frei && kette <= ganzeSeite)) this.neueSeite(phase);
       b.zeichne(this.seite!, this.y);
       this.y -= b.h;
@@ -418,14 +568,26 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     kursiv: await doc.embedFont(StandardFonts.HelveticaOblique),
     fettKursiv: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
   };
-  // ein unbrauchbares Logo verhindert das PDF nicht (der Dialog meldet es vorher über `logoPruefen`)
+  const modern = o.stil === 'modern';
+  const ab = ABSTAENDE[o.stil] ?? ABSTAENDE.klassisch;
+  const pop = modern ? await poppinsEinbetten(doc) : null;
+  /** Poppins als Schriftsatz für den Umbruch (Deckblatt im Stil „Modern“) */
+  const ps: Schriften | null = pop && { normal: pop.normal, fett: pop.fett, kursiv: pop.normal, fettKursiv: pop.fett };
+  // ein unbrauchbares Logo oder Bild verhindert das PDF nicht (der Dialog meldet es vorher über `logoPruefen`)
   const logo = d.logo?.daten.length ? await logoEinbetten(doc, d.logo.daten).catch(() => null) : null;
+  const bild = modern && d.bild?.daten.length ? await logoEinbetten(doc, d.bild.daten).catch(() => null) : null;
   const txt = (seite: PDFPage, t: string, x: number, y: number, size: number, font = s.normal, color: RGB = SCHWARZ) => seite.drawText(pdfText(t, font), { x, y, size, font, color });
   const breiteVon = (t: string, size: number, font = s.normal) => font.widthOfTextAtSize(pdfText(t, font), size);
   const rechtsbuendig = (seite: PDFPage, t: string, rechts: number, y: number, size: number, font = s.normal, color: RGB = SCHWARZ) =>
     txt(seite, t, rechts - breiteVon(t, size, font), y, size, font, color);
-  const textZeilen = (t: string, size: number, breite: number, fett = false): TextZeile[] => {
-    const z = t.split('\n').flatMap((zeile) => absatzUmbrechen({ laeufe: [{ text: zeile, fett }] }, s, size, breite));
+  /** gesperrter Text (Zeichenabstand in pt) */
+  const gesperrt = (seite: PDFPage, t: string, x: number, y: number, size: number, font: PDFFont, color: RGB, abstand: number) => {
+    seite.pushOperators(setCharacterSpacing(abstand));
+    txt(seite, t, x, y, size, font, color);
+    seite.pushOperators(setCharacterSpacing(0));
+  };
+  const textZeilen = (t: string, size: number, breite: number, fett = false, schrift: Schriften = s): TextZeile[] => {
+    const z = t.split('\n').flatMap((zeile) => absatzUmbrechen({ laeufe: [{ text: zeile, fett }] }, schrift, size, breite));
     return z.length ? z : [{ teile: [] }];
   };
   const feldLinie = (seite: PDFPage, x1: number, x2: number, grund: number) =>
@@ -439,12 +601,60 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     return b;
   };
 
-  const sp = spaltenFuer(o.preise !== 'ohne');
+  const sp = spaltenFuer(o.preise !== 'ohne', modern);
+  const lang = o.art === 'langtext';
+  /** Menge und Preise in einer eigenen Zeile unter dem Text (Langtext-LV im Stil „Modern“) */
+  const preiseUnten = modern && lang;
+  const auftragsLv = !!lv.auftrag && bieterId !== null && bieterId !== 0 && lv.auftrag.bieterId === bieterId;
+  const versalTitel = (
+    o.art === 'blankett' ? 'Angebotsblankett' : o.art === 'kurztext' ? 'Kurztext-Leistungsverzeichnis' : auftragsLv ? 'Auftrags-Leistungsverzeichnis' : 'Leistungsverzeichnis'
+  ).toUpperCase();
   const kopfLinks = [d.projekt.code, k.projektName || d.projekt.vorhaben || d.projekt.name].filter(Boolean).join(' ');
   const kopfRechts = [k.bezeichnung, k.nummer ? `LV-Nr. ${k.nummer}` : ''].filter(Boolean).join(' · ');
 
+  /** Spaltenköpfe der LV-Tabelle (Stil „Modern“: Menge und Einheit über dem Text, Preise ausgeschrieben) */
+  const spaltenKoepfe = (seite: PDFPage, y: number, size: number, font: PDFFont) => {
+    txt(seite, 'OZ', sp.oz, y, size, font);
+    if (preiseUnten) {
+      txt(seite, 'Menge', sp.text, y, size, font);
+      txt(seite, 'Einheit', sp.text + breiteVon('Menge', size, font) + 4 * MM, y, size, font);
+    } else {
+      txt(seite, modern ? 'Leistung' : 'Leistungsbeschreibung', sp.text, y, size, font);
+      rechtsbuendig(seite, 'Menge', sp.einheit - 1.5 * MM, y, size, font);
+      txt(seite, modern ? 'Einheit' : 'ME', sp.einheit + 1 * MM, y, size, font);
+    }
+    if (sp.mitPreisen) {
+      rechtsbuendig(seite, modern ? `Einheitspreis ${k.waehrung || 'EUR'}` : `EP ${waehrung}`, sp.gb - 1.5 * MM, y, size, font);
+      rechtsbuendig(seite, modern ? `Gesamtbetrag ${k.waehrung || 'EUR'}` : `GB ${waehrung}`, RECHTS, y, size, font);
+    }
+  };
+
+  /** Kopf im Stil „Modern“: Projektkürzel, Logo, gesperrter Titel und je nach Teil Spaltenköpfe oder Abschnittszeile */
+  const kopfModern = (seite: PDFPage, phase: Phase): number => {
+    if (d.projekt.code) txt(seite, d.projekt.code, LINKS, A4[1] - 24 * MM, 30, pop!.fett, KUERZEL);
+    if (phase === 'deckblatt' || d.logoInKopf) logoZeichnen(seite, RECHTS, A4[1] - 12 * MM, 62 * MM, 13 * MM);
+    gesperrt(seite, versalTitel, LINKS, A4[1] - 33 * MM, 9.5, pop!.fett, GRAU, 2.4);
+    const y = A4[1] - 36 * MM;
+    if (phase === 'deckblatt') return y - 8 * MM;
+    const linie = (h: number) => seite.drawLine({ start: { x: LINKS, y: h }, end: { x: RECHTS, y: h }, thickness: 0.6, color: SCHWARZ });
+    linie(y);
+    linie(y - 5.4 * MM);
+    const g = y - 3.9 * MM;
+    if (phase === 'lv') spaltenKoepfe(seite, g, 8.5, s.normal);
+    else if (phase === 'zusammenstellung') {
+      txt(seite, 'OZ', sp.oz, g, 8.5);
+      txt(seite, 'Zusammenstellung', sp.text, g, 8.5);
+      if (sp.mitPreisen) rechtsbuendig(seite, `Summe ${k.waehrung || 'EUR'}`, RECHTS, g, 8.5);
+    } else {
+      const t = 'Vorbemerkungen';
+      txt(seite, t, LINKS + (BREITE - breiteVon(t, 8.5)) / 2, g, 8.5);
+    }
+    return y - 13 * MM;
+  };
+
   /** Kopfzeile; liefert die Oberkante des Inhalts */
   const kopf = (seite: PDFPage, phase: Phase): number => {
+    if (modern) return kopfModern(seite, phase);
     if (phase === 'deckblatt') return A4[1] - 15 * MM;
     const oben = A4[1] - 10 * MM;
     const logoB = d.logoInKopf ? logoZeichnen(seite, RECHTS, oben + 1 * MM, 32 * MM, 7.5 * MM) : 0;
@@ -455,14 +665,7 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     seite.drawLine({ start: { x: LINKS, y: KOPF_UNTEN }, end: { x: RECHTS, y: KOPF_UNTEN }, thickness: 0.5, color: LINIE });
     if (phase !== 'lv') return KOPF_UNTEN - 6 * MM;
     const y = KOPF_UNTEN - 5 * MM;
-    txt(seite, 'OZ', sp.oz, y, 8, s.fett);
-    txt(seite, 'Leistungsbeschreibung', sp.text, y, 8, s.fett);
-    rechtsbuendig(seite, 'Menge', sp.einheit - 1.5 * MM, y, 8, s.fett);
-    txt(seite, 'ME', sp.einheit + 1 * MM, y, 8, s.fett);
-    if (sp.mitPreisen) {
-      rechtsbuendig(seite, `EP ${waehrung}`, sp.gb - 1.5 * MM, y, 8, s.fett);
-      rechtsbuendig(seite, `GB ${waehrung}`, RECHTS, y, 8, s.fett);
-    }
+    spaltenKoepfe(seite, y, 8, s.fett);
     seite.drawLine({ start: { x: LINKS, y: y - 2 * MM }, end: { x: RECHTS, y: y - 2 * MM }, thickness: 0.6, color: SCHWARZ });
     return y - 6.5 * MM;
   };
@@ -481,43 +684,47 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
   /* ----- Deckblatt ----- */
   if (o.deckblatt) {
     const bl: Block[] = [];
-    const bueroZeilen = d.buero.split('\n').filter((z) => z.trim());
-    bl.push({
-      h: 28 * MM,
-      zeichne: (seite, oben) => {
-        bueroZeilen.slice(0, 6).forEach((z, i) => txt(seite, z, LINKS, oben - 4 * MM - i * 4 * MM, i === 0 ? 10 : 8.5, i === 0 ? s.fett : s.normal, i === 0 ? SCHWARZ : GRAU));
-        logoZeichnen(seite, RECHTS, oben, 60 * MM, 22 * MM);
-      },
-    });
-    const titelZeilen = textZeilen(k.bezeichnung || 'Leistungsverzeichnis', 20, BREITE, true);
-    bl.push({
-      h: 10 * MM + titelZeilen.length * 8.5 * MM + (k.nummer ? 7 * MM : 0) + 6 * MM,
-      zeichne: (seite, oben) => {
-        txt(seite, art.titel, LINKS, oben - 5 * MM, 11, s.fett, GRAU);
-        titelZeilen.forEach((z, i) => zeileZeichnen(seite, z, LINKS, oben - 14 * MM - i * 8.5 * MM, 20, s));
-        const y = oben - 14 * MM - (titelZeilen.length - 1) * 8.5 * MM;
-        if (k.nummer) txt(seite, `LV-Nr. ${k.nummer}`, LINKS, y - 7.5 * MM, 11, s.normal);
-        seite.drawLine({ start: { x: LINKS, y: y - (k.nummer ? 11 : 4.5) * MM }, end: { x: RECHTS, y: y - (k.nummer ? 11 : 4.5) * MM }, thickness: 0.8, color: SCHWARZ });
-      },
-    });
-    const angaben = deckblattAngaben(d);
-    if (bieter) angaben.push([bieterId === 0 ? 'Preise' : 'Bieter', bieterId === 0 ? 'Kostenansatz' : [bieter.name, bieter.anschrift ?? ''].filter(Boolean).join('\n')]);
-    // je Zeile ein Block: auch ein sehr langer Wert bricht sauber auf die nächste Seite um
-    for (const [label, wert] of angaben) {
-      const zeilen = textZeilen(wert, 10, BREITE - 48 * MM);
-      zeilen.forEach((z, i) =>
-        bl.push({
-          h: 4.4 * MM + (i === zeilen.length - 1 ? 1.6 * MM : 0),
-          mitNaechstem: i < zeilen.length - 1 && zeilen.length <= 6,
-          zeichne: (seite, oben) => {
-            if (i === 0) txt(seite, label, LINKS, oben - 3.6 * MM, 9, s.normal, GRAU);
-            zeileZeichnen(seite, z, LINKS + 48 * MM, oben - 3.6 * MM, 10, s);
-          },
-        }),
-      );
+    if (modern) deckblattModern(bl);
+    else {
+      const bueroZeilen = d.buero.split('\n').filter((z) => z.trim());
+      bl.push({
+        h: 28 * MM,
+        zeichne: (seite, oben) => {
+          bueroZeilen.slice(0, 6).forEach((z, i) => txt(seite, z, LINKS, oben - 4 * MM - i * 4 * MM, i === 0 ? 10 : 8.5, i === 0 ? s.fett : s.normal, i === 0 ? SCHWARZ : GRAU));
+          logoZeichnen(seite, RECHTS, oben, 60 * MM, 22 * MM);
+        },
+      });
+      const titelZeilen = textZeilen(k.bezeichnung || 'Leistungsverzeichnis', 20, BREITE, true);
+      bl.push({
+        h: 10 * MM + titelZeilen.length * 8.5 * MM + (k.nummer ? 7 * MM : 0) + 6 * MM,
+        zeichne: (seite, oben) => {
+          txt(seite, art.titel, LINKS, oben - 5 * MM, 11, s.fett, GRAU);
+          titelZeilen.forEach((z, i) => zeileZeichnen(seite, z, LINKS, oben - 14 * MM - i * 8.5 * MM, 20, s));
+          const y = oben - 14 * MM - (titelZeilen.length - 1) * 8.5 * MM;
+          if (k.nummer) txt(seite, `LV-Nr. ${k.nummer}`, LINKS, y - 7.5 * MM, 11, s.normal);
+          seite.drawLine({ start: { x: LINKS, y: y - (k.nummer ? 11 : 4.5) * MM }, end: { x: RECHTS, y: y - (k.nummer ? 11 : 4.5) * MM }, thickness: 0.8, color: SCHWARZ });
+        },
+      });
+      const angaben = deckblattAngaben(d);
+      if (bieter) angaben.push([bieterId === 0 ? 'Preise' : 'Bieter', bieterId === 0 ? 'Kostenansatz' : [bieter.name, bieter.anschrift ?? ''].filter(Boolean).join('\n')]);
+      // je Zeile ein Block: auch ein sehr langer Wert bricht sauber auf die nächste Seite um
+      for (const [label, wert] of angaben) {
+        const zeilen = textZeilen(wert, 10, BREITE - 48 * MM);
+        zeilen.forEach((z, i) =>
+          bl.push({
+            h: 4.4 * MM + (i === zeilen.length - 1 ? 1.6 * MM : 0),
+            mitNaechstem: i < zeilen.length - 1 && zeilen.length <= 6,
+            zeichne: (seite, oben) => {
+              if (i === 0) txt(seite, label, LINKS, oben - 3.6 * MM, 9, s.normal, GRAU);
+              zeileZeichnen(seite, z, LINKS + 48 * MM, oben - 3.6 * MM, 10, s);
+            },
+          }),
+        );
+      }
     }
     // Summen eines Bieters
-    if (bs && bieter) {
+    // Stil „Modern“: die Summen stehen in der Zusammenstellung, das Deckblatt bleibt bei den Angaben
+    if (bs && bieter && !(modern && o.zusammenstellung)) {
       bl.push(ueberschriftBlock(bieterId === 0 ? 'Summe Kostenansatz' : 'Angebotssumme'));
       for (const [l, v, fett] of summenZeilen(bieter.nachlass ?? 0, bs)) bl.push(betragsBlock(l, v, fett));
     }
@@ -587,31 +794,36 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
   ozRek(lv.elemente, 0, []);
 
   const lvBloecke: Block[] = [];
-  const lang = o.art === 'langtext';
   const LT = 8.5; // Langtext
   const KT = 9; // Kurztext
-  const zh = (size: number) => size * 1.32;
+  const zh = (size: number) => size * ab.zeile;
 
-  const preisZellen = (seite: PDFPage, el: Position, grund: number) => {
+  /** Menge, Einheit und Preise; `unten` = eigene Zeile unter dem Text (Menge und Einheit fett am Textanfang) */
+  const preisZellen = (seite: PDFPage, el: Position, grund: number, unten = false) => {
     const p = bieterId !== null ? el.preise[String(bieterId)] : undefined;
     const menge = p?.menge ?? el.menge;
-    if (menge !== null && menge !== undefined) rechtsbuendig(seite, zahl(menge, 3), sp.einheit - 1.5 * MM, grund, KT);
-    txt(seite, el.einheit, sp.einheit + 1 * MM, grund, KT);
+    const f = unten ? s.fett : s.normal;
+    if (unten) txt(seite, [menge !== null && menge !== undefined ? mengeKurz(menge) : '', el.einheit].filter(Boolean).join(' '), sp.text, grund, KT, s.fett);
+    else {
+      if (menge !== null && menge !== undefined) rechtsbuendig(seite, zahl(menge, 3), sp.einheit - 1.5 * MM, grund, KT);
+      txt(seite, el.einheit, sp.einheit + 1 * MM, grund, KT);
+    }
     if (!sp.mitPreisen) return;
     const nurEp = !zaehltInSumme(el.positionsart);
+    const nurEpText = (t: string) => (unten ? rechtsbuendig(seite, t, RECHTS, grund, KT, s.fett) : rechtsbuendig(seite, t, RECHTS, grund, 8, s.kursiv, GRAU));
     if (o.preise === 'felder') {
       feldLinie(seite, sp.ep + 2 * MM, sp.gb - 1.5 * MM, grund);
-      if (nurEp) rechtsbuendig(seite, 'nur EP', RECHTS, grund, 8, s.kursiv, GRAU);
+      if (nurEp) nurEpText('nur EP');
       else feldLinie(seite, sp.gb + 2 * MM, RECHTS, grund);
       return;
     }
     // Pauschalpreis: der Gesamtbetrag ist der Pauschalbetrag (wie in `gesamtbetrag`), nicht Menge × EP
     const ep = p?.ep;
     if (p?.pauschal != null) rechtsbuendig(seite, 'pauschal', sp.gb - 1.5 * MM, grund, 8, s.kursiv, GRAU);
-    else if (ep !== null && ep !== undefined) rechtsbuendig(seite, zahl(ep, 2), sp.gb - 1.5 * MM, grund, KT);
+    else if (ep !== null && ep !== undefined) rechtsbuendig(seite, zahl(ep, 2), sp.gb - 1.5 * MM, grund, KT, f);
     const gb = sum.positionen.get(el.id)?.get(bieterId!);
-    if (nurEp) rechtsbuendig(seite, gb !== undefined ? `(${zahl(gb, 2)})` : 'nur EP', RECHTS, grund, 8, s.kursiv, GRAU);
-    else if (gb !== undefined) rechtsbuendig(seite, zahl(gb, 2), RECHTS, grund, KT);
+    if (nurEp) nurEpText(gb !== undefined ? `(${zahl(gb, 2)})` : 'nur EP');
+    else if (gb !== undefined) rechtsbuendig(seite, zahl(gb, 2), RECHTS, grund, KT, f);
   };
 
   const merkmal = (el: Position): string => {
@@ -626,92 +838,112 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
   };
 
   const zaehltFuerUebertrag = (el: Position) => !el.nachtrag && zaehltInSumme(el.positionsart);
+  const abstand = (h: number): Block => ({ h, mitNaechstem: true, zeichne: () => undefined });
+  /** Zeile eines Langtexts (mit Abstand über einem neuen Absatz) */
+  const ltBlock = (z: TextZeile, x: number, mitNaechstem: boolean): Block => {
+    const vor = z.absatz ? ab.absatz : 0;
+    return { h: zh(LT) + vor, mitNaechstem, zeichne: (seite, oben) => zeileZeichnen(seite, z, x, oben - vor - LT, LT, s) };
+  };
+  /** Hinweise am Textanfang; Vorbemerkungen vor der Gliederung über die ganze Breite */
+  let hinweisX = sp.text;
 
   const position = (el: Position) => {
     const oz = ozVon.get(el.id) ?? el.oz;
-    const kurz = textZeilen(el.kurztext || '(ohne Kurztext)', KT, sp.textEnde - sp.text, true);
+    const kurz = textZeilen(el.kurztext || '(ohne Kurztext)', KT, (preiseUnten ? sp.langEnde : sp.textEnde) - sp.text, true);
     const m = merkmal(el);
     const lt = lang && el.langtext.length > 0 && alsText(el.langtext).trim() !== el.kurztext.trim() ? langtextZeilen(el.langtext, s, LT, sp.langEnde - sp.text) : [];
     const gb = bieterId !== null && zaehltFuerUebertrag(el) ? sum.positionen.get(el.id)?.get(bieterId) : undefined;
     const bloecke: Block[] = [];
+    // Stil „Modern“: Merkmal klein über der Position
+    if (m && modern) bloecke.push({ h: zh(6.8), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.oz, oben - 6.8, 6.8, s.fett, GRAU) });
     kurz.forEach((z, i) =>
       bloecke.push({
         h: zh(KT),
         mitNaechstem: true,
         zeichne: (seite, oben) => {
           const g = oben - KT;
-          if (i === 0) txt(seite, oz, sp.oz, g, KT, s.fett);
+          if (i === 0) txt(seite, oz, sp.oz, g, KT, modern ? s.normal : s.fett);
           zeileZeichnen(seite, z, sp.text, g, KT, s);
           if (i === 0 && !lang) preisZellen(seite, el, g);
         },
       }),
     );
-    if (m) bloecke.push({ h: zh(7.5), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.text, oben - 7.5, 7.5, s.kursiv, GRAU) });
+    if (m && !modern) bloecke.push({ h: zh(7.5), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.text, oben - 7.5, 7.5, s.kursiv, GRAU) });
     if (lang) {
-      lt.forEach((z, i) =>
-        bloecke.push({
-          h: zh(LT),
-          // Kurztext mit den ersten beiden Zeilen zusammen; die letzte Zeile mit der Preiszeile
-          mitNaechstem: i < 1 || i === lt.length - 1,
-          zeichne: (seite, oben) => zeileZeichnen(seite, z, sp.text, oben - LT, LT, s),
-        }),
-      );
-      bloecke.push({ h: zh(KT) + 1.5 * MM, zeichne: (seite, oben) => preisZellen(seite, el, oben - 1.5 * MM - KT), betrag: gb });
+      if (lt.length) bloecke.push(abstand(ab.vorLangtext));
+      // Kurztext mit den ersten beiden Zeilen zusammen; die letzte Zeile mit der Preiszeile
+      lt.forEach((z, i) => bloecke.push(ltBlock(z, sp.text, i < 1 || i === lt.length - 1)));
+      bloecke.push({ h: zh(KT) + ab.vorPreiszeile, zeichne: (seite, oben) => preisZellen(seite, el, oben - ab.vorPreiszeile - KT, preiseUnten), betrag: gb });
     } else bloecke[bloecke.length - 1].betrag = gb;
     bloecke[bloecke.length - 1].mitNaechstem = false;
     // Abstand nach der Position
-    bloecke[bloecke.length - 1].h += lang ? 3.5 * MM : 1.4 * MM;
+    bloecke[bloecke.length - 1].h += lang ? ab.nachPositionLang : ab.nachPositionKurz;
     lvBloecke.push(...bloecke);
   };
 
   const hinweis = (el: LvElement & { art: 'hinweis' }) => {
     const vorher = lvBloecke.length;
+    const x = hinweisX;
     if (el.kurztext.trim()) {
-      const z = textZeilen(el.kurztext, KT, RECHTS - sp.text, true);
-      z.forEach((zz) => lvBloecke.push({ h: zh(KT), mitNaechstem: true, zeichne: (seite, oben) => zeileZeichnen(seite, zz, sp.text, oben - KT, KT, s) }));
+      const z = textZeilen(el.kurztext, KT, RECHTS - x, true);
+      z.forEach((zz) => lvBloecke.push({ h: zh(KT), mitNaechstem: true, zeichne: (seite, oben) => zeileZeichnen(seite, zz, x, oben - KT, KT, s) }));
     }
-    const lt = langtextZeilen(el.langtext, s, LT, RECHTS - sp.text);
-    lt.forEach((zz, i) => lvBloecke.push({ h: zh(LT), mitNaechstem: i < 1, zeichne: (seite, oben) => zeileZeichnen(seite, zz, sp.text, oben - LT, LT, s) }));
+    const lt = langtextZeilen(el.langtext, s, LT, RECHTS - x);
+    if (lt.length && lvBloecke.length > vorher) lvBloecke.push(abstand(ab.vorLangtext));
+    lt.forEach((zz, i) => lvBloecke.push(ltBlock(zz, x, i < 1)));
     if (lvBloecke.length > vorher) {
       lvBloecke[lvBloecke.length - 1].mitNaechstem = false;
-      lvBloecke[lvBloecke.length - 1].h += 3 * MM;
+      lvBloecke[lvBloecke.length - 1].h += ab.nachHinweis;
     }
   };
 
   const abschnitt = (el: Abschnitt, tiefe: number) => {
     const oz = ozVon.get(el.id) ?? el.oz;
-    const size = tiefe === 0 ? 11 : 10;
+    const size = modern ? (tiefe === 0 ? 10 : 9.5) : tiefe === 0 ? 11 : 10;
+    // Stil „Modern“: jeder Titel der obersten Ebene beginnt auf einer neuen Seite
+    const neueSeite = modern && tiefe === 0;
+    const vor = neueSeite ? 0 : ab.vorAbschnitt;
     const z = textZeilen(el.kurztext || '(ohne Bezeichnung)', size, RECHTS - sp.text, true);
     z.forEach((zz, i) =>
       lvBloecke.push({
-        h: zh(size) + (i === 0 ? 3 * MM : 0),
+        h: zh(size) + (i === 0 ? vor : 0),
         mitNaechstem: true,
+        neueSeite: i === 0 && neueSeite,
         zeichne: (seite, oben) => {
-          const g = oben - size - (i === 0 ? 3 * MM : 0);
-          if (i === 0) txt(seite, oz, sp.oz, g, size, s.fett);
+          const g = oben - size - (i === 0 ? vor : 0);
+          if (i === 0) txt(seite, oz, sp.oz, g, size, modern ? s.normal : s.fett);
           zeileZeichnen(seite, zz, sp.text, g, size, s);
         },
       }),
     );
     if (lang && el.langtext.length && alsText(el.langtext).trim() !== el.kurztext.trim()) {
-      for (const zz of langtextZeilen(el.langtext, s, LT, RECHTS - sp.text))
-        lvBloecke.push({ h: zh(LT), mitNaechstem: true, zeichne: (seite, oben) => zeileZeichnen(seite, zz, sp.text, oben - LT, LT, s) });
+      lvBloecke.push(abstand(ab.vorLangtext));
+      for (const zz of langtextZeilen(el.langtext, s, LT, RECHTS - sp.text)) lvBloecke.push(ltBlock(zz, sp.text, true));
     }
-    lvBloecke.push({ h: 2.5 * MM, mitNaechstem: true, zeichne: () => undefined });
+    lvBloecke.push(abstand(ab.nachAbschnitt));
     elementeSetzen(el.kinder, tiefe + 1);
     if (o.abschnittSummen) {
       const wert = bieterId !== null ? sum.abschnitte.get(el.id)?.get(bieterId) : undefined;
-      const titel = `Summe ${oz} ${el.kurztext}`.trim();
+      // Stil „Modern“: „Summe 01“ in der OZ-Spalte, Bezeichnung daneben, zwischen zwei Linien über die ganze Breite
+      const titel = modern ? el.kurztext.trim() : `Summe ${oz} ${el.kurztext}`.trim();
       const zz = textZeilen(titel, KT, sp.gb - 3 * MM - sp.text, true);
+      const innen = 1.6 * MM;
       lvBloecke.push({
-        h: zz.length * zh(KT) + 6 * MM,
+        h: ab.vorSumme + innen + zz.length * zh(KT) + (modern ? innen : 0) + ab.nachSumme,
         zeichne: (seite, oben) => {
-          seite.drawLine({ start: { x: sp.text, y: oben - 1.5 * MM }, end: { x: RECHTS, y: oben - 1.5 * MM }, thickness: 0.5, color: SCHWARZ });
-          const g = oben - 1.5 * MM - 1.2 * MM - KT;
+          const x0 = modern ? LINKS : sp.text;
+          const l1 = oben - ab.vorSumme;
+          seite.drawLine({ start: { x: x0, y: l1 }, end: { x: RECHTS, y: l1 }, thickness: 0.5, color: SCHWARZ });
+          const g = l1 - innen - KT;
+          if (modern) txt(seite, `Summe ${oz}`, sp.oz, g, KT, s.fett);
           zz.forEach((t, i) => zeileZeichnen(seite, t, sp.text, g - i * zh(KT), KT, s));
           const gl = g - (zz.length - 1) * zh(KT);
           if (o.preise === 'felder') feldLinie(seite, sp.gb + 2 * MM, RECHTS, gl);
           else if (wert !== undefined) rechtsbuendig(seite, zahl(wert, 2), RECHTS, gl, KT, s.fett);
+          if (modern) {
+            const l2 = l1 - innen - zz.length * zh(KT) - innen;
+            seite.drawLine({ start: { x: x0, y: l2 }, end: { x: RECHTS, y: l2 }, thickness: 0.5, color: SCHWARZ });
+          }
         },
       });
     }
@@ -724,7 +956,14 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
       else if (o.hinweise) hinweis(el);
     }
   }
-  elementeSetzen(lv.elemente, 0);
+  // Vorbemerkungen (Hinweise vor der Gliederung) auf eigenen Seiten vor dem eigentlichen LV – wenn danach etwas folgt
+  let erstes = lv.elemente.findIndex((el) => el.art !== 'hinweis');
+  if (erstes < 0) erstes = lv.elemente.length;
+  hinweisX = LINKS;
+  elementeSetzen(lv.elemente.slice(0, erstes), 0);
+  hinweisX = sp.text;
+  const vorBloecke = erstes < lv.elemente.length ? lvBloecke.splice(0) : [];
+  elementeSetzen(lv.elemente.slice(erstes), 0);
   if (!lvBloecke.length) lvBloecke.push({ h: zh(KT), zeichne: (seite, oben) => txt(seite, 'Das LV enthält noch keine Positionen.', sp.text, oben - KT, KT, s.kursiv, GRAU) });
 
   // Summe am Ende des LV
@@ -733,12 +972,17 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     endBloecke.push(ueberschriftBlock('Gesamtsumme'));
     for (const [l, v, fett] of summenZeilen(bieter.nachlass ?? 0, bs)) endBloecke.push(betragsBlock(l, v, fett));
   }
+  if (vorBloecke.length) {
+    fluss.phaseBeginnen();
+    fluss.setze(vorBloecke, 'vorbemerkungen');
+  }
   fluss.phaseBeginnen();
   fluss.setze([...lvBloecke, ...endBloecke], 'lv');
 
   /* ----- Zusammenstellung ----- */
   if (o.zusammenstellung) {
-    const zb: Block[] = [{ h: 10 * MM, zeichne: (seite, oben) => txt(seite, 'Zusammenstellung', LINKS, oben - 6 * MM, 13, s.fett) }];
+    // Stil „Modern“: die Überschrift steht in der Kopfzeile
+    const zb: Block[] = modern ? [] : [{ h: 10 * MM, zeichne: (seite, oben) => txt(seite, 'Zusammenstellung', LINKS, oben - 6 * MM, 13, s.fett) }];
     const rek = (liste: LvElement[], tiefe: number) => {
       for (const el of liste) {
         if (el.art !== 'abschnitt') continue;
@@ -754,14 +998,18 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
             const gl = g - (zz.length - 1) * zh(9.5);
             if (o.preise === 'felder') feldLinie(seite, sp.gb + 2 * MM, RECHTS, gl);
             else if (wert !== undefined) rechtsbuendig(seite, zahl(wert, 2), RECHTS, gl, 9.5, tiefe === 0 ? s.fett : s.normal);
-            seite.drawLine({ start: { x: LINKS, y: oben - zz.length * zh(9.5) - 2 * MM }, end: { x: RECHTS, y: oben - zz.length * zh(9.5) - 2 * MM }, thickness: 0.3, color: LINIE });
+            if (!modern) seite.drawLine({ start: { x: LINKS, y: oben - zz.length * zh(9.5) - 2 * MM }, end: { x: RECHTS, y: oben - zz.length * zh(9.5) - 2 * MM }, thickness: 0.3, color: LINIE });
           },
         });
         rek(el.kinder, tiefe + 1);
       }
     };
     rek(lv.elemente, 0);
-    zb.push({ h: 4 * MM, zeichne: () => undefined });
+    zb.push(
+      modern
+        ? { h: 6 * MM, zeichne: (seite, oben) => seite.drawLine({ start: { x: sp.text, y: oben - 2 * MM }, end: { x: RECHTS, y: oben - 2 * MM }, thickness: 0.6, color: SCHWARZ }) }
+        : { h: 4 * MM, zeichne: () => undefined },
+    );
     if (bs && bieter) for (const [l, v, fett] of summenZeilen(bieter.nachlass ?? 0, bs)) zb.push(betragsBlock(l, v, fett));
     else if (o.preise === 'felder') {
       for (const [l, fett, einheit] of [
@@ -783,6 +1031,13 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
   const fussLinks = (d.fusszeile ?? '').trim() || d.buero.split('\n')[0]?.trim() || '';
   const fussMitte = [art.name, k.datum ? `Stand ${datumDE(k.datum)}` : ''].filter(Boolean).join(' · ');
   fluss.seiten.forEach((seite, i) => {
+    if (modern) {
+      // Fußzeile links: eigener Text, sonst auf dem Deckblatt das Datum des LV
+      const links = (d.fusszeile ?? '').trim() || (i === 0 && o.deckblatt ? datumDE(k.datum) : '');
+      if (links) txt(seite, links, LINKS, FUSS - 4 * MM, 7.5, pop!.normal, GRAU);
+      rechtsbuendig(seite, `Seite  ${i + 1}  /  ${n}`, RECHTS, FUSS - 4 * MM, 8, pop!.normal, GRAU);
+      return;
+    }
     seite.drawLine({ start: { x: LINKS, y: FUSS }, end: { x: RECHTS, y: FUSS }, thickness: 0.5, color: LINIE });
     const y = FUSS - 4 * MM;
     txt(seite, fussLinks, LINKS, y, 7.5, s.normal, GRAU);
@@ -793,6 +1048,32 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
   return doc.save();
 
   /* ----- Bausteine ----- */
+
+  /** Deckblatt im Stil „Modern“: Bezeichnung leicht, Wert fett (erste Zeile), darunter normal; Bild nach dem Bauherrn */
+  function deckblattModern(bl: Block[]) {
+    const x = LINKS + 62 * MM;
+    for (const [label, wert] of deckblattAngabenModern(d, bieter && bieterId !== null ? { id: bieterId, name: bieter.name, anschrift: bieter.anschrift } : undefined)) {
+      if (label === 'Bild') {
+        if (!bild) continue;
+        const f = Math.min(BREITE / bild.width, (72 * MM) / bild.height);
+        const h = bild.height * f;
+        bl.push({ h: h + 9 * MM, zeichne: (seite, oben) => seite.drawImage(bild, { x: LINKS, y: oben - 3 * MM - h, width: bild.width * f, height: h }) });
+        continue;
+      }
+      const zeilen = wert.split('\n').flatMap((z, i) => textZeilen(z, i === 0 ? 10 : 9.5, RECHTS - x, i === 0, ps!).map((t) => ({ t, erste: i === 0 })));
+      zeilen.forEach((z, i) =>
+        bl.push({
+          h: (z.erste ? 5.2 : 4.4) * MM + (i === zeilen.length - 1 ? 4 * MM : 0),
+          mitNaechstem: i < zeilen.length - 1 && zeilen.length <= 6,
+          zeichne: (seite, oben) => {
+            const g = oben - (z.erste ? 4 : 3.6) * MM;
+            if (i === 0) txt(seite, label, LINKS, g, 9.5, pop!.leicht);
+            zeileZeichnen(seite, z.t, x, g, z.erste ? 10 : 9.5, ps!);
+          },
+        }),
+      );
+    }
+  }
   function ueberschriftBlock(t: string): Block {
     return {
       h: 11 * MM,

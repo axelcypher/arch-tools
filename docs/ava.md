@@ -216,6 +216,21 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   bleiben unberührt. „Als PDF speichern …“ schlägt `<LV-Datei> <Art>[ <Bieter>].pdf` im Ordner des LV vor,
   „Öffnen und drucken“ öffnet das PDF im PDF-Programm.
 
+  **Vorbemerkungen** (Hinweise vor der Gliederung) stehen auf eigenen Seiten ohne Spaltenköpfe; das eigentliche LV
+  beginnt danach auf einer neuen Seite (nicht, wenn das LV nur aus Vorbemerkungen besteht). Zwei **Stile**, im
+  Dialog wählbar, Vorgabe in den Einstellungen: **Klassisch** (wie oben) und **Modern** – großes Projektkürzel und
+  Logo oben, gesperrter Titel in Versalien (Leistungsverzeichnis, Auftrags-Leistungsverzeichnis mit den Preisen des
+  beauftragten Bieters, Kurztext-Leistungsverzeichnis, Angebotsblankett), auf den LV-Seiten Spaltenköpfe zwischen zwei
+  Linien, auf den Seiten der Vorbemerkungen die Zeile „Vorbemerkungen“; im Langtext-LV Menge und Einheit fett unter
+  dem Text mit Einheitspreis und Gesamtbetrag rechts, jeder Titel der obersten Ebene auf einer neuen Seite, Summen
+  zwischen zwei Linien („Summe 01“), Fußzeile „Seite x / y“ (auf dem Deckblatt mit dem Datum des LV). Das Deckblatt
+  im Stil „Modern“ nennt Projekt, Bauherr, ein optionales **Bild** (z. B. Foto des Gebäudes; im Dialog je Projekt
+  gewählt und auf dem Rechner gemerkt, nicht in der LV-Datei), Gewerk, LV-Nummer, Unternehmen (Bieter), Planung
+  (Büro), Termine und Ausführungsbeginn / -ende; die Summen stehen dann in der Zusammenstellung. Überschriften und
+  Deckblatt sind in Poppins gesetzt (SIL Open Font License, `apps/ava/src/lv/schriften/OFL.txt`, eingebettet nur im
+  Stil „Modern“), der Text in Helvetica. Beide Stile haben größere Abstände zwischen Positionen, Absätzen und
+  Abschnitten als bisher.
+
 **Angebote & Preisspiegel**
 
 - Bieter: Name, Angebotsdatum, Nachlass in %, gewertet (ausgeschlossene zählen weder im Preisspiegel noch in der
@@ -447,7 +462,7 @@ Seite **FABRIO** im zentralen Einstellungsdialog („Datei → Einstellungen …
 ausprobieren, Rechnungsarten, Nummer und Deckblatt), Prüfung (Vorgaben für USt, Umlage, Einbehalt der Abschläge,
 Sicherheit für Mängelansprüche bei Schlussrechnungen, Nachlass, Skonto), Deckblatt der Rechnungsprüfung (Briefbogen,
 Büro – auch für die LV-PDF –, Unterschrift, Schlusstext, Fußzeile), Scanordner (Pfad, Endungen), Mailvorlagen,
-Leistungsverzeichnisse (Format neuer LV-Dateien; der Dateiname als Verweis), LV als PDF (Logo als PNG/JPG, Logo in der
+Leistungsverzeichnisse (Format neuer LV-Dateien; der Dateiname als Verweis), LV als PDF (Stil, Logo als PNG/JPG, Logo in der
 Kopfzeile, Fußzeile links, Felder für den Bieter, Erklärung des Bieters; ein fehlendes oder unbrauchbares Logo meldet
 der Dialog, das PDF entsteht dann ohne) und Vorgabe („Alles auf die Vorgabe …“ nach Rückfrage). Gespeichert wie bisher im
 gemeinsamen Konfigurationsordner (`ava.json`), also für das ganze Büro – erst mit „Übernehmen“; Esc, „Abbrechen“
@@ -547,7 +562,9 @@ Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines 
 | `format/rtf.ts` | RTF lesen (Absätze, Auszeichnung, Listen, `\'xx`, `\u`) und im Stil des Originals schreiben |
 | `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts` | Dateiformate |
 | `lv/modell.ts`, `lv/rechnen.ts`, `lv/textbibliothek.ts` | LV-Modell, Summen, Preisspiegel, Rangfolge, Vorlagetexte |
-| `lv/lvPdf.ts` | LV als PDF: Langtext-LV, Kurztext-LV, Blankett mit Deckblatt, Seitenfluss, Übertrag, Zusammenstellung |
+| `lv/lvPdf.ts` | LV als PDF: Langtext-LV, Kurztext-LV, Blankett mit Deckblatt, Seitenfluss, Übertrag, Zusammenstellung; Stile Klassisch und Modern |
+| `lv/druckStile.ts` | Stile der LV-PDF (für Dialog und Einstellungen, ohne pdf-lib) |
+| `lv/schriften/` | Poppins (Bold, Regular, Light) mit Lizenz (SIL OFL 1.1) für den Stil „Modern“ |
 | `abrechnung/kostenkontrolle.ts`, `aggregat.ts`, `ablauf.ts`, `pruefung.ts`, `benennung.ts`, `deckblatt.ts`, `mail.ts` | Kostenkontrolle, Zusammenführung, Prüfablauf, Rechnung, Dateinamen, Deckblatt (pdf-lib), .eml |
 | `bauleitung/mails.ts`, `berichte.ts`, `pdfDokument.ts`, `wetter.ts` | .eml/.msg lesen, PDFs der Bauleitung, Wetter |
 | `projekt.ts`, `avaDaten.ts`, `einstellungen.ts`, `dateien.ts`, `store.ts` | Projektstruktur, Abschnitt `ava`, Einstellungen, Dateizugriff, Zustand |

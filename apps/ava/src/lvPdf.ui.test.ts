@@ -93,6 +93,21 @@ describe('LV als PDF (Dialog)', () => {
     expect(useAva.getState().lv!.lv.kopf.nummer).not.toBe('08-77');
   });
 
+  it('wechselt den Stil: „Modern“ zeigt das Feld für das Bild und erzeugt die Vorschau', async () => {
+    await dialogOeffnen();
+    expect(knopf('Klassisch')?.getAttribute('aria-pressed')).toBe('true');
+    expect([...document.querySelectorAll('.ava-lvpdf-felder label')].some((l) => l.textContent?.startsWith('Bild'))).toBe(false);
+    await act(async () => knopf('Modern')!.click());
+    expect(knopf('Modern')?.getAttribute('aria-pressed')).toBe('true');
+    expect([...document.querySelectorAll('.ava-lvpdf-felder label')].some((l) => l.textContent?.startsWith('Bild'))).toBe(true);
+    const status = () => document.querySelector('.ava-lvpdf-stand')?.textContent ?? '';
+    await warte(() => /\d+ Seiten?/.test(status()));
+    expect(status()).toMatch(/\d+ Seiten?/);
+    expect(document.querySelector('.ava-lvpdf-fehler')).toBeNull();
+    // für die nächsten Tests wieder die Vorgabe
+    await act(async () => knopf('Klassisch')!.click());
+  });
+
   it('fehlendes Logo: Warnung, das PDF entsteht trotzdem; „Büro, Logo …“ schließt den Dialog und öffnet die Einstellungen', async () => {
     useAva.setState((st) => ({ einstellungen: { ...st.einstellungen, lvDruck: { ...st.einstellungen.lvDruck, logo: '/demo/Büro/Logo.png' } } }));
     await dialogOeffnen();

@@ -1,9 +1,10 @@
 import { PDFDocument } from 'pdf-lib';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { musterLv } from '../__fixtures__/muster';
 import type { Lv, LvElement, Position } from './modell';
 import type { LvDruckOptionen, LvPdfDaten } from './lvPdf';
-import { absatzUmbrechen, deckblattAngaben, logoPruefen, lvPdf, optionenFuer, pdfName, wirksam } from './lvPdf';
+import { absatzUmbrechen, deckblattAngaben, deckblattAngabenModern, logoPruefen, lvPdf, optionenFuer, pdfName, wirksam } from './lvPdf';
 import { einstellungenAus, VORGABE } from '../einstellungen';
 
 const daten = (lv: Lv, optionen: LvDruckOptionen): LvPdfDaten => ({
@@ -37,6 +38,54 @@ async function seitenText(pdf: Uint8Array): Promise<string[]> {
     }
     return [...roh.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)].map((m) => new TextDecoder('windows-1252').decode(Uint8Array.from(m[1].match(/../g)!.map((h) => parseInt(h, 16))))).join(' ');
   });
+}
+
+/** Vorbemerkung mit drei Absätzen (erfundener Text) */
+const vorbemerkung = (id: string, titel: string): LvElement => ({
+  id,
+  art: 'hinweis',
+  vorbemerkung: true,
+  kurztext: titel,
+  langtext: Array.from({ length: 3 }, (_, i) => ({
+    laeufe: [{ text: `Vorbemerkung ${i + 1}: Die Leistungen sind nach den anerkannten Regeln der Technik auszuführen. Abweichungen sind vorher mit der Bauleitung abzustimmen.` }],
+  })),
+});
+
+/** einfaches PNG (grauer Verlauf) als Logo bzw. Bild */
+function musterBild(b: number, h: number): Uint8Array {
+  const roh = new Uint8Array((b * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) roh.fill(90 + Math.round((120 * x) / b), y * (b * 3 + 1) + 1 + x * 3, y * (b * 3 + 1) + 4 + x * 3);
+  const crcTab = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (d: Uint8Array) => {
+    let c = 0xffffffff;
+    for (const x of d) c = crcTab[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const block = (typ: string, daten: Uint8Array) => {
+    const out = new Uint8Array(12 + daten.length);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, daten.length);
+    out.set(new TextEncoder().encode(typ), 4);
+    out.set(daten, 8);
+    v.setUint32(8 + daten.length, crc(out.subarray(4, 8 + daten.length)));
+    return out;
+  };
+  const ihdr = new Uint8Array(13);
+  new DataView(ihdr.buffer).setUint32(0, b);
+  new DataView(ihdr.buffer).setUint32(4, h);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const teile = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), block('IHDR', ihdr), block('IDAT', deflateSync(roh)), block('IEND', new Uint8Array())];
+  const out = new Uint8Array(teile.reduce((n, t) => n + t.length, 0));
+  let o = 0;
+  for (const t of teile) {
+    out.set(t, o);
+    o += t.length;
+  }
+  return out;
 }
 
 /** großes LV: 6 Abschnitte mit je 25 Positionen und langem Langtext */
@@ -208,7 +257,8 @@ describe('LV als PDF – Dokument', () => {
     const gif = new TextEncoder().encode('GIF89a……');
     expect(await logoPruefen(gif)).toBe('Das Logo ist kein PNG- oder JPG-Bild.');
     expect(await logoPruefen(png.slice(0, 20))).toBe('Das Logo ist beschädigt und lässt sich nicht lesen.');
-    for (const kaputt of [gif, png.slice(0, 20)]) expect((await PDFDocument.load(await lvPdf({ ...daten(musterLv(), optionenFuer('kurztext')), logo: { daten: kaputt } }))).getPageCount()).toBeGreaterThan(0);
+    for (const kaputt of [gif, png.slice(0, 20)])
+      expect((await PDFDocument.load(await lvPdf({ ...daten(musterLv(), optionenFuer('kurztext')), logo: { daten: kaputt } }))).getPageCount()).toBeGreaterThan(0);
   });
 
   it('Übertrag: Betrag am Seitenende gleich dem am Anfang der Folgeseite und gleich der Summe der zählenden Positionen', async () => {
@@ -251,13 +301,80 @@ describe('LV als PDF – Dokument', () => {
   });
 });
 
+describe('LV als PDF – Vorbemerkungen und Stile', () => {
+  /** kleines LV: drei Abschnitte mit je zwei Positionen, davor zwei Vorbemerkungen */
+  const kleinesLv = () => {
+    const lv = grossesLv();
+    for (const a of lv.elemente) if (a.art === 'abschnitt') a.kinder = a.kinder.slice(0, 2);
+    lv.elemente = [vorbemerkung('v1', 'Allgemeine Vorbemerkungen'), vorbemerkung('v2', 'Vertragsbedingungen'), ...lv.elemente.slice(0, 3)];
+    return lv;
+  };
+
+  it('setzt die Vorbemerkungen auf eigene Seiten vor das LV – nur wenn danach etwas folgt', async () => {
+    const lv = kleinesLv();
+    const seiten = await seitenText(await lvPdf(daten(lv, { ...optionenFuer('langtext'), deckblatt: false, zusammenstellung: false })));
+    const vor = seiten.findIndex((t) => t.includes('Allgemeine Vorbemerkungen'));
+    const erster = seiten.findIndex((t) => t.includes('Abschnitt 1'));
+    expect(vor).toBe(0);
+    expect(erster).toBeGreaterThan(vor);
+    expect(seiten[vor]).toContain('Vertragsbedingungen');
+    expect(seiten[vor]).not.toContain('Position 1.1');
+    // die Seiten der Vorbemerkungen haben keine Spaltenköpfe
+    expect(seiten[vor]).not.toContain('Leistungsbeschreibung');
+    expect(seiten[erster]).toContain('Leistungsbeschreibung');
+
+    lv.elemente = lv.elemente.slice(0, 2);
+    const nur = await seitenText(await lvPdf(daten(lv, { ...optionenFuer('langtext'), deckblatt: false, zusammenstellung: false })));
+    expect(nur).toHaveLength(1);
+    expect(nur[0]).not.toContain('noch keine Positionen');
+  });
+
+  it('Stil „Modern“: Poppins eingebettet, jeder Titel auf neuer Seite, Menge und Preise unter dem Text, Summe zwischen Linien', async () => {
+    const lv = kleinesLv();
+    const pdf = await lvPdf({ ...daten(lv, { ...optionenFuer('langtext'), stil: 'modern', preise: 1, zusammenstellung: false, uebertrag: false }), bild: { daten: musterBild(40, 20) } });
+    /** PDF ohne Objektströme als Text (pdf-lib legt die Wörterbücher sonst komprimiert ab) */
+    const roh = async (b: Uint8Array) => new TextDecoder('latin1').decode(await (await PDFDocument.load(b)).save({ useObjectStreams: false }));
+    expect(await roh(pdf)).toMatch(/\/BaseFont \/Poppins-Bold/);
+    const seiten = await seitenText(pdf);
+    for (const n of [1, 2, 3]) {
+      const i = seiten.findIndex((t) => t.includes(`Abschnitt ${n} `) || t.endsWith(`Abschnitt ${n}`));
+      expect(i).toBeGreaterThan(0);
+      // die Seite beginnt mit dem Titel: keine Position eines früheren Abschnitts davor
+      if (n > 1) expect(seiten[i]).not.toContain(`Position ${n - 1}.`);
+    }
+    const lvSeite = seiten.find((t) => t.includes('Position 1.1'))!;
+    expect(lvSeite).toContain('Einheitspreis EUR');
+    expect(lvSeite).toContain('10 m²');
+    expect(lvSeite).toMatch(/Summe 01 Abschnitt 1 [\d.]+,\d\d/);
+    // Angebotssumme gehört zur Zusammenstellung; ohne sie steht die Gesamtsumme am Ende
+    expect(seiten.join(' ')).toContain('Gesamtsumme');
+    const ohneBild = await lvPdf(daten(lv, { ...optionenFuer('langtext'), stil: 'modern' }));
+    const bilder = async (b: Uint8Array) => ((await roh(b)).match(/\/Subtype \/Image/g) ?? []).length;
+    expect(await bilder(pdf)).toBe((await bilder(ohneBild)) + 1);
+  });
+
+  it('Deckblatt im Stil „Modern“: Projekt, Bauherr, Bild, Gewerk, Unternehmen, Planung, Ausführung', () => {
+    const lv = musterLv();
+    lv.kopf = { ...lv.kopf, bezeichnung: 'G05 Zimmerarbeiten', nummer: undefined, ersteller: undefined, auftraggeber: undefined, ausfuehrungVon: '2027-03-01', ausfuehrungBis: '2027-04-15' };
+    const a = deckblattAngabenModern(daten(lv, optionenFuer('langtext')), { id: 1, name: 'Muster Bau GmbH', anschrift: 'Baustraße 1' });
+    expect(a.map(([l]) => l)).toEqual(expect.arrayContaining(['Projekt', 'Bauherr', 'Bild', 'Gewerk', 'Unternehmen', 'Planung', 'Ausführungsbeginn / -ende']));
+    const m = new Map(a);
+    expect(m.get('Gewerk')).toBe('G05 Zimmerarbeiten');
+    expect(m.get('Unternehmen')).toBe('Muster Bau GmbH\nBaustraße 1');
+    expect(m.get('Planung')).toBe('Musterbüro Architekten\nMusterweg 2\n12345 Musterstadt');
+    expect(m.get('Ausführungsbeginn / -ende')).toBe('01.03.2027 / 15.04.2027');
+    expect(m.has('LV-Nummer')).toBe(false);
+    expect(new Map(deckblattAngabenModern(daten(lv, optionenFuer('langtext')), { id: 0, name: 'Kostenansatz' })).get('Preise')).toBe('Kostenansatz');
+  });
+});
+
 describe('Einstellungen „LV als PDF“', () => {
   it('ergänzt fehlende und ersetzt ungültige Angaben durch die Vorgabe', () => {
     expect(einstellungenAus({}).lvDruck).toEqual(VORGABE.lvDruck);
-    const e = einstellungenAus({ lvDruck: { logo: 5, fusszeile: null, erklaerung: ['x'], logoInKopf: 'ja', bieterfelder: 'Firma' } });
+    const e = einstellungenAus({ lvDruck: { logo: 5, fusszeile: null, erklaerung: ['x'], logoInKopf: 'ja', bieterfelder: 'Firma', stil: 'bunt' } });
     expect(e.lvDruck).toEqual(VORGABE.lvDruck);
-    const g = einstellungenAus({ lvDruck: { logo: 'C:\\Logo.png', logoInKopf: false, bieterfelder: ['Firma', ''] } });
-    expect(g.lvDruck).toMatchObject({ logo: 'C:\\Logo.png', logoInKopf: false, bieterfelder: ['Firma', ''], erklaerung: VORGABE.lvDruck.erklaerung });
+    const g = einstellungenAus({ lvDruck: { logo: 'C:\\Logo.png', logoInKopf: false, bieterfelder: ['Firma', ''], stil: 'modern' } });
+    expect(g.lvDruck).toMatchObject({ logo: 'C:\\Logo.png', logoInKopf: false, stil: 'modern', bieterfelder: ['Firma', ''], erklaerung: VORGABE.lvDruck.erklaerung });
   });
 });
 
@@ -276,12 +393,15 @@ describe.runIf(!!process.env.LV_PDF_MUSTER)('Muster', () => {
       vergabeart: 'Angebotsanfrage (privater Auftraggeber)',
       abgabeort: 'Musterbüro Architekten, Musterweg 2, 12345 Musterstadt',
     };
-    for (const [name, o] of [
-      ['langtext', optionenFuer('langtext')],
-      ['kurztext', optionenFuer('kurztext')],
-      ['blankett', optionenFuer('blankett')],
-      ['bieter', { ...optionenFuer('langtext'), preise: 1 }],
-    ] as [string, LvDruckOptionen][])
-      writeFileSync(`${process.env.LV_PDF_MUSTER}/${name}.pdf`, await lvPdf(daten(lv, o)));
+    lv.elemente.unshift(vorbemerkung('v1', 'Allgemeine Vorbemerkungen'), vorbemerkung('v2', 'Vertragsbedingungen'));
+    lv.auftrag = { bieterId: 1 };
+    for (const stil of ['klassisch', 'modern'] as const)
+      for (const [name, o] of [
+        ['langtext', optionenFuer('langtext')],
+        ['kurztext', optionenFuer('kurztext')],
+        ['blankett', optionenFuer('blankett')],
+        ['bieter', { ...optionenFuer('langtext'), preise: 1 }],
+      ] as [string, LvDruckOptionen][])
+        writeFileSync(`${process.env.LV_PDF_MUSTER}/${stil}-${name}.pdf`, await lvPdf({ ...daten(lv, { ...o, stil }), logo: { daten: musterBild(240, 60) }, bild: { daten: musterBild(320, 180) } }));
   });
 });
