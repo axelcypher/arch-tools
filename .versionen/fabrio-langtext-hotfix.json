@@ -1,6 +1,0 @@
-{
-  "ava": {
-    "stufe": "patch",
-    "notiz": "Langtext behält beim Verlassen des Felds Absätze, Listen, Fett und Farbe; das Feld nutzt die volle Höhe des Eigenschaftsbereichs."
-  }
-}
