@@ -373,7 +373,6 @@ export function aktiverEingereicht(s: Pick<AntragState, 'projektdatei' | 'fassun
   return eingereichtVon(s.projektdatei?.antraege?.[aktiveFassung(s, p)]);
 }
 
-
 /**
  * Ist der aktive Antrag eingereicht, ist er für die Bearbeitung gesperrt: Formulare nur ansehen, Antragsdaten, Export
  * und „bereit“ unverändert. Nachgereicht wird im selben Antrag: Status vorübergehend „in Arbeit“ (Tag und Stand

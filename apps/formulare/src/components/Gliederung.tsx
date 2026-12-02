@@ -148,11 +148,7 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
                 {hinweise.length > 0 && (
                   <span className={`marke pille fo-gl-hinweise ${hinweise.some((h) => h.art === 'fehler') ? 'fehler' : 'warnung'}`}>{hinweise.length === 1 ? '1 Hinweis' : `${hinweise.length} Hinweise`}</span>
                 )}
-                {ausgenommen > 0 && (
-                  <span className="marke info fo-gl-ausgenommen">
-                    {ausgenommen} ausgenommen
-                  </span>
-                )}
+                {ausgenommen > 0 && <span className="marke info fo-gl-ausgenommen">{ausgenommen} ausgenommen</span>}
               </button>
             ) : null}
             {liste.length > 0 && (

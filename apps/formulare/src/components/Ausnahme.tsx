@@ -11,7 +11,7 @@ export const ausnahmeText = (a: Ausnahme) => `Bewusst ausgenommen am ${tagText(a
 
 /** „Wieder aufnehmen“ mit Rückfrage – die dokumentierte Begründung geht dabei verloren */
 export async function wiederAufnehmen(titel: string, aktion: () => Promise<unknown>): Promise<void> {
-  if (await bestaetigen('Ausnahme zurücknehmen', `„${titel}“ zählt danach wieder als offen. Die Begründung wird gelöscht.`, 'Wieder aufnehmen')) await aktion();
+  if (await bestaetigen(`„${titel}“ wieder aufnehmen?`, `Die Angabe zählt danach wieder als offen. Die Begründung wird gelöscht.`, 'Wieder aufnehmen')) await aktion();
 }
 
 /**
@@ -63,8 +63,8 @@ export function AusnahmeDialog({ titel, antrag, onAbbrechen, onAusnehmen }: { ti
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void los(e);
               // Esc verwirft zuerst die getippte Begründung – erst ein Esc im leeren Feld schließt den Dialog
               if (e.key === 'Escape' && grund) {
+                e.preventDefault();
                 e.stopPropagation();
-                e.nativeEvent.stopImmediatePropagation();
                 setGrund('');
               }
             }}

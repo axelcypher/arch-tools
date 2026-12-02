@@ -736,7 +736,6 @@ export function imStand(stand: AntragStand): StandDatei[] {
 /** neu: erst nach der Einreichung dazugekommen · geaendert: danach geändert */
 export type SeitEinreichung = 'neu' | 'geaendert';
 
-
 /**
  * Eingereichte Dateien auf oberster Ebene des Antragsordners, die es nicht mehr gibt (gelöscht oder verschoben) – der
  * Nachweis der Einreichung selbst (Antragsprotokoll, Eingangs- bzw. Empfangsbestätigung) nicht; `vorhanden` sind die
@@ -876,7 +875,6 @@ export function projektDateiAus(roh: unknown): ProjektDatei {
   }
   return out;
 }
-
 
 /** Tag (JJJJ-MM-TT) in Ortszeit */
 export const tagVon = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

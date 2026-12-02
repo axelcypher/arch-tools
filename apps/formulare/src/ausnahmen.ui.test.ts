@@ -123,9 +123,15 @@ const tippen = (el: HTMLTextAreaElement, value: string) =>
   });
 const offeneZeilen = (host: Element) => [...host.querySelectorAll('.fo-pruef-zeile:not(.ausgenommen):not(.warnung)')].map((z) => z.querySelector('strong')!.textContent!);
 
-/** Rückfrage „Ausnahme zurücknehmen“ mit „Wieder aufnehmen“ bestätigen */
+/** die Rückfrage „„…“ wieder aufnehmen?“ */
+const rueckfrage = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) =>
+    (d.getAttribute('aria-label') ?? document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent ?? '').endsWith('wieder aufnehmen?'),
+  )!;
+
+/** Rückfrage „wieder aufnehmen?“ mit „Wieder aufnehmen“ bestätigen */
 async function bestaetigeRueckfrage() {
-  const d = dialogMit('Ausnahme zurücknehmen')!;
+  const d = rueckfrage();
   expect(d.textContent).toContain('Die Begründung wird gelöscht');
   await klick([...d.querySelectorAll('button')].find((b) => b.textContent === 'Wieder aufnehmen')!);
 }
@@ -209,7 +215,7 @@ describe('Pflichtangabe bewusst ausnehmen', () => {
     expect(offeneZeilen(host)).not.toContain(titel);
     // mit Rückfrage – Abbrechen lässt die Ausnahme stehen
     await klick(knopf(host.querySelector('.fo-pruef-zeile.ausgenommen')!, 'Wieder aufnehmen'));
-    await klick(knopf(dialogMit('Ausnahme zurücknehmen')!, 'Abbrechen'));
+    await klick(knopf(rueckfrage(), 'Abbrechen'));
     expect(host.querySelector('.fo-pruef-zeile.ausgenommen')).not.toBeNull();
     await klick(knopf(host.querySelector('.fo-pruef-zeile.ausgenommen')!, 'Wieder aufnehmen'));
     await bestaetigeRueckfrage();

@@ -178,15 +178,17 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
                   </span>
                 )}
                 {offen.projekt && (
-                  <button
-                    className="small fo-pruef-knoepfe"
-                    disabled={!!sperre}
-                    aria-label={`„${o.titel}“ ausnehmen …`}
-                    title={sperre ?? 'Die Behörde verzichtet auf diese Angabe? Mit Begründung aus der Vollständigkeitsprüfung des Antrags nehmen'}
-                    onClick={() => setAusnehmen(o)}
-                  >
-                    Ausnehmen …
-                  </button>
+                  <span className="fo-pruef-knoepfe">
+                    <button
+                      className="small"
+                      disabled={!!sperre}
+                      aria-label={`„${o.titel}“ ausnehmen …`}
+                      title={sperre ?? 'Die Behörde verzichtet auf diese Angabe? Mit Begründung aus der Vollständigkeitsprüfung des Antrags nehmen'}
+                      onClick={() => setAusnehmen(o)}
+                    >
+                      Ausnehmen …
+                    </button>
+                  </span>
                 )}
               </div>
               <div className="fo-zeile">{o.felder.map((f) => eingabe(f))}</div>
