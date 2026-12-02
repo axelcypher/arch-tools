@@ -97,7 +97,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       <td>
                         {b.name}
                         {r.unvollstaendig && (
-                          <span className="ava-chip ava-chip-warn" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A)">
+                          <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A)">
                             unvollständig ({r.ohnePreis} fehlende Preise)
                           </span>
                         )}

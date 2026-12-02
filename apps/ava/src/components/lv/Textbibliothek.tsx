@@ -563,7 +563,7 @@ export function Textbibliothek({
             >
               <span className="muted small-text">
                 {(gruppe === null || x.gruppe !== gruppe) && x.gruppe}
-                {zeigeArt && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
+                {zeigeArt && <span className={(gruppe === null || x.gruppe !== gruppe) && x.gruppe ? 'marke ava-nach-text' : 'marke'}>{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
                 {x.einheit && <span className="ava-bib-einheit">{x.einheit}</span>}
               </span>
               <div className={x.kurztext ? undefined : 'muted'}>{x.kurztext || '(ohne Kurztext)'}</div>

@@ -59,16 +59,6 @@
   white-space: nowrap;
 }
 
-.ava-marke {
-  font-size: 10.5px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--chip-bg);
-  color: var(--muted);
-  white-space: nowrap;
-  font-weight: 400;
-}
-
 .ava-kennung {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -90,19 +80,36 @@
 }
 
 .ava-hinweise ul {
-  margin: 4px 0 0;
+  margin: var(--s1) 0 0;
   padding-left: 18px;
 }
 
+/* Marken (base.css .marke) hinter Text: kleiner Abstand davor – nur an FABRIOs eigenen Stellen (ava-nach-text) */
+.marke.ava-nach-text {
+  margin-inline-start: var(--s1);
+}
+
+/* auf getönten Zeilen und Einträgen verschwände die Fläche der Marke: Rahmen in Textfarbe (design.md „Marken“) */
+.ava-auftrag .marke,
+.ava-mit-hinweis .marke,
+.ava-nav-liste li.active .marke,
+.ava-nav-knopf:hover .marke {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.ava-panel-kopf .marke {
+  align-self: flex-start;
+}
+
 .ava-leer-hinweis {
-  padding: 40px;
+  padding: var(--s6);
   text-align: center;
   color: var(--muted);
 }
 
 .ava-leer-hinweis .button-row {
   justify-content: center;
-  margin-top: 12px;
+  margin-top: var(--s3);
 }
 
 .ava-link {
@@ -133,7 +140,7 @@
   background: var(--chip-bg);
   border-radius: 999px;
   overflow: hidden;
-  margin-top: 4px;
+  margin-top: var(--s1);
 }
 
 .ava-balken > div {
@@ -147,25 +154,8 @@
 
 .ava-warn-marke {
   color: var(--warn-text);
-  font-size: 11.5px;
+  font-size: var(--fs-s);
   white-space: nowrap;
-}
-
-.ava-chip {
-  display: inline-block;
-  font-size: 10.5px;
-  padding: 0 6px;
-  margin-left: 6px;
-  border-radius: 999px;
-  background: var(--chip-bg);
-  color: var(--muted);
-  vertical-align: 1px;
-  white-space: nowrap;
-}
-
-.ava-chip-ok {
-  background: var(--ok-bg);
-  color: var(--ok-text);
 }
 
 .ava-mit-hinweis td {
@@ -173,7 +163,7 @@
 }
 
 .ava-hinweis-zelle {
-  font-size: 11.5px;
+  font-size: var(--fs-s);
   color: var(--warn-text);
   max-width: 360px;
 }
@@ -182,7 +172,7 @@
   display: inline-block;
   width: 16px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   border-radius: var(--radius-xs);
   margin-right: 2px;
   color: var(--muted);
@@ -202,7 +192,7 @@
 }
 
 .ava-aktionen button + button {
-  margin-left: 4px;
+  margin-left: var(--s1);
 }
 
 .ava-ueberfaellig td,
@@ -363,13 +353,8 @@
   gap: 2px;
 }
 
-.ava-panel-kopf .ava-chip {
-  margin-left: 0;
-  align-self: flex-start;
-}
-
 .ava-panel-summe {
-  font-size: 12px;
+  font-size: var(--fs-s);
   color: var(--muted);
 }
 
@@ -462,7 +447,7 @@
   padding: 6px 8px;
   outline: none;
   line-height: 1.45;
-  font-size: 12.5px;
+  font-size: var(--fs-m);
 }
 
 .ava-langtext-flaeche p {
@@ -524,7 +509,7 @@
 /* ---------- Angebote ---------- */
 
 .ava-bieter-liste {
-  padding: 8px 12px;
+  padding: var(--s2) var(--s3);
 }
 
 .ava-auftrag td {
@@ -537,13 +522,13 @@
 
 .ava-erfassen,
 .ava-spiegel {
-  padding: 0 12px 16px;
+  padding: 0 var(--s3) var(--s4);
 }
 
 .ava-erfassen-kopf {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   padding: 6px 0;
 }
 
@@ -596,13 +581,13 @@
 .ava-korrektur {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
-  gap: 16px;
+  gap: var(--s4);
   align-items: start;
 }
 
 .ava-zahlung td {
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--fs-l);
   background: var(--accent-soft);
   border-top: 2px solid var(--accent);
 }
@@ -611,7 +596,7 @@
   margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .ava-bereits-kopf {
@@ -627,17 +612,17 @@
 .ava-vorschau-zeile {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
   flex-wrap: wrap;
   padding: 8px 10px;
   background: var(--accent-soft);
   border-radius: var(--radius-s);
-  margin-top: 8px;
+  margin-top: var(--s2);
 }
 
 .ava-nr-gross {
   font-size: 22px;
-  margin: 8px 0;
+  margin: var(--s2) 0;
 }
 
 .ava-nr-gross strong {
@@ -647,7 +632,7 @@
 
 .ava-dateiname {
   font-family: Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--fs-s);
   word-break: break-all;
   margin: 2px 0;
 }
@@ -677,7 +662,7 @@
 .ava-pdf-seite {
   display: block;
   margin: 0 auto var(--s3);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--schatten-schwebend);
   background: #fff;
   max-width: 100%;
 }
@@ -712,7 +697,7 @@
   padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .ava-top-erledigt {
@@ -768,11 +753,11 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
-  padding: 8px;
+  padding: var(--s2);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: var(--s3);
   max-width: 900px;
 }
 
@@ -788,7 +773,7 @@
 
 .ava-notizen li {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
   align-items: flex-start;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -815,7 +800,7 @@
 .ava-mails {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 0;
 }
 
@@ -827,7 +812,7 @@
 .ava-mails-koerper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
-  gap: 12px;
+  gap: var(--s3);
   align-items: start;
 }
 
@@ -855,11 +840,11 @@
 .ava-bib-text {
   white-space: pre-wrap;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-m);
   max-height: 50vh;
   overflow: auto;
   background: var(--bg);
-  padding: 8px;
+  padding: var(--s2);
 }
 
 /* in der Mail-Vorschau (selbst ein Kasten) eine Stufe kleiner */
@@ -1011,7 +996,7 @@
 .ava-mailvorlagen {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .ava-oz-maske input {
@@ -1324,11 +1309,6 @@
 }
 
 /* Angebote und Preisspiegel */
-.ava-chip-warn {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-}
-
 .ava-prozent {
   display: inline-flex;
   align-items: center;
@@ -1345,7 +1325,7 @@
 .ava-erfassen-wahl {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .ava-erfassen-wahl select {
@@ -1356,7 +1336,7 @@
 .ava-legende {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--s1) var(--s4);
   align-items: center;
   padding: 6px 0;
 }
@@ -1462,7 +1442,7 @@
 }
 
 .ava-maengel-tabelle .ava-zelle-gestapelt > * + * {
-  margin-top: 4px;
+  margin-top: var(--s1);
 }
 
 .ava-maengel-tabelle input[type='date'] {
@@ -1544,7 +1524,7 @@
 
 .ava-quellen span {
   width: auto;
-  padding: 0 4px;
+  padding: 0 var(--s1);
   opacity: 1;
   background: transparent;
   border: 1px dashed var(--border);
@@ -1553,15 +1533,6 @@
 
 .ava-quellen span.an {
   border: 1px solid transparent;
-}
-
-.ava-chip-info {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.ava-rechnungen .ava-chip {
-  margin-left: 0;
 }
 
 .ava-rechnungen tbody tr {
@@ -1580,7 +1551,7 @@
 .ava-fehlt {
   margin-right: auto;
   align-self: center;
-  font-size: 12px;
+  font-size: var(--fs-s);
   color: var(--muted);
 }
 
@@ -1596,7 +1567,7 @@
 }
 
 .ava-eingang-hinweis {
-  font-size: 12.5px;
+  font-size: var(--fs-m);
   color: var(--muted);
 }
 
@@ -1614,7 +1585,7 @@
 }
 
 /* Langtext (bearbeitbare Fläche): Fokus wie bei Textfeldern (base.css), statt ihn auszublenden */
-.ava-langtext-flaeche:focus {
+.ava-langtext-flaeche:focus-visible {
   outline: 2px solid var(--fokus-saum);
   outline-offset: -2px;
 }
@@ -1648,10 +1619,6 @@
   display: flex;
   align-items: center;
   gap: var(--s1);
-}
-
-.ava-titel-zelle .ava-chip {
-  margin-left: 0;
 }
 
 .ava-titel-text {

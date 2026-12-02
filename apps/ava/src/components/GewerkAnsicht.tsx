@@ -149,7 +149,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </select>
         )}
         {offenesLv?.datei.archiv && (
-          <span className="ava-chip" title="Diese LV-Datei liegt in einem Archivordner">
+          <span className="marke" title="Diese LV-Datei liegt in einem Archivordner">
             Archiv
           </span>
         )}
@@ -209,7 +209,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
       {t.lv && !offenesLv ? (
         <AnsichtKarte>
           <div className="ava-leer-hinweis">
-            {lvs.length ? 'LV öffnen …' : 'In diesem Gewerk gibt es noch kein Leistungsverzeichnis.'}
+            {lvs.length ? 'Ein LV dieses Gewerks in der Auswahl „LV-Datei“ wählen oder ein neues anlegen.' : 'In diesem Gewerk gibt es noch kein Leistungsverzeichnis.'}
             <div className="button-row">
               <button className="primary" onClick={() => void neu()}>
                 Neues LV anlegen …

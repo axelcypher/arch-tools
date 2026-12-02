@@ -52,7 +52,7 @@ export function Dateiliste({ gewerk }: { gewerk: string }) {
               <tr key={d.pfad} onDoubleClick={() => oeffnen(d)} title={`${d.pfad} – Doppelklick öffnet`}>
                 <td className="ava-datei-name">
                   {d.name}
-                  {d.archiv && <span className="ava-chip">Archiv</span>}
+                  {d.archiv && <span className="marke ava-nach-text">Archiv</span>}
                 </td>
                 <td className="muted small-text">{d.pfad.slice(g.pfad.length + 1, -d.name.length - 1)}</td>
                 <td className="num muted small-text">{groesse(d.groesse)}</td>
