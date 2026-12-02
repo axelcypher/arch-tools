@@ -135,13 +135,14 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   (↑/↓ im Suchfeld wählt, Enter übernimmt, Filter nach Gruppe und Art), als Position, Vorbemerkung bzw. Hinweis
   einfügen oder die Texte des gewählten Elements ersetzen (an einer Position nur Positionsvorlagen, an einer
   Vorbemerkung bzw. einem Hinweis nur deren Vorlagen, die eigene Art vorgewählt). Gefüllt wird mit „Als Vorlage
-  speichern“ im Eigenschaftsbereich oder „Aus diesem LV übernehmen“ (alle Positionen, Vorbemerkungen und Hinweise
-  mit Text; gleiche Texte derselben Art nur einmal). Ältere Einträge ohne Art gelten als Positionen; ältere
+  speichern …“ im Eigenschaftsbereich oder „Aus diesem LV übernehmen …“ (alle Positionen, Vorbemerkungen und
+  Hinweise mit Text; gleiche Texte derselben Art nur einmal). Ältere Einträge ohne Art gelten als Positionen; ältere
   FABRIO-Versionen kennen die Art nicht und zeigen Vorbemerkungen und Hinweise als Positionen – alle Arbeitsplätze
   aktualisieren. Gruppen sind frei benennbar: beim Speichern bzw. Übernehmen wird die Gruppe abgefragt (Vorschlag:
-  Bezeichnung des LV), „Umbenennen …“ neben der Gruppenauswahl benennt eine Gruppe um (eine gleichnamige wird
-  zusammengeführt), „Gruppe ändern …“ ordnet eine einzelne Vorlage neu zu. Positionen mit Einheit, Kostengruppe und
-  Richtpreis; sie liegen für das ganze Büro im gemeinsamen Konfigurationsordner (Bereich `ava-texte`).
+  Bezeichnung des LV), „Gruppe umbenennen …“ (vor dem Zusammenführen mit einer gleichnamigen Gruppe eine Rückfrage)
+  neben der Gruppenauswahl benennt eine Gruppe um, „Gruppe ändern …“ ordnet eine einzelne Vorlage neu zu. Positionen
+  mit Einheit, Kostengruppe und Richtpreis; sie liegen für das ganze Büro im gemeinsamen Konfigurationsordner
+  (Bereich `ava-texte`).
 - **LV-Eigenschaften** (Abbrechen, Esc oder ein Klick daneben verwerfen Änderungen nur nach Rückfrage): Bezeichnung, LV-Nummer, Datum, Vergabeart (Vorschläge nach VOB/A: Öffentliche Ausschreibung, Beschränkte Ausschreibung mit/ohne Teilnahmewettbewerb, Freihändige Vergabe, Direktauftrag, EU-Verfahren, Angebotsanfrage für private Auftraggeber; freie Eingabe bleibt möglich), Angebotsabgabe (Datum, Uhrzeit), Bindefrist,
   Ausführung von/bis, Projekt, Auftraggeber, Aufgestellt von, Ort der Angebotsabgabe, Umsatzsteuer, Währung,
   Preisanteile und die **OZ-Maske** (Ebenen mit Name, Stellen, Schritt, aktiv; Stellen und Schritt der Positionen).

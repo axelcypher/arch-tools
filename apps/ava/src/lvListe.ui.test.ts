@@ -401,7 +401,7 @@ describe('Vorlagen am Hinweis und als Vorbemerkung', () => {
       gruppeWahl.value = 'Rohbau';
       gruppeWahl.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await act(async () => bibKnopf('Umbenennen …')!.click());
+    await act(async () => bibKnopf('Gruppe umbenennen …')!.click());
     await warte(() => document.querySelector('.modal.rf input'));
     act(() => tippe(document.querySelector<HTMLInputElement>('.modal.rf input')!, 'Mauerarbeiten'));
     await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Umbenennen')!.click());

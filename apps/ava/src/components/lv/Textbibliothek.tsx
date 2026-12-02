@@ -62,11 +62,20 @@ export function Textbibliothek({
     if (!lv) return;
     const g = await frageText('Aus diesem LV übernehmen', gruppeVorschlag(lv.lv), 'Übernehmen', `Gruppe in den Vorlagetexten – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`);
     if (!g) return;
-    const neu = await vorlagenAendern((alt) => [...alt, ...vorlagenAusLv(lv.lv, g, alt)]);
-    const dazu = neu.length - (liste?.length ?? 0);
+    let neu: Vorlagetext[];
+    // die neuen Einträge im Schreibvorgang zählen (andere Arbeitsplätze können inzwischen geschrieben haben)
+    let neue: Vorlagetext[] = [];
+    try {
+      neu = await vorlagenAendern((alt) => {
+        neue = vorlagenAusLv(lv.lv, g, alt);
+        return [...alt, ...neue];
+      });
+    } catch (e) {
+      return void meldung('Vorlagetexte nicht ergänzt', 'Die Vorlagetexte ließen sich nicht schreiben.', e);
+    }
+    const dazu = neue.length;
     setListe(neu);
     const zahl = (n: number, eins: string, mehr: string) => (n ? `${n} ${n === 1 ? eins : mehr}` : '');
-    const neue = neu.slice(liste?.length ?? 0);
     const teile = [
       zahl(neue.filter((x) => vorlagenArt(x) === 'position').length, 'Position', 'Positionen'),
       zahl(neue.filter((x) => vorlagenArt(x) === 'vorbemerkung').length, 'Vorbemerkung', 'Vorbemerkungen'),
@@ -85,21 +94,30 @@ export function Textbibliothek({
     if (vorhanden) return 'Keine Treffer.';
     const welche = art ? [art] : arten;
     if (liste?.length || welche.every((a) => a !== 'position'))
-      return `Noch keine Vorlagen für ${welche.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – im Eigenschaftsbereich „Als Vorlage speichern“ oder „Aus diesem LV übernehmen“.`;
-    return 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder im Eigenschaftsbereich „Als Vorlage speichern“.';
+      return `Noch keine Vorlagen für ${welche.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – im Eigenschaftsbereich „Als Vorlage speichern …“ oder „Aus diesem LV übernehmen …“.`;
+    return 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen …“ oder im Eigenschaftsbereich „Als Vorlage speichern …“.';
   };
 
   const gruppeNeuBenennen = async () => {
     if (!gruppe) return;
     const neu = await frageText('Gruppe umbenennen', gruppe, 'Umbenennen', `Alle Vorlagen der Gruppe „${gruppe}“ bekommen den neuen Namen. Heißt schon eine Gruppe so, werden beide zusammengeführt.`);
     if (!neu || neu === gruppe) return;
-    setListe(await vorlagenAendern((alt) => gruppeUmbenennen(alt, gruppe, neu)));
-    setGruppe(neu);
+    if (gruppen.includes(neu) && !(await bestaetigen('Gruppen zusammenführen?', `Die Gruppe „${neu}“ gibt es schon. Die Vorlagen aus „${gruppe}“ kommen dazu.`, 'Zusammenführen'))) return;
+    try {
+      setListe(await vorlagenAendern((alt) => gruppeUmbenennen(alt, gruppe, neu)));
+      setGruppe(neu);
+    } catch (e) {
+      await meldung('Gruppe nicht umbenannt', 'Die Vorlagetexte ließen sich nicht schreiben.', e);
+    }
   };
   const gruppeAendern = async (x: Vorlagetext) => {
     const neu = await frageText('Gruppe ändern', x.gruppe, 'Ändern', `Gruppe für „${x.kurztext}“ – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`);
     if (!neu || neu === x.gruppe) return;
-    setListe(await vorlagenAendern((alt) => gruppeSetzen(alt, x.id, neu)));
+    try {
+      setListe(await vorlagenAendern((alt) => gruppeSetzen(alt, x.id, neu)));
+    } catch (e) {
+      await meldung('Gruppe nicht geändert', 'Die Vorlagetexte ließen sich nicht schreiben.', e);
+    }
   };
 
   const entfernen = async (x: Vorlagetext) => {
@@ -129,7 +147,7 @@ export function Textbibliothek({
         </select>
         {gruppe && (
           <button onClick={() => void gruppeNeuBenennen()} title={`Gruppe „${gruppe}“ umbenennen (alle Vorlagen darin)`}>
-            Umbenennen …
+            Gruppe umbenennen …
           </button>
         )}
         {arten.length > 1 && (
