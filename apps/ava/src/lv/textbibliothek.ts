@@ -97,6 +97,24 @@ export function vorlagenAusLv(lv: Lv, gruppe: string, vorhanden: Vorlagetext[]):
   return neu;
 }
 
+/** Vorschlag für die Gruppe neuer Vorlagen: die Bezeichnung des LV ohne Gewerknummer („G08 Rohbau“ → „Rohbau“) */
+export const gruppeVorschlag = (lv: Lv) => lv.kopf.bezeichnung.replace(/^G\s*\d+\s*/i, '').trim() || 'Allgemein';
+
+/** Gruppe umbenennen (alle Vorlagen der Gruppe; eine schon vorhandene Gruppe gleichen Namens wird so zusammengeführt) */
+export function gruppeUmbenennen(liste: Vorlagetext[], alt: string, neu: string): Vorlagetext[] {
+  const name = neu.trim();
+  if (!name || name === alt) return liste;
+  const jetzt = new Date().toISOString();
+  return liste.map((v) => (v.gruppe === alt ? { ...v, gruppe: name, geaendert: jetzt } : v));
+}
+
+/** einer Vorlage eine andere Gruppe geben */
+export function gruppeSetzen(liste: Vorlagetext[], id: string, gruppe: string): Vorlagetext[] {
+  const name = gruppe.trim();
+  if (!name) return liste;
+  return liste.map((v) => (v.id === id && v.gruppe !== name ? { ...v, gruppe: name, geaendert: new Date().toISOString() } : v));
+}
+
 /** Suche in Kurztext, Langtext, Gruppe und Kostengruppe (alle Wörter müssen vorkommen) */
 export function vorlagenSuchen(liste: Vorlagetext[], suche: string, gruppe?: string, arten?: readonly VorlagenArt[]): Vorlagetext[] {
   const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);

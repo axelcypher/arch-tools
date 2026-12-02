@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MenueHost } from '@core/ui/Menue';
+import { RueckfrageHost } from '@core/ui/Rueckfrage';
 import { demoLaden } from './demo';
 import { useAva } from './store';
 import { useLvAblage } from './lv/ablage';
@@ -53,7 +54,7 @@ beforeEach(async () => {
   await demoLaden();
   await act(() => {
     root = createRoot(host);
-    root.render(createElement('div', null, createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' }), createElement(MenueHost)));
+    root.render(createElement('div', null, createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' }), createElement(MenueHost), createElement(RueckfrageHost)));
   });
   await warte(() => useAva.getState().lv && host.querySelector('.ava-lv-zeilen'));
 });
@@ -343,13 +344,18 @@ describe('Vorlagetexte für Vorbemerkungen und Hinweise', () => {
         elemente: l.elemente.map((e) => (e.id === id ? { ...e, kurztext: 'Hinweis Statik', langtext: [{ laeufe: [{ text: 'Statik beachten.' }] }] } : e)),
       })),
     );
-    await warte(() => [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].some((b) => b.textContent === 'Als Vorlage speichern'));
-    const speichern = [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].find((b) => b.textContent === 'Als Vorlage speichern')!;
+    await warte(() => [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].some((b) => b.textContent === 'Als Vorlage speichern …'));
+    const speichern = [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].find((b) => b.textContent === 'Als Vorlage speichern …')!;
     expect(speichern.title).toBe('Diesen Hinweis in die Vorlagetexte des Büros aufnehmen');
     await act(async () => speichern.click());
-    await warte(async () => (await vorlagenLaden()).length);
-    const gespeichert = await vorlagenLaden();
-    expect(gespeichert.map((v) => [v.art, v.kurztext])).toEqual([['hinweis', 'Hinweis Statik']]);
+    // Gruppe frei benennen
+    await warte(() => document.querySelector('.modal.rf input'));
+    const feld = document.querySelector<HTMLInputElement>('.modal.rf input')!;
+    act(() => tippe(feld, 'Tragwerk'));
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Speichern')!.click());
+    let gespeichert: Awaited<ReturnType<typeof vorlagenLaden>> = [];
+    for (let i = 0; i < 40 && !gespeichert.length; i++) await act(async () => void (gespeichert = await vorlagenLaden()));
+    expect(gespeichert.map((v) => [v.art, v.kurztext, v.gruppe])).toEqual([['hinweis', 'Hinweis Statik', 'Tragwerk']]);
     // wieder einfügen
     const vorher = lv().elemente.length;
     act(() => useAva.getState().setAuswahl(null));
@@ -384,6 +390,27 @@ describe('Vorlagen am Hinweis und als Vorbemerkung', () => {
     await act(async () => bibKnopf('Als Vorbemerkung einfügen')!.click());
     expect(lv().elemente[0]).toMatchObject({ art: 'hinweis', vorbemerkung: true, kurztext: 'Baustelleneinrichtung' });
     expect(lv().elemente[1].art).toBe('abschnitt');
+  });
+
+  it('Gruppe umbenennen: alle Vorlagen der gewählten Gruppe bekommen den neuen Namen', async () => {
+    await vorlagen();
+    await hinzufuegen('Aus Vorlage …');
+    await warte(() => document.querySelector('#ava-vorlage-t1'));
+    const gruppeWahl = document.querySelector<HTMLSelectElement>('.ava-bibliothek select[aria-label="Gruppe"]')!;
+    act(() => {
+      gruppeWahl.value = 'Rohbau';
+      gruppeWahl.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => bibKnopf('Umbenennen …')!.click());
+    await warte(() => document.querySelector('.modal.rf input'));
+    act(() => tippe(document.querySelector<HTMLInputElement>('.modal.rf input')!, 'Mauerarbeiten'));
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Umbenennen')!.click());
+    const { vorlagenLaden } = await import('./lv/textbibliothek');
+    let gruppen: string[] = [];
+    for (let i = 0; i < 40 && !gruppen.includes('Mauerarbeiten'); i++) await act(async () => void (gruppen = (await vorlagenLaden()).map((v) => v.gruppe)));
+    expect(gruppen).toEqual(['Mauerarbeiten', 'Mauerarbeiten']);
+    await warte(() => gruppeWahl.value === 'Mauerarbeiten');
+    expect(gruppeWahl.value).toBe('Mauerarbeiten');
   });
 
   it('am Hinweis bietet „Text aus Vorlage …“ keine Positionsvorlagen an und nennt sonst, wie Vorlagen entstehen', async () => {

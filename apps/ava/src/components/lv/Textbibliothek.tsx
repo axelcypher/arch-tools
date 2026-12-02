@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@core/ui/Dialog';
-import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
+import { bestaetigen, frageText, meldung } from '@core/ui/Rueckfrage';
 import { alsText } from '../../format/rtf';
 import type { VorlagenArt, Vorlagetext } from '../../lv/textbibliothek';
-import { VORLAGEN_ART_MEHRZAHL, VORLAGEN_ART_NAME, vorlagenAendern, vorlagenArt, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
+import { gruppeSetzen, gruppeUmbenennen, gruppeVorschlag, VORLAGEN_ART_MEHRZAHL, VORLAGEN_ART_NAME, vorlagenAendern, vorlagenArt, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
 import { useAva } from '../../store';
 import { zahlDE } from '../eingaben';
 
@@ -60,7 +60,8 @@ export function Textbibliothek({
 
   const ausLv = async () => {
     if (!lv) return;
-    const g = lv.lv.kopf.bezeichnung.replace(/^G\s*\d+\s*/i, '') || 'Allgemein';
+    const g = await frageText('Aus diesem LV übernehmen', gruppeVorschlag(lv.lv), 'Übernehmen', `Gruppe in den Vorlagetexten – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`);
+    if (!g) return;
     const neu = await vorlagenAendern((alt) => [...alt, ...vorlagenAusLv(lv.lv, g, alt)]);
     const dazu = neu.length - (liste?.length ?? 0);
     setListe(neu);
@@ -88,6 +89,19 @@ export function Textbibliothek({
     return 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder im Eigenschaftsbereich „Als Vorlage speichern“.';
   };
 
+  const gruppeNeuBenennen = async () => {
+    if (!gruppe) return;
+    const neu = await frageText('Gruppe umbenennen', gruppe, 'Umbenennen', `Alle Vorlagen der Gruppe „${gruppe}“ bekommen den neuen Namen. Heißt schon eine Gruppe so, werden beide zusammengeführt.`);
+    if (!neu || neu === gruppe) return;
+    setListe(await vorlagenAendern((alt) => gruppeUmbenennen(alt, gruppe, neu)));
+    setGruppe(neu);
+  };
+  const gruppeAendern = async (x: Vorlagetext) => {
+    const neu = await frageText('Gruppe ändern', x.gruppe, 'Ändern', `Gruppe für „${x.kurztext}“ – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`);
+    if (!neu || neu === x.gruppe) return;
+    setListe(await vorlagenAendern((alt) => gruppeSetzen(alt, x.id, neu)));
+  };
+
   const entfernen = async (x: Vorlagetext) => {
     if (!(await bestaetigen('Vorlage entfernen?', `„${x.kurztext}“ aus den Vorlagetexten des Büros entfernen?`, 'Entfernen', true))) return;
     setListe(await vorlagenAendern((alt) => alt.filter((y) => y.id !== x.id)));
@@ -113,6 +127,11 @@ export function Textbibliothek({
             <option key={g}>{g}</option>
           ))}
         </select>
+        {gruppe && (
+          <button onClick={() => void gruppeNeuBenennen()} title={`Gruppe „${gruppe}“ umbenennen (alle Vorlagen darin)`}>
+            Umbenennen …
+          </button>
+        )}
         {arten.length > 1 && (
           <select value={art} onChange={(e) => setArt(e.target.value as VorlagenArt | '')} aria-label="Art">
             <option value="">alle Arten</option>
@@ -125,7 +144,7 @@ export function Textbibliothek({
         )}
         {lv && (
           <button onClick={() => void ausLv()} title="Alle Positionen, Vorbemerkungen und Hinweise des geöffneten LV als Vorlagen aufnehmen (gleiche Texte nur einmal)">
-            Aus diesem LV übernehmen
+            Aus diesem LV übernehmen …
           </button>
         )}
       </div>
@@ -152,6 +171,9 @@ export function Textbibliothek({
               <div className="button-row">
                 <button className="primary" onClick={() => (onUebernehmen(v), onClose())}>
                   {ersetzen ? 'Texte übernehmen' : `Als ${VORLAGEN_ART_NAME[vorlagenArt(v)]} einfügen`}
+                </button>
+                <button className="small" onClick={() => void gruppeAendern(v)} title="Diese Vorlage einer anderen oder neuen Gruppe zuordnen">
+                  Gruppe ändern …
                 </button>
                 <span className="tb-spacer" />
                 <button className="small danger" onClick={() => void entfernen(v)} title="Diese Vorlage aus den Vorlagetexten des Büros entfernen">
