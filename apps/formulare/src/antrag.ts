@@ -18,6 +18,8 @@ import { artDerFassung, fassungAus, fassungsName } from '@core/fassung';
 import { antragKurzAus } from '@core/serialize';
 import { PERMIO_NAMEN, PERMIO_ZIEL } from '@core/einstellungen/variablen';
 import { ersetzen, globaleWerte, platzhalterIn, type GlobaleQuelle, type Variable, type Wert } from '@core/platzhalter';
+import type { Ausnahme, Ausnahmen } from './ausnahmen';
+import { ausnahmenAus } from './ausnahmen';
 import type { Zustaende } from './autofill';
 import { zustaendeAus } from './autofill';
 import type { Bedingung } from './bedingung';
@@ -26,7 +28,7 @@ import type { Eintrag } from './dateisystem';
 import type { Feld } from './forma/felder';
 import { abschnitte } from './forma/felder';
 import type { FormularProfil } from './profil';
-import { abschnittErforderlich, abschnittId, ausgefuellt, einheiten, formularKontext } from './profil';
+import { abschnittErforderlich, abschnittId, ausgefuellt, einheiten, formularKontext, zaehltMit } from './profil';
 
 /* ---------- Einstellungen ---------- */
 
@@ -448,6 +450,8 @@ export interface ProjektDatei {
   felder?: Zustaende;
   /** von Hand als „bereit“ markierte Dateien je Antragsfassung (Ordnername) */
   bereit?: Record<string, BereitEintrag[]>;
+  /** bewusst ausgenommene Angaben des angezeigten Antrags (je Formular und Angabe, siehe ausnahmen.ts) */
+  ausnahmen?: Ausnahmen;
   /** alle Anträge des Projekts je Fassung (Ordnername) */
   antraege?: Record<string, AntragDaten>;
   /** Reihenfolge der Formulare in der Navigation (Schlüssel nach formularSchluessel) – für das ganze Projekt */
@@ -462,6 +466,8 @@ export interface AntragDaten {
   umfang?: UmfangEintrag[];
   felder?: Zustaende;
   bereit?: BereitEintrag[];
+  /** bewusst ausgenommene Pflichtangaben (Behörde verzichtet) je Formular und Angabe, mit Begründung */
+  ausnahmen?: Ausnahmen;
   /** Antragsprotokoll bzw. Eingangsbestätigung im Ordner des Antrags (erkannt) */
   eingereicht?: { datei: string; datum: string };
   /** von Hand gesetzter Status – gilt statt der Erkennung (fehlt = automatisch) */
@@ -885,6 +891,8 @@ function antragDatenAus(roh: unknown): AntragDaten {
   if (p.umfang) a.umfang = p.umfang;
   if (p.felder) a.felder = p.felder;
   if (p.bereit?.x) a.bereit = p.bereit.x;
+  const ausnahmen = ausnahmenAus(o.ausnahmen);
+  if (Object.keys(ausnahmen).length) a.ausnahmen = ausnahmen;
   const e = o.eingereicht as Record<string, unknown> | undefined;
   if (e && typeof e === 'object' && typeof e.datei === 'string' && e.datei && typeof e.datum === 'string' && TAG.test(e.datum)) a.eingereicht = { datei: e.datei, datum: e.datum };
   const st = o.status as Record<string, unknown> | undefined;
@@ -977,6 +985,7 @@ export function ansichtVon(a: Abschnitt, fassung: string, neu: () => AntragDaten
     ...(d.umfang ? { umfang: d.umfang } : {}),
     ...(d.merkmale && Object.keys(d.merkmale).length ? { merkmale: d.merkmale } : {}),
     ...(d.felder && Object.keys(d.felder).length ? { felder: d.felder } : {}),
+    ...(d.ausnahmen && Object.keys(d.ausnahmen).length ? { ausnahmen: d.ausnahmen } : {}),
     ...(Object.keys(bereit).length ? { bereit } : {}),
     antraege,
     ...(a.reihenfolge?.length ? { reihenfolge: a.reihenfolge } : {}),
@@ -992,12 +1001,13 @@ export function antraegeVon(pd: ProjektDatei): Record<string, AntragDaten> {
     antraege[n] = rest;
   }
   if (pd.ansicht) {
-    const { merkmale: _m, umfang: _u, felder: _f, ...rest } = antraege[pd.ansicht] ?? {};
+    const { merkmale: _m, umfang: _u, felder: _f, ausnahmen: _a, ...rest } = antraege[pd.ansicht] ?? {};
     antraege[pd.ansicht] = {
       ...rest,
       ...(pd.merkmale && Object.keys(pd.merkmale).length ? { merkmale: pd.merkmale } : {}),
       ...(pd.umfang ? { umfang: pd.umfang } : {}),
       ...(pd.felder && Object.keys(pd.felder).length ? { felder: pd.felder } : {}),
+      ...(pd.ausnahmen && Object.keys(pd.ausnahmen).length ? { ausnahmen: pd.ausnahmen } : {}),
     };
   }
   for (const [n, liste] of Object.entries(pd.bereit ?? {})) if (liste.length) antraege[n] = { ...antraege[n], bereit: liste };
@@ -1031,6 +1041,18 @@ function mapAnwenden(frisch: Record<string, unknown>, alt: Record<string, unknow
     if (stabil(alt[k]) === stabil(neu[k])) continue;
     if (neu[k] === undefined) delete z[k];
     else z[k] = neu[k];
+  }
+  return z;
+}
+
+/** Ausnahmen je Formular und Angabe ändern: nur was sich zwischen `alt` und `neu` unterscheidet, auf `frisch` */
+export function ausnahmenAnwenden(frisch: Ausnahmen, alt: Ausnahmen, neu: Ausnahmen): Ausnahmen {
+  const z: Ausnahmen = { ...frisch };
+  for (const formular of new Set([...Object.keys(alt), ...Object.keys(neu)])) {
+    if (stabil(alt[formular]) === stabil(neu[formular])) continue;
+    const m = mapAnwenden(z[formular] ?? {}, alt[formular] ?? {}, neu[formular] ?? {}) as Record<string, Ausnahme>;
+    if (Object.keys(m).length) z[formular] = m;
+    else delete z[formular];
   }
   return z;
 }
@@ -1215,6 +1237,11 @@ export function aenderungAnwenden(
         // Zuordnungen (Antragsmerkmale, Autofill je Formular) je Eintrag – auch das erste bzw. letzte; gleichzeitige
         // Einträge anderer bleiben, eine leere Zuordnung entfällt
         const m = mapAnwenden(istMap(f[k]) ? f[k] : {}, istMap(a[k]) ? a[k] : {}, istMap(n[k]) ? n[k] : {});
+        if (Object.keys(m).length) z[k] = m;
+        else delete z[k];
+      } else if (k === 'ausnahmen') {
+        // je Formular und Angabe – zwei Arbeitsplätze nehmen verschiedene Angaben aus, beide bleiben
+        const m = ausnahmenAnwenden(istMap(f[k]) ? (f[k] as Ausnahmen) : {}, istMap(a[k]) ? (a[k] as Ausnahmen) : {}, istMap(n[k]) ? (n[k] as Ausnahmen) : {});
         if (Object.keys(m).length) z[k] = m;
         else delete z[k];
       } else if (k === 'bereit') {
@@ -1717,6 +1744,17 @@ export function formularVerweiseUmbenennen(
         anzahl++;
       }
     }
+    // bewusst ausgenommene Angaben je Formular wandern ebenso mit
+    if (o.ausnahmen && typeof o.ausnahmen === 'object' && !Array.isArray(o.ausnahmen)) {
+      const ausnahmen = o.ausnahmen as Record<string, unknown>;
+      const k = Object.keys(ausnahmen).find((x) => x.toLowerCase() === altKlein) ?? (auchName ? Object.keys(ausnahmen).find((x) => passt(x)) : undefined);
+      if (k !== undefined) {
+        const wert = ausnahmen[k];
+        delete ausnahmen[k];
+        ausnahmen[neu] = wert;
+        anzahl++;
+      }
+    }
   };
   umschreiben(kopie, false, null);
   // der Platz in der Reihenfolge der Navigation – keine Zuordnung, eigens gemeldet
@@ -1816,26 +1854,39 @@ export function projektStatusLesen(roh: unknown): Record<string, ProjektStatus> 
 export interface Fuellstand {
   gefuellt: number;
   gesamt: number;
+  /** im Antrag bewusst ausgenommene Angaben (zählen nicht in `gesamt`); fehlt = keine */
+  ausgenommen?: number;
 }
 
 /**
  * Füllstand eines Formulars wie in der Gliederung: nur angezeigte und erforderliche Abschnitte, Einheiten nach dem
- * Profil ohne die, deren Bedingung (Antragsmerkmal, anderes Feld) nicht zutrifft
+ * Profil ohne die, deren Bedingung (Antragsmerkmal, anderes Feld) nicht zutrifft, und ohne die im Antrag bewusst
+ * ausgenommenen (`ausnahmen`: Kennung der Einheit → Ausnahme, nur dieses Formular)
  */
-export function fuellstand(felder: Feld[][], profil: FormularProfil, wert: (f: Feld) => string | boolean, merkmale: Record<string, string> = {}): Fuellstand {
-  const k = formularKontext(merkmale, felder.flat(), wert);
+export function fuellstand(
+  felder: Feld[][],
+  profil: FormularProfil,
+  wert: (f: Feld) => string | boolean,
+  merkmale: Record<string, string> = {},
+  ausnahmen?: Record<string, Ausnahme>,
+): Fuellstand {
+  const k = formularKontext(merkmale, felder.flat(), wert, ausnahmen);
   let gefuellt = 0;
   let gesamt = 0;
+  let ausgenommen = 0;
   for (const seite of felder)
     for (const a of abschnitte(seite)) {
       if (profil.abschnitte[abschnittId(a)]?.sichtbar === false || !abschnittErforderlich(a, profil, k)) continue;
       for (const e of einheiten(a, profil, k)) {
-        if (e.entfaellt) continue;
+        if (!zaehltMit(e)) {
+          if (!e.entfaellt) ausgenommen++;
+          continue;
+        }
         gesamt++;
         if (ausgefuellt(e, wert)) gefuellt++;
       }
     }
-  return { gefuellt, gesamt };
+  return { gefuellt, gesamt, ...(ausgenommen ? { ausgenommen } : {}) };
 }
 
 /** Ist ein Dokument des Antragsumfangs nach den Antragsmerkmalen erforderlich? */

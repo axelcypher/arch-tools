@@ -9,6 +9,7 @@ import { eingereichtVon, einstellungenFuer, PLANSATZ_QUELLE, standFestgehaltenTe
 import { inFeldEinfuegen, PlatzhalterChips, PlatzhalterHinweise } from '@core/ui/Platzhalter';
 import { ART_HINWEIS, NAMENS_VARIABLEN, ZIEL_VARIABLEN, vorlageArtWarnung, STATUS_TEXT, alsUmfang, dokumenteDerVorlage, naechsteFassung, umfangAusKatalog, verschieben, vorlageFuer, vorlageMitAntragsart } from '../antrag';
 import { bedingungText, hatBedingung, MERKMAL_ERKLAERUNG } from '../bedingung';
+import { ausnahmenAnzahl, tagText } from '../ausnahmen';
 import { BedingungEditor } from './BedingungEditor';
 import type { DokZustand, SchreibInfo } from '../antragStore';
 import { aktiveFassung, antragSperre, antragsarten, antragsOrdner, artVonFassung, nachtragName, namensschemaVon, quelleVonEintrag, useAntrag, wechselLaeuft, wirksameEinstellungen, zeilenFassung } from '../antragStore';
@@ -413,6 +414,43 @@ function Merkmale({ gesperrt }: { gesperrt: boolean }) {
   );
 }
 
+/**
+ * Bewusst ausgenommene Angaben des Antrags (Behörde verzichtet) – alle Formulare, mit Begründung; „Wieder aufnehmen“
+ * nimmt die Ausnahme zurück. Hier stehen auch Ausnahmen zu Angaben, die das Formular so nicht mehr hat.
+ */
+function Ausnahmen({ gesperrt }: { gesperrt: boolean }) {
+  const ausnahmen = useAntrag((s) => s.projektdatei?.ausnahmen);
+  const ausnahmeSetzen = useAntrag((s) => s.ausnahmeSetzen);
+  const formulare = useFormulare((s) => s.formulare);
+  if (!ausnahmenAnzahl(ausnahmen)) return null;
+  const name = (schluessel: string) => formulare.find((f) => formularDatei(f.pfad).toLowerCase() === schluessel.toLowerCase())?.name ?? schluessel;
+  return (
+    <section className="pu-ausnahmen" aria-label="Bewusst ausgenommene Angaben">
+      <div className="pu-abschnitt-kopf">
+        <h3>Bewusst ausgenommene Angaben</h3>
+        <span className="muted small-text">Pflichtangaben, auf die die Behörde verzichtet – sie zählen nicht für die Vollständigkeit. Der Vordruck bleibt unverändert.</span>
+      </div>
+      <ul className="pu-ausnahmen-liste">
+        {Object.entries(ausnahmen ?? {}).flatMap(([formular, je]) =>
+          Object.entries(je).map(([id, a]) => (
+            <li key={`${formular}|${id}`}>
+              <div>
+                <strong>{a.titel || id}</strong> <span className="muted small-text">· {name(formular)}</span>
+                <p className="small-text fo-ausnahme-grund">
+                  {a.grund} <span className="muted">· eingetragen am {tagText(a.am)}</span>
+                </p>
+              </div>
+              <button className="small" disabled={gesperrt} title={gesperrt ? GESPERRT_TITEL : 'Die Angabe zählt wieder für die Vollständigkeit'} onClick={() => void ausnahmeSetzen(formular, id, null)}>
+                Wieder aufnehmen
+              </button>
+            </li>
+          )),
+        )}
+      </ul>
+    </section>
+  );
+}
+
 const ART_TEXT = { intern: 'Formular', extern: 'Datei', plansatz: 'Plansatz' };
 
 /** Meldung an einem Textfeld, dessen Speichern scheiterte */
@@ -762,6 +800,8 @@ export function AntragsdatenAnsicht() {
 
         <Merkmale gesperrt={gesperrt} />
 
+        <Ausnahmen gesperrt={gesperrt} />
+
         <div className="pu-umfang pu-abschnitt-kopf">
           <h3>Antragsumfang</h3>
           <span className="muted small-text">Welche Dokumente zu diesem Antrag gehören – mit Stand im Ordner {ordner}.</span>
@@ -869,7 +909,7 @@ export function AntragsdatenAnsicht() {
                             ? plansatzKurz(d.plansatz)
                             : u.art === 'intern'
                               ? d.formular
-                                ? `${d.formular.name} · ${d.formular.fuellstand.gefuellt} von ${d.formular.fuellstand.gesamt} Angaben`
+                                ? `${d.formular.name} · ${d.formular.fuellstand.gefuellt} von ${d.formular.fuellstand.gesamt} Angaben${d.formular.fuellstand.ausgenommen ? ` · ${d.formular.fuellstand.ausgenommen} bewusst ausgenommen` : ''}`
                                 : 'kein Formular im Projekt'
                               : d.quelle
                                 ? `Quelle: ${d.quelle.pfad}`

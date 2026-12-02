@@ -11,6 +11,8 @@ import type { AbschnittStand } from '../pruefliste';
 import { abschnittStand, offeneAngaben } from '../pruefliste';
 import { useFeldFilter, zurNaechstenOffenen } from '../pruefen';
 import { useMerkmalWerte } from '../merkmalWerte';
+import { useAusnahmen } from '../ausnahmenAntrag';
+import { ausnahmeText } from './Ausnahme';
 import type { OffenesFormular } from '../store';
 import { useFormulare, useProfil, wertVon } from '../store';
 import { umfangZeigen } from './Antrag';
@@ -40,7 +42,8 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
   const [offeneAbschnitte, setOffeneAbschnitte] = useState<Set<string>>(() => new Set());
   const merkmalWerte = useMerkmalWerte(offen);
   const hervor = useHervorheben();
-  const k = useMemo(() => formularKontext(merkmalWerte, offen.felder.flat(), (f) => wertVon(offen, f)), [merkmalWerte, offen]);
+  const ausnahmen = useAusnahmen(offen);
+  const k = useMemo(() => formularKontext(merkmalWerte, offen.felder.flat(), (f) => wertVon(offen, f), ausnahmen), [merkmalWerte, offen, ausnahmen]);
 
   const seiten = useMemo(
     () =>
@@ -74,6 +77,8 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
   const gefuellt = sichtbare.reduce((n, p) => n + p.gefuellt, 0);
   // ungeklärte Angaben zählen wie erforderliche – kein voller Balken, solange etwas ungeklärt ist
   const ungeklaert = sichtbare.reduce((n, p) => n + p.offen, 0);
+  // im Antrag bewusst ausgenommene Angaben (zählen nicht)
+  const ausgenommen = sichtbare.reduce((n, p) => n + p.ausgenommen, 0);
   // Prüfliste: fehlende Pflichtangaben und ungeklärte (hängen an Antragsmerkmalen)
   const liste = useMemo(() => offeneAngaben(offen.felder, profil, k, (f) => wertVon(offen, f)), [offen, profil, k]);
   const fehlen = liste.filter((x) => !x.ungeklaert).length;
@@ -132,12 +137,17 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
 
         {!anpassen && (
           <div className="fo-gl-pruefliste" role="group" aria-label="Prüfliste">
-            {liste.length || hinweise.length ? (
-              <button className="fo-gl-pruef-zahl" title="Was fehlt noch? – offene Angaben und Hinweise in der Feldansicht zeigen" onClick={zeigeOffene}>
-                {fehlen} offen
+            {liste.length || hinweise.length || ausgenommen ? (
+              <button className="fo-gl-pruef-zahl" title="Was fehlt noch? – offene Angaben, Hinweise und ausgenommene Angaben in der Feldansicht zeigen" onClick={zeigeOffene}>
+                {(liste.length > 0 || hinweise.length > 0) && `${fehlen} offen`}
                 {liste.length > fehlen && <span className="marke warnung fo-gl-offen">{liste.length - fehlen} ungeklärt</span>}
                 {hinweise.length > 0 && (
                   <span className={`marke pille fo-gl-hinweise ${hinweise.some((h) => h.art === 'fehler') ? 'fehler' : 'warnung'}`}>{hinweise.length === 1 ? '1 Hinweis' : `${hinweise.length} Hinweise`}</span>
+                )}
+                {ausgenommen > 0 && (
+                  <span className="marke info fo-gl-ausgenommen" title="Pflichtangaben, auf die die Behörde verzichtet – im Antrag mit Begründung ausgenommen; sie zählen nicht">
+                    {ausgenommen} ausgenommen
+                  </span>
                 )}
               </button>
             ) : null}
@@ -147,6 +157,7 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
               </button>
             )}
             {!liste.length && <span className="muted small-text">Nach den Vorgaben der App keine offenen Angaben</span>}
+
           </div>
         )}
 
@@ -242,18 +253,29 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
                         {p.einheiten.map(({ einheit: e, voll }) => {
                           const titel = einheitTitel(e, profil);
                           const weg = !p.erforderlich || !!e.entfaellt;
-                          const ungeklaert = !weg && !voll && (p.abschnittOffen || !!e.offen);
+                          const aus = !weg ? e.ausgenommen : undefined;
+                          const ungeklaert = !weg && !aus && !voll && (p.abschnittOffen || !!e.offen);
                           return (
                             <button
                               key={e.id}
-                              className={`fo-gl-einheit${weg ? ' entfaellt' : ''}${ungeklaert ? ' offen' : ''}`}
-                              title={weg ? `${titel} – entfällt (Bedingung trifft nicht zu)` : ungeklaert ? `${titel} – ungeklärt, hängt ab von: ${(e.fehlend ?? p.fehlend).join(', ')}` : titel}
+                              className={`fo-gl-einheit${weg ? ' entfaellt' : ''}${ungeklaert ? ' offen' : ''}${aus ? ' ausgenommen' : ''}`}
+                              title={
+                                weg
+                                  ? `${titel} – entfällt (Bedingung trifft nicht zu)`
+                                  : aus
+                                    ? `${titel} – ${ausnahmeText(aus)}`
+                                    : ungeklaert
+                                      ? `${titel} – ungeklärt, hängt ab von: ${(e.fehlend ?? p.fehlend).join(', ')}`
+                                      : titel
+                              }
                               onClick={() => springeZuFeld(e.felder[0].schluessel)}
                               {...hervor({ felder: schluesselVon(e.felder) })}
                             >
                               <span className="fo-gl-titel">{titel}</span>
                               {weg ? (
                                 <span className="marke fo-gl-entfaellt">entfällt</span>
+                              ) : aus ? (
+                                <span className="marke info fo-gl-ausgenommen">ausgenommen</span>
                               ) : ungeklaert ? (
                                 <span className="marke warnung fo-gl-offen">ungeklärt</span>
                               ) : (
@@ -276,12 +298,18 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
   );
 }
 
-/** Füllstand eines Abschnitts: „2/5“ bzw. ✓ */
+/** Füllstand eines Abschnitts: „2/5“ bzw. ✓ (ausgenommene Angaben nur im Tooltip; sind es alle: „ausgenommen“) */
 function Zahl({ punkt: p }: { punkt: Punkt }) {
-  if (!p.gesamt) return null;
+  if (!p.gesamt)
+    return p.ausgenommen ? (
+      <span className="marke info fo-gl-ausgenommen" title="Alle Angaben dieses Abschnitts sind im Antrag bewusst ausgenommen">
+        ausgenommen
+      </span>
+    ) : null;
   const voll = p.gefuellt === p.gesamt;
+  const zusatz = p.ausgenommen ? ` · ${p.ausgenommen} bewusst ausgenommen` : '';
   return (
-    <span className={`marke pille fo-gl-zahl${voll ? ' ok' : ''}`} title={`${p.gefuellt} von ${p.gesamt} Angaben ausgefüllt`}>
+    <span className={`marke pille fo-gl-zahl${voll ? ' ok' : ''}`} title={`${p.gefuellt} von ${p.gesamt} Angaben ausgefüllt${zusatz}`}>
       {voll ? '✓' : `${p.gefuellt}/${p.gesamt}`}
     </span>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Feld } from '../forma/felder';
 import { abschnitte, abschnittsReihen, zeilen } from '../forma/felder';
 import { useMarkierung } from '../markierung';
@@ -8,7 +8,12 @@ import type { FormularProfil } from '../profil';
 import { abschnittId, feldTitel, formularKontext, gruppeVon, leeresProfil, profilSchluessel } from '../profil';
 import type { FeldFilter } from '../pruefen';
 import { useFeldFilter, zurNaechstenOffenen } from '../pruefen';
-import { offeneAngaben } from '../pruefliste';
+import type { OffeneAngabe } from '../pruefliste';
+import { ausgenommeneAngaben, offeneAngaben } from '../pruefliste';
+import { ausnahmeSetzen, useAusnahmen } from '../ausnahmenAntrag';
+import { tagText } from '../ausnahmen';
+import { antragSperre, useAntrag } from '../antragStore';
+import { AusnahmeDialog } from './Ausnahme';
 import type { OffenesFormular } from '../store';
 import { useFormulare, useProfil, wertVon } from '../store';
 import { EntfallInfo, grundSignatur, hinweisPerF1, useEntfallen } from './EntfallInfo';
@@ -44,17 +49,16 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
   const roh = useProfil(profilSchluessel(offen.formular, offen.name));
   const profil = useMemo(() => ({ ...leeresProfil(), ...roh }), [roh]);
   const entfall = useEntfallen(offen);
-  // Prüfliste: die offenen Angaben (wie im Füllstand)
-  const liste = useMemo(
-    () =>
-      offeneAngaben(
-        offen.felder,
-        profil,
-        formularKontext(entfall.merkmale, offen.felder.flat(), (f) => wertVon(offen, f)),
-        (f) => wertVon(offen, f),
-      ),
-    [offen, profil, entfall.merkmale],
-  );
+  // Prüfliste: die offenen Angaben (wie im Füllstand) und die im Antrag bewusst ausgenommenen
+  const ausnahmen = useAusnahmen(offen);
+  const antrag = useAntrag((s) => s.projektdatei?.ansicht);
+  const projekt = useFormulare((s) => s.projekt);
+  // eingereichter Antrag: gesperrt – keine neuen Ausnahmen, kein Zurücknehmen
+  const sperre = useAntrag((s) => (offen.projekt ? antragSperre(s, projekt) : null));
+  const [ausnehmen, setAusnehmen] = useState<OffeneAngabe | null>(null);
+  const kontext = useMemo(() => formularKontext(entfall.merkmale, offen.felder.flat(), (f) => wertVon(offen, f), ausnahmen), [offen, entfall.merkmale, ausnahmen]);
+  const liste = useMemo(() => offeneAngaben(offen.felder, profil, kontext, (f) => wertVon(offen, f)), [offen, profil, kontext]);
+  const ausgenommen = useMemo(() => ausgenommeneAngaben(offen.felder, profil, kontext, (f) => wertVon(offen, f)), [offen, profil, kontext]);
   useEffect(() => {
     if (markierung?.rahmen) huelle.current?.querySelector('.fo-feld.umrandet')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }, [markierung]);
@@ -75,6 +79,7 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
   // gesucht oder gefiltert: Seiten ohne Treffer fallen weg
   const eingeschraenkt = !!q || filter !== 'alle';
   const listeGefiltert = q ? liste.filter((o) => `${o.abschnitt} ${o.titel}`.toLowerCase().includes(q)) : liste;
+  const ausgenommenGefiltert = q ? ausgenommen.filter((o) => `${o.abschnitt} ${o.titel} ${o.ausnahme.grund}`.toLowerCase().includes(q)) : ausgenommen;
   // gezählt wie in der Gliederung: „offen“ = fehlende Pflichtangaben, „ungeklärt“ = hängen an Antragsmerkmalen
   const zaehlung = (l: typeof liste) => {
     const ungeklaert = l.filter((o) => o.ungeklaert).length;
@@ -154,6 +159,7 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
               <span className="muted">
                 {anzahl(gefiltert.offen, 'offene Angabe', 'offene Angaben')}
                 {gefiltert.ungeklaert > 0 && ` · ${gefiltert.ungeklaert} ungeklärt`}
+                {ausgenommenGefiltert.length > 0 && ` · ${ausgenommenGefiltert.length} bewusst ausgenommen`}
               </span>
             </>
           }
@@ -171,10 +177,48 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
                     ungeklärt
                   </span>
                 )}
+                {offen.projekt && (
+                  <button
+                    className="small fo-pruef-ausnehmen"
+                    disabled={!!sperre}
+                    title={sperre ?? 'Die Behörde verzichtet auf diese Angabe? Mit Begründung aus der Vollständigkeitsprüfung des Antrags nehmen'}
+                    onClick={() => setAusnehmen(o)}
+                  >
+                    Ausnehmen …
+                  </button>
+                )}
               </div>
               <div className="fo-zeile">{o.felder.map((f) => eingabe(f))}</div>
             </div>
           ))}
+          {ausgenommenGefiltert.length > 0 && (
+            <>
+              <h3>
+                Bewusst ausgenommen <span className="muted">{anzahl(ausgenommenGefiltert.length, 'Angabe', 'Angaben')}</span>
+              </h3>
+              {ausgenommenGefiltert.map((o) => (
+                <div key={o.id} className="fo-pruef-zeile ausgenommen" data-ausnahme={o.id}>
+                  <div className="fo-pruef-kopf">
+                    <strong>{o.titel}</strong>
+                    <span className="muted small-text">
+                      Seite {o.seite + 1} · {o.abschnitt}
+                    </span>
+                    <span className="marke info fo-gl-ausgenommen">ausgenommen</span>
+                    <button className="small" onClick={() => springeZuFeld(o.felder[0].schluessel)}>
+                      Zum Feld
+                    </button>
+                    <button className="small" disabled={!!sperre} title={sperre ?? 'Die Angabe zählt wieder für die Vollständigkeit'} onClick={() => void ausnahmeSetzen(offen, o.id, null)}>
+                      Wieder aufnehmen
+                    </button>
+                  </div>
+                  <p className="small-text fo-ausnahme-grund">
+                    {o.ausnahme.grund} <span className="muted">· eingetragen am {tagText(o.ausnahme.am)}</span>
+                    {o.voll && <span className="muted"> · trotzdem ausgefüllt</span>}
+                  </p>
+                </div>
+              ))}
+            </>
+          )}
           {hinweise.length > 0 && (
             <>
               <h3>
@@ -204,6 +248,18 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
             </>
           )}
         </Karte>
+      )}
+      {ausnehmen && (
+        <AusnahmeDialog
+          titel={ausnehmen.titel}
+          antrag={antrag}
+          onAbbrechen={() => setAusnehmen(null)}
+          onAusnehmen={async (a) => {
+            const ok = await ausnahmeSetzen(offen, ausnehmen.einheit, a);
+            if (ok) setAusnehmen(null);
+            return ok;
+          }}
+        />
       )}
       {filter !== 'offen' && eingeschraenkt && !treffer && <p className="muted small-text fo-keine-treffer">Keine passenden Felder.</p>}
       {filter !== 'offen' &&
