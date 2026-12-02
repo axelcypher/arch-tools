@@ -829,12 +829,14 @@
 
 .ava-bib-filter {
   display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
 }
 
 .ava-bib-filter input {
   flex: 1;
+  min-width: 200px;
 }
 
 .ava-bib-koerper {

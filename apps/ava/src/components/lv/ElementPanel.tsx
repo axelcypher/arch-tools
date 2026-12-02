@@ -100,7 +100,7 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
         />
       )}
       {bibliothek && el.art === 'hinweis' && (
-        <Textbibliothek ersetzen arten={['vorbemerkung', 'hinweis']} onClose={() => setBibliothek(false)} onUebernehmen={(v) => setze<Hinweis>({ kurztext: v.kurztext, langtext: v.langtext })} />
+        <Textbibliothek ersetzen arten={['vorbemerkung', 'hinweis']} startArt={el.vorbemerkung ? 'vorbemerkung' : 'hinweis'} onClose={() => setBibliothek(false)} onUebernehmen={(v) => setze<Hinweis>({ kurztext: v.kurztext, langtext: v.langtext })} />
       )}
     </div>
   );

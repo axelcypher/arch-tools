@@ -3,7 +3,7 @@ import { Modal } from '@core/ui/Dialog';
 import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { alsText } from '../../format/rtf';
 import type { VorlagenArt, Vorlagetext } from '../../lv/textbibliothek';
-import { VORLAGEN_ART_NAME, vorlagenAendern, vorlagenArt, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
+import { VORLAGEN_ART_MEHRZAHL, VORLAGEN_ART_NAME, vorlagenAendern, vorlagenArt, vorlagenAusLv, vorlagenLaden, vorlagenSuchen } from '../../lv/textbibliothek';
 import { useAva } from '../../store';
 import { zahlDE } from '../eingaben';
 
@@ -11,11 +11,24 @@ const ALLE_ARTEN: VorlagenArt[] = ['position', 'vorbemerkung', 'hinweis'];
 
 /** Vorlagetexte des Büros (Positionen, Vorbemerkungen, Hinweise): suchen, übernehmen, aus dem LV füllen, pflegen.
  *  `arten` beschränkt die Auswahl (z. B. nur Positionen, wenn die Texte einer Position ersetzt werden) */
-export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten = ALLE_ARTEN }: { onClose: () => void; onUebernehmen: (v: Vorlagetext) => void; ersetzen?: boolean; arten?: VorlagenArt[] }) {
+export function Textbibliothek({
+  onClose,
+  onUebernehmen,
+  ersetzen = false,
+  arten = ALLE_ARTEN,
+  startArt = '',
+}: {
+  onClose: () => void;
+  onUebernehmen: (v: Vorlagetext) => void;
+  ersetzen?: boolean;
+  arten?: VorlagenArt[];
+  /** vorgewählter Art-Filter (z. B. Vorbemerkungen an einer Vorbemerkung) */
+  startArt?: VorlagenArt | '';
+}) {
   const [liste, setListe] = useState<Vorlagetext[] | null>(null);
   const [suche, setSuche] = useState('');
   const [gruppe, setGruppe] = useState('');
-  const [art, setArt] = useState<VorlagenArt | ''>('');
+  const [art, setArt] = useState<VorlagenArt | ''>(startArt);
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const lv = useAva((s) => s.lv);
 
@@ -51,7 +64,28 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten
     const neu = await vorlagenAendern((alt) => [...alt, ...vorlagenAusLv(lv.lv, g, alt)]);
     const dazu = neu.length - (liste?.length ?? 0);
     setListe(neu);
-    await meldung('Vorlagetexte ergänzt', dazu ? `${dazu} Text(e) aus „${lv.lv.kopf.bezeichnung}“ in die Gruppe „${g}“ übernommen.` : 'Alle Positionen, Vorbemerkungen und Hinweise dieses LV stehen schon in den Vorlagetexten.');
+    const zahl = (n: number, eins: string, mehr: string) => (n ? `${n} ${n === 1 ? eins : mehr}` : '');
+    const neue = neu.slice(liste?.length ?? 0);
+    const teile = [
+      zahl(neue.filter((x) => vorlagenArt(x) === 'position').length, 'Position', 'Positionen'),
+      zahl(neue.filter((x) => vorlagenArt(x) === 'vorbemerkung').length, 'Vorbemerkung', 'Vorbemerkungen'),
+      zahl(neue.filter((x) => vorlagenArt(x) === 'hinweis').length, 'Hinweis', 'Hinweise'),
+    ].filter(Boolean);
+    const aufzaehlung = teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}` : teile[0];
+    await meldung('Vorlagetexte ergänzt', dazu ? `${aufzaehlung} aus „${lv.lv.kopf.bezeichnung}“ in die Gruppe „${g}“ übernommen.` : 'Alle Positionen, Vorbemerkungen und Hinweise dieses LV stehen schon in den Vorlagetexten.');
+  };
+
+  /** Art-Marke in der Liste nur, wenn mehrere Arten gemischt erscheinen – dann an jedem Eintrag */
+  const zeigeArt = arten.length > 1 && !art;
+  const nebentext = (x: Vorlagetext) => [x.einheit && `Einheit ${x.einheit}`, x.kostengruppe && `KG ${x.kostengruppe}`, x.richtpreis !== undefined && `Richtpreis ${zahlDE(x.richtpreis, 2)} €`].filter(Boolean).join(' · ');
+  /** Leere Liste: „Keine Treffer“ nur, wenn Suche oder Filter etwas wegnehmen, sonst sagen, wie Vorlagen entstehen */
+  const leerText = () => {
+    const vorhanden = vorlagenSuchen(liste ?? [], '', undefined, art ? [art] : arten).length;
+    if (vorhanden) return 'Keine Treffer.';
+    const welche = art ? [art] : arten;
+    if (welche.every((a) => a !== 'position'))
+      return `Noch keine Vorlagen für ${welche.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – im Eigenschaftsbereich „Als Vorlage speichern“ oder „Aus diesem LV übernehmen“.`;
+    return 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder im Eigenschaftsbereich „Als Vorlage speichern“.';
   };
 
   const entfernen = async (x: Vorlagetext) => {
@@ -84,7 +118,7 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten
             <option value="">alle Arten</option>
             {arten.map((a) => (
               <option key={a} value={a}>
-                {a === 'position' ? 'Positionen' : a === 'vorbemerkung' ? 'Vorbemerkungen' : 'Hinweise'}
+                {VORLAGEN_ART_MEHRZAHL[a]}
               </option>
             ))}
           </select>
@@ -98,12 +132,12 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten
       <div className="ava-bib-koerper">
         <ul className="list ava-bib-liste" id="ava-vorlagen" role="listbox" aria-label="Vorlagetexte">
           {liste === null && <li className="muted">Wird gelesen …</li>}
-          {liste && !treffer.length && <li className="muted">{liste.length ? 'Keine Treffer.' : 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder an einer Position, Vorbemerkung bzw. einem Hinweis „Als Vorlage speichern“.'}</li>}
+          {liste && !treffer.length && <li className="muted">{leerText()}</li>}
           {treffer.map((x) => (
             <li key={x.id} id={`ava-vorlage-${x.id}`} role="option" aria-selected={x.id === v?.id} className={x.id === v?.id ? 'active' : ''} onClick={() => setGewaehlt(x.id)} onDoubleClick={() => (onUebernehmen(x), onClose())}>
               <span className="muted small-text">
                 {x.gruppe}
-                {vorlagenArt(x) !== 'position' && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
+                {zeigeArt && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
               </span>
               <div>{x.kurztext}</div>
             </li>
@@ -113,9 +147,7 @@ export function Textbibliothek({ onClose, onUebernehmen, ersetzen = false, arten
           {v ? (
             <>
               <h3 className="ava-bib-titel">{v.kurztext}</h3>
-              <div className="muted small-text">
-                {[v.einheit && `Einheit ${v.einheit}`, v.kostengruppe && `KG ${v.kostengruppe}`, v.richtpreis !== undefined && `Richtpreis ${zahlDE(v.richtpreis, 2)} €`].filter(Boolean).join(' · ')}
-              </div>
+              {nebentext(v) && <div className="muted small-text">{nebentext(v)}</div>}
               <pre className="ava-bib-text">{alsText(v.langtext)}</pre>
               <div className="button-row">
                 <button className="primary" onClick={() => (onUebernehmen(v), onClose())}>

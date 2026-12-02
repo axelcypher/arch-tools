@@ -363,3 +363,47 @@ describe('Vorlagetexte für Vorbemerkungen und Hinweise', () => {
     expect((neu as { vorbemerkung?: boolean }).vorbemerkung).toBeUndefined();
   });
 });
+
+describe('Vorlagen am Hinweis und als Vorbemerkung', () => {
+  const vorlagen = async () => {
+    const { vorlagenAendern } = await import('./lv/textbibliothek');
+    await vorlagenAendern(() => [
+      { id: 't1', gruppe: 'Rohbau', kurztext: 'Innenwand', langtext: [], geaendert: '' },
+      { id: 't2', art: 'vorbemerkung', gruppe: 'Rohbau', kurztext: 'Baustelleneinrichtung', langtext: [{ laeufe: [{ text: 'Stellt der AN.' }] }], geaendert: '' },
+    ]);
+  };
+  const bibKnopf = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('.ava-bibliothek button')].find((b) => b.textContent === text);
+
+  it('„Aus Vorlage …“ fügt eine Vorbemerkungsvorlage als Vorbemerkung vor der Gliederung ein', async () => {
+    await vorlagen();
+    await leeren();
+    await hinzufuegen('Abschnitt');
+    await hinzufuegen('Aus Vorlage …');
+    await warte(() => document.querySelector('#ava-vorlage-t2'));
+    await act(async () => document.querySelector<HTMLElement>('#ava-vorlage-t2')!.click());
+    await act(async () => bibKnopf('Als Vorbemerkung einfügen')!.click());
+    expect(lv().elemente[0]).toMatchObject({ art: 'hinweis', vorbemerkung: true, kurztext: 'Baustelleneinrichtung' });
+    expect(lv().elemente[1].art).toBe('abschnitt');
+  });
+
+  it('am Hinweis bietet „Text aus Vorlage …“ keine Positionsvorlagen an und nennt sonst, wie Vorlagen entstehen', async () => {
+    await vorlagen();
+    await leeren();
+    await hinzufuegen('Hinweis');
+    const knopf = () => [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].find((b) => b.textContent?.startsWith('Text aus Vorlage'));
+    await warte(() => knopf());
+    await act(async () => knopf()!.click());
+    await warte(() => document.querySelector('.ava-bibliothek'));
+    await warte(() => document.querySelector('.ava-bibliothek .ava-bib-liste li'));
+    // Hinweis vorgewählt: keine Hinweisvorlagen vorhanden → Anleitung statt „Keine Treffer“
+    expect(document.querySelector('.ava-bib-liste')!.textContent).toContain('Noch keine Vorlagen für Hinweise');
+    const artWahl = document.querySelector<HTMLSelectElement>('.ava-bibliothek select[aria-label="Art"]')!;
+    expect([...artWahl.options].map((o) => o.value)).toEqual(['', 'vorbemerkung', 'hinweis']);
+    act(() => {
+      artWahl.value = '';
+      artWahl.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(document.querySelector('#ava-vorlage-t1')).toBeNull();
+    expect(document.querySelector('#ava-vorlage-t2')).not.toBeNull();
+  });
+});

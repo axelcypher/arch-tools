@@ -9,14 +9,16 @@ import type { Formattext } from '../format/rtf';
 import { alsText } from '../format/rtf';
 import type { Hinweis, Lv, Position } from './modell';
 import { durchlaufen, neueId } from './modell';
+import { schreibend } from '../schreiben';
 
 /** Art der Vorlage; fehlt sie (ältere Einträge), ist es eine Position */
 export type VorlagenArt = 'position' | 'vorbemerkung' | 'hinweis';
 
 export const VORLAGEN_ART_NAME: Record<VorlagenArt, string> = { position: 'Position', vorbemerkung: 'Vorbemerkung', hinweis: 'Hinweis' };
 
+export const VORLAGEN_ART_MEHRZAHL: Record<VorlagenArt, string> = { position: 'Positionen', vorbemerkung: 'Vorbemerkungen', hinweis: 'Hinweise' };
+
 export const vorlagenArt = (v: Pick<Vorlagetext, 'art'>): VorlagenArt => v.art ?? 'position';
-import { schreibend } from '../schreiben';
 
 export interface Vorlagetext {
   id: string;
