@@ -157,6 +157,10 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Bieter einzutragen“; das Originalprogramm erkennt sie als Textergänzung des Bieters, siehe Formatabschnitt unten). Die
   Leiste ist eine Station der Tab-Folge, ←/→ wechseln den Knopf. Tabellen, Hoch- und Tiefstellung und Schriftgrößen gibt
   es bewusst nicht: Das Originalprogramm kann sie im Langtext nicht darstellen, sie gingen beim Öffnen dort verloren.
+  Im Eigenschaftsbereich nimmt das Feld die übrige Höhe der Karte ein. Beim Verlassen liest FABRIO die Struktur, die
+  der Browser-Editor tatsächlich baut (Chrome verschachtelt z. B. Listen in Absätze und legt neue Zeilen als `<div>`
+  an; „nicht fett“ entsteht als Stilangabe, Umfärben ändert das vorhandene `<font>`) – Absätze, Listen und Formate
+  bleiben dabei erhalten.
 - **Vorlagetexte** (eigene Datenbank statt externer Textquellen) für Positionen, Vorbemerkungen und Hinweise –
   Bibliothek und Editor in einem Dialog („LV“ › „Vorlagetexte …“, „Hinzufügen“ › „Aus Vorlage …“, „Text aus Vorlage …“
   im Eigenschaftsbereich). Links die **Gruppen** mit Anzahl („Neue Gruppe …“, „Umbenennen …“ – vor dem Zusammenführen
