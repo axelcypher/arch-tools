@@ -17,7 +17,7 @@ import { RechnungenAnsicht } from './abrechnung/RechnungenAnsicht';
 import { Dateiliste } from './Dateiliste';
 import { gaebWaehlen, useGaebExport } from './lv/Gaeb';
 import { LvKopfDialog } from './lv/LvKopfDialog';
-import { LvDruck } from './lv/LvDruck';
+import { LvPdfDialog } from './lv/LvPdfDialog';
 import { Textbibliothek } from './lv/Textbibliothek';
 import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
 import { AnsichtKarte, GewerkRahmenKontext, type GewerkRahmen } from './AnsichtKarte';
@@ -106,9 +106,9 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
   const lvBefehle = (): MenuePunkt[] =>
     offenesLv
       ? [
-          { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber, OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
+          { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber (Deckblatt), OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
           { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void lvNeuNummerieren() },
-          { text: 'Drucken …', symbol: 'drucken', titel: 'Leistungsbeschreibung mit Leistungsverzeichnis drucken bzw. als PDF', aktion: () => setDialog('druck') },
+          { text: 'Als PDF / Drucken …', symbol: 'drucken', titel: 'Langtext-LV, Kurztext-LV oder Blankett als PDF – mit Deckblatt, Seitenzahlen und Summen', aktion: () => setDialog('druck') },
           { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
         ]
       : [];
@@ -154,7 +154,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </span>
         )}
         <MenueKnopf
-          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, drucken, GAEB-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
+          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, PDF und Drucken, GAEB-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
           punkte={() => [
             { text: 'Neues leeres LV …', titel: 'Neues, leeres LV in diesem Gewerk anlegen', aktion: () => void neu() },
             { text: 'Neues LV aus GAEB-Datei (X81–X86) …', titel: 'LV aus einer GAEB-Datei als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },
@@ -230,7 +230,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
         <Dateiliste gewerk={gewerk} />
       )}
       {offenesLv && dialog === 'kopf' && <LvKopfDialog onClose={() => setDialog(null)} />}
-      {offenesLv && dialog === 'druck' && <LvDruck onClose={() => setDialog(null)} />}
+      {offenesLv && dialog === 'druck' && <LvPdfDialog onClose={() => setDialog(null)} />}
       {vorlagen && <Textbibliothek onClose={() => setVorlagen(false)} />}
     </GewerkRahmenKontext.Provider>
   );
