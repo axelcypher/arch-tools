@@ -14,8 +14,8 @@ import { useGaebExport } from './lv/Gaeb';
  * Werkzeugleiste der App unter der Titelleiste – wie in allen Apps (docs/design.md „Kopf- und Werkzeugleisten“): links
  * „Datei“ (Projekt öffnen, LV öffnen, Aktualisieren, Exportieren, Einstellungen) und „Speichern“ für das offene LV,
  * dahinter die Laufanzeige. Steht auch während der Projektwahl (Punkte ohne Projekt gesperrt, mit Grund).
+ * `projektwahlOffen`: die Projektwahl liegt über der App – dort öffnet „LV öffnen“ nichts Sichtbares und ist gesperrt.
  */
-/** `projektwahlOffen`: die Projektwahl liegt über der App – dort öffnet „LV öffnen“ nichts Sichtbares und ist gesperrt */
 export function AppLeiste({ onProjekte, projektwahlOffen = false }: { onProjekte: () => void; projektwahlOffen?: boolean }) {
   const lv = useAva((s) => s.lv);
   const ansicht = useAva((s) => s.ansicht);

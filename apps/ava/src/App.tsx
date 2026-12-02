@@ -24,10 +24,9 @@ import { Maengel } from './components/bauleitung/Maengel';
 import { Notizen } from './components/bauleitung/Notizen';
 import { Beteiligte } from './components/bauleitung/Beteiligte';
 import { Mailverlauf } from './components/bauleitung/Mailverlauf';
-import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva } from './store';
+import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva, type GewerkTab } from './store';
 import { useEntwurf } from './components/eingaben';
 import type { LvDatei } from './projekt';
-import type { GewerkTab } from './store';
 import { GaebExportHost } from './components/lv/Gaeb';
 
 const log = logger('app');
