@@ -212,3 +212,121 @@ describe('Langtext: Formate wie AVAPLAN (Farbe, Einzug, Listen, Bieterangabe)', 
     expect(document.activeElement).toBe(knoepfe[0]);
   });
 });
+
+/**
+ * Hotfix: Formatierung ging beim Verlassen des Felds verloren. Ursache war das DOM, das Chrome mit execCommand baut – happy-dom
+ * führt die Befehle nicht wie Chrome aus, und die Tests prüften nur den Weg alsHtml → ausHtml mit sauberem HTML. Diese Tests
+ * nehmen deshalb das HTML, das Chrome tatsächlich erzeugt (im echten Browser abgelesen), und verlassen das Feld wirklich.
+ */
+describe('Langtext: HTML, wie Chrome es baut, übersteht das Verlassen des Felds', () => {
+  /**
+   * Fläche aus HTML; `<p>` mit Blöcken darin wird von Hand verschachtelt – der HTML-Parser schlösse den Absatz vor der Liste,
+   * Chrome verschachtelt aber per DOM-Befehl
+   */
+  const flaeche = (html: string) => {
+    const el = document.createElement('div');
+    el.innerHTML = html.replace(/<p data-hier><\/p>/g, '<span data-hier></span>');
+    document.body.appendChild(el);
+    return el;
+  };
+  const inAbsatz = (el: HTMLElement) => {
+    for (const platz of Array.from(el.querySelectorAll('span[data-hier]'))) {
+      const p = document.createElement('p');
+      while (platz.nextSibling && !(platz.nextSibling instanceof HTMLElement && platz.nextSibling.dataset.ende !== undefined)) p.appendChild(platz.nextSibling);
+      platz.nextSibling?.remove();
+      platz.replaceWith(p);
+    }
+    return el;
+  };
+  /** `<p data-hier></p>…<i data-ende></i>` steht für einen Absatz, der alles dazwischen (auch Listen) enthält */
+  const lies = (html: string) => ausHtml(inAbsatz(flaeche(html)));
+
+  it('Liste im Absatz (<p><ol>…</ol></p>) bleibt Liste, Absätze davor und danach kleben nicht zusammen', () => {
+    expect(lies('<p>Vorbemerkungen</p><p data-hier></p><ol><li>Planunterlagen</li><li>VOB</li></ol><div>Danach</div><div><ul><li>Skonto</li><li>Sicherheit</li></ul></div><i data-ende></i>')).toEqual([
+      { laeufe: [{ text: 'Vorbemerkungen' }] },
+      { laeufe: [{ text: 'Planunterlagen' }], liste: 'nummer' },
+      { laeufe: [{ text: 'VOB' }], liste: 'nummer' },
+      { laeufe: [{ text: 'Danach' }] },
+      { laeufe: [{ text: 'Skonto' }], liste: 'punkt' },
+      { laeufe: [{ text: 'Sicherheit' }], liste: 'punkt' },
+    ]);
+  });
+
+  it('Text vor einer Liste im selben Absatz, neue Zeilen als <div> und Text direkt in der Fläche werden eigene Absätze', () => {
+    expect(lies('frei<div>Zeile <b>fett</b></div><div><br></div><p data-hier></p>vor<ol><li>eins<br></li></ol>nach<i data-ende></i><p></p>')).toEqual([
+      { laeufe: [{ text: 'frei' }] },
+      { laeufe: [{ text: 'Zeile ' }, { text: 'fett', fett: true }] },
+      { laeufe: [] },
+      { laeufe: [{ text: 'vor' }] },
+      { laeufe: [{ text: 'eins' }], liste: 'nummer' },
+      { laeufe: [{ text: 'nach' }] },
+    ]);
+  });
+
+  it('Leerraum aus dem Quelltext zwischen Blöcken ergibt keine Absätze; verschachtelte Listen, Einzug und leere Bieterangabe bleiben', () => {
+    expect(lies('<p>a</p> <p>b</p>\n<ol> <li>x</li> </ol>')).toEqual([{ laeufe: [{ text: 'a' }] }, { laeufe: [{ text: 'b' }] }, { laeufe: [{ text: 'x' }], liste: 'nummer' }]);
+    expect(lies('<p><b>a</b>\n<i>b</i></p>')[0].laeufe).toEqual([{ text: 'a', fett: true }, { text: ' ' }, { text: 'b', kursiv: true }]);
+    expect(lies('<ul><li>a<ol><li>b</li></ol>c</li></ul>')).toEqual([
+      { laeufe: [{ text: 'a' }], liste: 'punkt' },
+      { laeufe: [{ text: 'b' }], liste: 'nummer' },
+      { laeufe: [{ text: 'c' }], liste: 'punkt' },
+    ]);
+    expect(lies('<p data-einzug="720" data-hier></p>vor<ol><li>eins</li></ol>nach<i data-ende></i>')).toEqual([
+      { laeufe: [{ text: 'vor' }] },
+      { laeufe: [{ text: 'eins' }], liste: 'nummer' },
+      { laeufe: [{ text: 'nach' }] },
+    ]);
+    expect(lies('<p>Text</p><div><p data-ergaenzung="APTSE=2_TE=B_NR=9"><br></p></div>')).toEqual([{ laeufe: [{ text: 'Text' }] }, { laeufe: [], ergaenzung: 'APTSE=2_TE=B_NR=9' }]);
+  });
+
+  it('„nicht fett“ in fettem Text (span font-weight: normal) bleibt nicht fett; umgefärbtes <font> zählt mit der neuen Farbe', () => {
+    expect(lies('<p><b>fett <span style="font-weight: normal">normal</span></b> <i>k<span style="font-style: normal">n</span></i></p>')[0].laeufe).toEqual([
+      { text: 'fett ', fett: true },
+      { text: 'normal ' },
+      { text: 'k', kursiv: true },
+      { text: 'n' },
+    ]);
+    // Chrome ändert beim Umfärben das color-Attribut des vorhandenen <font>, data-farbe bleibt alt stehen
+    expect(lies('<p><font data-farbe="1" color="#0000ff">blau</font></p>')[0].laeufe).toEqual([{ text: 'blau', farbe: 3 }]);
+    // ohne Bildschirmfarbe (nicht angebotene Farbe aus der Datei) hält data-farbe den Index
+    expect(lies('<p><font data-farbe="7">dunkel</font></p>')[0].laeufe).toEqual([{ text: 'dunkel', farbe: 7 }]);
+  });
+
+  it('echtes Verlassen des Felds: übernommen wird die volle Struktur, und nach dem Neuzeichnen steht sie wieder im Feld', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let wert: Formattext = [{ laeufe: [{ text: 'Mauerwerk' }] }];
+    const onChange = vi.fn((f: Formattext) => (wert = f));
+    const zeichne = () => root!.render(createElement(Langtext, { wert, onChange }));
+    act(() => {
+      root = createRoot(host);
+      zeichne();
+    });
+    const feld = host.querySelector<HTMLElement>('[role="textbox"]')!;
+    act(() => feld.focus());
+    // so sieht die Fläche in Chrome nach Fett, Farbe und „1. Liste“ aus
+    feld.innerHTML = '<p><b><font color="#ff0000">Mauerwerk</font></b></p><p></p>';
+    const liste = document.createElement('ol');
+    liste.innerHTML = '<li>Eins</li><li>Zwei</li>';
+    feld.lastElementChild!.appendChild(liste);
+    expect(feld.innerHTML).toContain('<p><ol>');
+    act(() => void feld.dispatchEvent(new Event('input', { bubbles: true })));
+    act(() => feld.blur());
+    expect(document.activeElement).not.toBe(feld);
+    const erwartet: Formattext = [
+      { laeufe: [{ text: 'Mauerwerk', fett: true, farbe: 1 }] },
+      { laeufe: [{ text: 'Eins' }], liste: 'nummer' },
+      { laeufe: [{ text: 'Zwei' }], liste: 'nummer' },
+    ];
+    expect(onChange).toHaveBeenCalledWith(erwartet);
+    // die Ansicht zeichnet mit dem übernommenen Wert neu – Fett, Farbe und Liste bleiben sichtbar
+    act(() => zeichne());
+    expect(feld.querySelector('b')?.textContent).toBe('Mauerwerk');
+    expect(feld.querySelector('font')?.getAttribute('color')).toBe('#ff0000');
+    expect(Array.from(feld.querySelectorAll('ol > li')).map((li) => li.textContent)).toEqual(['Eins', 'Zwei']);
+    // erneut hinein und hinaus ändert nichts mehr
+    act(() => feld.focus());
+    act(() => feld.blur());
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});

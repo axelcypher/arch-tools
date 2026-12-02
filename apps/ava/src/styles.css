@@ -481,6 +481,28 @@
    gibt dort der gap des Behälters */
 .ava-panel > .field {
   margin-bottom: 0;
+  flex: none;
+}
+
+/* Eigenschaften: der Langtext nimmt die übrige Höhe der Karte ein (langer Text rollt im Feld, die Formatleiste bleibt
+   stehen); ist die Karte zu niedrig, bleibt er mindestens so hoch wie sonst und die Karte rollt */
+.ava-panel-karte .karte-rumpf > .ava-panel {
+  min-height: 100%;
+}
+
+.ava-panel > .ava-langtext-feld {
+  flex: 1 1 auto;
+}
+
+.ava-langtext-feld .ava-langtext {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.ava-langtext-feld .ava-langtext-flaeche {
+  flex: 1 1 0;
+  max-height: none;
 }
 
 /* ein Feldraster direkt unter einer Tabelle (Vergabe, Beteiligte) steht nicht an der letzten Zeile */
