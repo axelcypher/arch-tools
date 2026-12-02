@@ -1,6 +1,0 @@
-{
-  "ava": {
-    "stufe": "minor",
-    "notiz": "Vorlagetexte mit eigenem Editor: Gruppen anlegen, umbenennen und löschen, Vorlagen bearbeiten (Langtext mit Formatierung, Einheit, Kostengruppe, Richtpreis), duplizieren, verschieben und mehrere auf einmal entfernen; beim Speichern die Gruppe aus einer Auswahl wählen und gleiche Vorlagen ersetzen."
-  }
-}
