@@ -1,8 +1,38 @@
 {
-  "ordner": { "stufe": "minor", "notiz": "Startseite mit aktivem Projekt, Projektbrowser zum Durchsehen und Öffnen der Dateien, eigener Abgleich statt Assistent für bestehende Projekte, Prüfen und Mails ohne zweite Projektwahl, Mails nach Ordnern gruppiert." },
-  "flaechenrechner": { "stufe": "minor", "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen." },
-  "grz": { "stufe": "minor", "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen." },
-  "kosten": { "stufe": "minor", "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen." },
-  "ava": { "stufe": "minor", "notiz": "LV-Dateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen." },
-  "suite": { "stufe": "minor", "notiz": "Leitet Dateien aus dem Projektbrowser von ATLAS an die passende App weiter." }
+  "ordner": {
+    "stufe": "minor",
+    "notiz": "Startseite mit aktivem Projekt, Projektbrowser zum Durchsehen und Öffnen der Dateien, eigener Abgleich statt Assistent für bestehende Projekte, Prüfen und Mails ohne zweite Projektwahl, Mails nach Ordnern gruppiert."
+  },
+  "flaechenrechner": {
+    "stufe": "minor",
+    "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen."
+  },
+  "grz": {
+    "stufe": "minor",
+    "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen."
+  },
+  "kosten": {
+    "stufe": "minor",
+    "notiz": "Projektdateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen."
+  },
+  "ava": {
+    "stufe": "minor",
+    "notiz": "LV-Dateien lassen sich aus dem Projektbrowser von ATLAS direkt öffnen."
+  },
+  "suite": {
+    "stufe": "minor",
+    "notiz": "Leitet Dateien aus dem Projektbrowser von ATLAS an die passende App weiter."
+  },
+  "entzerrung": {
+    "stufe": "patch",
+    "notiz": "Gemeinsamer Kern: Grundlage zum Öffnen von Dateien aus dem Projektbrowser von ATLAS (ohne sichtbare Änderung)."
+  },
+  "formulare": {
+    "stufe": "patch",
+    "notiz": "Gemeinsamer Kern: Grundlage zum Öffnen von Dateien aus dem Projektbrowser von ATLAS (ohne sichtbare Änderung)."
+  },
+  "baurecht": {
+    "stufe": "patch",
+    "notiz": "Gemeinsamer Kern: Grundlage zum Öffnen von Dateien aus dem Projektbrowser von ATLAS (ohne sichtbare Änderung)."
+  }
 }
