@@ -1492,3 +1492,24 @@
   align-items: flex-start;
   gap: var(--s1);
 }
+
+/* Titel (Kurztext, Bezeichnung) direkt in der LV-Liste bearbeiten: Feld füllt die Zelle, daneben ggf. die Nachtrags-Marke;
+   in Abschnittszeilen halbfett wie die Zeile */
+.ava-titel-zelle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ava-lv-zeilen input.ava-titel-feld {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.ava-lv-zeilen input.ava-einheit-feld {
+  width: 5em;
+  text-align: left;
+}

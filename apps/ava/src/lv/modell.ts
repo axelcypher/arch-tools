@@ -309,6 +309,28 @@ export function fuegeEin(elemente: LvElement[], el: LvElement, inId: string | nu
   });
 }
 
+/**
+ * Ort für eine neue Position. GAEB trennt Ebenen mit Abschnitten von Ebenen mit Positionen: Läge die Position in einer
+ * Liste mit Abschnitten hinter einem Abschnitt, kommt sie stattdessen ans Ende dieses Abschnitts (bzw. seines letzten
+ * Unterabschnitts). Vor dem ersten Abschnitt bleibt sie, wo sie ist.
+ */
+export function positionsOrt(elemente: LvElement[], inId: string | null, index?: number): { in: string | null; index?: number; geschwister: LvElement[]; tiefe: number } {
+  const f = inId === null ? null : finde(elemente, inId);
+  const liste = f && f.el.art === 'abschnitt' ? f.el.kinder : elemente;
+  let tiefe = f ? f.pfad.length + 1 : 0;
+  const vorher = [...liste.slice(0, index ?? liste.length)].reverse().find((e): e is Abschnitt => e.art === 'abschnitt');
+  if (!vorher) return { in: inId, index, geschwister: liste, tiefe };
+  let ziel = vorher;
+  tiefe++;
+  for (let unter = letzterAbschnitt(ziel.kinder); unter; unter = letzterAbschnitt(ziel.kinder)) {
+    ziel = unter;
+    tiefe++;
+  }
+  return { in: ziel.id, geschwister: ziel.kinder, tiefe };
+}
+
+const letzterAbschnitt = (liste: LvElement[]) => [...liste].reverse().find((e): e is Abschnitt => e.art === 'abschnitt');
+
 /** nächste freie OZ in einer Liste (Abschnitte bzw. Positionen) nach der Maske */
 export function naechsteOz(geschwister: LvElement[], art: 'abschnitt' | 'position', stellen: number, schritt: number): string {
   const nummern = geschwister.filter((g) => g.art === art).map((g) => Number((g as Abschnitt | Position).oz)).filter((n) => Number.isFinite(n));

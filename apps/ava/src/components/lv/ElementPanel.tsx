@@ -12,6 +12,9 @@ import { Textbibliothek } from './Textbibliothek';
 
 export const EINHEITEN = ['m', 'm²', 'm³', 'Stck', 'psch', 'h', 'kg', 't', 'lfm', 'St', 'Satz', 'Wo', 'Tag'];
 
+/** Änderung der Einheit; Stunden (h, Std.) machen die Position zur Stundenlohnarbeit */
+export const einheitPatch = (einheit: string): Partial<Position> => ({ einheit, ...(/^(h|std\.?)$/i.test(einheit.trim()) ? { stundenlohn: true } : {}) });
+
 /** Eigenschaften des gewählten LV-Elements: Texte, Menge, Einheit, Art, Kostengruppe */
 export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   const offen = useAva((s) => s.lv)!;
@@ -110,7 +113,7 @@ function PositionFelder({ pos, setze, nurAslv }: { pos: Position; setze: (p: Par
           <ZahlEingabe wert={pos.menge} onChange={(menge) => setze({ menge })} />
         </Feld>
         <Feld label="Einheit">
-          <TextEingabe wert={pos.einheit} onChange={(einheit) => setze({ einheit, ...(/^(h|std\.?)$/i.test(einheit.trim()) ? { stundenlohn: true } : {}) })} liste="ava-einheiten" />
+          <TextEingabe wert={pos.einheit} onChange={(einheit) => setze(einheitPatch(einheit))} liste="ava-einheiten" />
           <datalist id="ava-einheiten">
             {EINHEITEN.map((e) => (
               <option key={e} value={e} />

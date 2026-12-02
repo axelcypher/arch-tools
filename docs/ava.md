@@ -92,17 +92,33 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 **Leistungsverzeichnis**
 
 - Tabelle der Gliederung: Abschnitte (mit Summe des Kostenansatzes), Positionen, Hinweise und Vorbemerkungen;
-  volle OZ nach der OZ-Maske („02.0010“). Menge und Einheitspreis des Kostenansatzes lassen sich direkt in der
-  Tabelle ändern (deutsche Schreibweise, ungültige Eingaben bleiben rot stehen).
+  volle OZ nach der OZ-Maske („02.0010“). Kurztext (bei Abschnitten die Bezeichnung), Menge, Einheit (Vorschläge;
+  „h“ macht die Position zur Stundenlohnarbeit) und Einheitspreis des Kostenansatzes lassen sich direkt in der
+  Tabelle ändern (deutsche Schreibweise, ungültige Eingaben bleiben rot stehen; übernommen beim Verlassen bzw. mit
+  Enter, Esc verwirft, beide führen zurück in die Tabelle). Die OZ-Spalte ist so breit wie die längste OZ der Maske
+  und springt beim Ein- und Ausrücken nicht.
+- Positionen liegen nie neben Abschnitten derselben Ebene (GAEB trennt Ebenen mit Abschnitten von Ebenen mit
+  Positionen): Eine neue oder eingefügte Position, die hinter einem Abschnitt läge – etwa ohne Wahl am Ende des
+  LV –, kommt ans Ende dieses Abschnitts (bzw. seines letzten Unterabschnitts). Ausrücken holt sie ausdrücklich
+  heraus.
+- **Kontextmenü** (Rechtsklick auf eine Zeile wählt sie, Kontextmenütaste in der Tabelle): Position hinzufügen
+  (Einfg), Hinzufügen (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, Aus Vorlage …), Kurztext bzw.
+  Bezeichnung bearbeiten (F2, direkt in der Zeile), Eigenschaften (Enter), Art der Position, Ausschneiden,
+  Kopieren, Einfügen (Strg+X/C/V; die Ablage bleibt beim Wechsel des LV erhalten, eingefügt wird mit der nächsten
+  freien OZ und von den Preisen nur der Kostenansatz), Duplizieren, Nach oben/unten, Aus-/Einrücken, „LV“
+  (Eigenschaften, Neu nummerieren, Drucken, GAEB-Export) und zuletzt Entfernen. In einem Feld bleibt das
+  Kontextmenü des Systems. „Unterabschnitt“ legt im gewählten Abschnitt einen Abschnitt eine Ebene tiefer an,
+  sofern die OZ-Maske diese Ebene hat.
 - Werkzeugleiste in einer Zeile (design.md „Kopf- und Werkzeugleisten“): Position mit Plus-Symbol (im gewählten
-  Abschnitt bzw. hinter der gewählten Position), „Hinzufügen ▾“ (Abschnitt, Hinweis, Vorbemerkung, „Aus
+  Abschnitt bzw. hinter der gewählten Position), „Hinzufügen ▾“ (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, „Aus
   Vorlage …“), Nach oben/Nach unten und Ausrücken/Einrücken (aus dem Abschnitt heraus bzw. in den Abschnitt davor;
   Symbole), Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Duplizieren
   (Strg+D, ein Abschnitt bekommt die nächste freie OZ) und, hinter einem Trenner, Entfernen (Entf). Bei schmalem
   Fenster wandern erst „Hinzufügen“, dann die Gliederungsknöpfe, zuletzt Rückgängig/Wiederholen ins Menü „Mehr“, und
   die Suche wird kürzer. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
   Treffer eine Meldung mit „Suche leeren“, Esc leert). Tastatur in der Tabelle (Fokus sichtbar): ↑/↓ wählen, Enter
-  springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, Einfg neue Position. Die Summen stehen fest
+  springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
+  Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
   im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
 - Ein Zahlenfeld übernimmt nur, was geändert wurde: Ein Einheitspreis mit drei Nachkommastellen (z. B. aus GAEB),
   der gerundet angezeigt wird, bleibt beim Durchklicken unverändert.
