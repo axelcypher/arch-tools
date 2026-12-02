@@ -1542,6 +1542,13 @@
   color: var(--warn-text);
 }
 
+/* bei schmalem Fenster kürzt sich der Text (voller Text im Tooltip), das Symbol bleibt */
+.ava-oz-warnung-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ava-oz-warnsymbol {
   color: var(--warn-text);
 }

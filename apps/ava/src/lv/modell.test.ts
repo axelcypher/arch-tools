@@ -82,6 +82,8 @@ describe('OZ nachführen', () => {
     expect(zwischenOz(liste, 2, 'position', 4, 10)).toBe('0031');
     expect(zwischenOz(liste, undefined, 'position', 4, 10)).toBe('0031');
     expect(zwischenOz([ab('A', '01'), ab('B', '03')], 1, 'abschnitt', 2, 1)).toBe('02');
+    // kein Platz zwischen 01 und 02: hinter die höchste (wird dann als „nicht aufsteigend“ markiert)
+    expect(zwischenOz([ab('A', '01'), ab('B', '02')], 1, 'abschnitt', 2, 1)).toBe('03');
   });
 
   it('ozProbleme: doppelte und absteigende OZ, Lücken sind kein Problem', () => {

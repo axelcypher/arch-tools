@@ -122,7 +122,7 @@ describe('Komfort im LV', () => {
     expect(danach[0].oz).toBe('0010');
   });
 
-  it('Hinweis im Kartenfuß: „Nächste OZ zeigen“ springt zur nächsten auffälligen Zeile', async () => {
+  it('Hinweis im Kartenfuß: „Nächste auffällige OZ zeigen“ springt zur nächsten auffälligen Zeile', async () => {
     const [erste, zweite, dritte] = positionenIn02();
     useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, dritte.id, (p) => ({ ...p, oz: zweite.oz })) }));
     await act(() => useAva.getState().setAuswahl(erste.id));
@@ -132,17 +132,42 @@ describe('Komfort im LV', () => {
     await act(async () => host.querySelector<HTMLButtonElement>('.ava-oz-warnung')!.click());
     await act(async () =>
       menuePunkte()
-        .find((p) => p.textContent === 'Nächste OZ zeigen')!
+        .find((p) => p.textContent === 'Nächste auffällige OZ zeigen')!
         .click(),
     );
     expect(useAva.getState().auswahl).toBe(zweite.id);
     await act(async () => host.querySelector<HTMLButtonElement>('.ava-oz-warnung')!.click());
     await act(async () =>
       menuePunkte()
-        .find((p) => p.textContent === 'Nächste OZ zeigen')!
+        .find((p) => p.textContent === 'Nächste auffällige OZ zeigen')!
         .click(),
     );
     expect(useAva.getState().auswahl).toBe(dritte.id);
+  });
+
+  it('„Abschnitt neu nummerieren“ fragt bei festen OZ nach; Abbrechen ändert nichts', async () => {
+    const [erste, zweite] = positionenIn02();
+    useAva.getState().lvAendern((l) => ({ ...l, bieter: [...l.bieter, { id: 1, name: 'Muster Bau GmbH' }], elemente: aendereElement(l.elemente, zweite.id, (p) => ({ ...p, oz: '0090' })) }));
+    await act(() => useAva.getState().setAuswahl(erste.id));
+    const oz = [...host.querySelectorAll<HTMLButtonElement>('.ava-lv-leiste button')].find((b) => b.textContent?.startsWith('OZ'))!;
+    const waehlen = async () => {
+      await act(async () => oz.click());
+      await act(async () =>
+        menuePunkte()
+          .find((p) => p.textContent === 'Abschnitt 02 neu nummerieren')!
+          .click(),
+      );
+      await warte(() => document.querySelector('.modal.rf'));
+      return document.querySelector('.modal.rf')!;
+    };
+    let dialog = await waehlen();
+    expect(dialog.textContent).toContain('Bieter eingetragen');
+    await act(async () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Abbrechen')!.click());
+    expect(positionenIn02()[1].oz).toBe('0090');
+    dialog = await waehlen();
+    await act(async () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Neu nummerieren')!.click());
+    await warte(() => positionenIn02()[1].oz === '0020');
+    expect(positionenIn02()[1].oz).toBe('0020');
   });
 
   it('Kopieren und Einfügen als Knöpfe', async () => {

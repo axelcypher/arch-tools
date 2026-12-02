@@ -119,7 +119,11 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Ausschneiden (Strg+X)
   und, hinter einem Trenner, Entfernen (Entf). Bei schmalem Fenster wandern erst „Hinzufügen“, dann „OZ“,
   Kopieren/Einfügen/Duplizieren, die Gliederungsknöpfe und zuletzt Rückgängig/Wiederholen ins Menü „Mehr“, und die
-  Suche wird kürzer.
+  Suche wird kürzer. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
+  Treffer eine Meldung mit „Suche leeren“, Esc leert). Tastatur in der Tabelle (Fokus sichtbar): ↑/↓ wählen, Enter
+  springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
+  Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
+  im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
 - **Ordnungszahlen** (Menü „OZ ▾“ in der Werkzeugleiste, auch im Kontextmenü): **OZ automatisch nachführen**
   (persönliche Einstellung je Arbeitsplatz, Vorgabe an) – ist das LV fortlaufend nach der OZ-Maske nummeriert, bleibt
   es das: Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden alle OZ neu vergeben.
@@ -131,12 +135,9 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Angeboten mit dem Hinweis, dass die OZ danach von den Unterlagen der Bieter abweichen), „Abschnitt … neu
   nummerieren“ nur den Inhalt des gewählten bzw. umgebenden Abschnitts (bei festen OZ ebenfalls nach Rückfrage). Doppelte OZ und OZ, die im Abschnitt nicht
   aufsteigen, sind in der OZ-Spalte markiert (Farbe, Tooltip und für Screenreader als Text); im Kartenfuß und am Knopf „OZ“
-  steht ein Hinweis („2 OZ doppelt“), dazu „Nächste OZ zeigen“ und
-  „Neu nummerieren …“. Lücken und eine andere Schrittweite gelten nicht als Fehler. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
-  Treffer eine Meldung mit „Suche leeren“, Esc leert). Tastatur in der Tabelle (Fokus sichtbar): ↑/↓ wählen, Enter
-  springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
-  Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
-  im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
+  steht ein Hinweis („2 OZ doppelt“), dazu „Nächste auffällige OZ zeigen“ und
+  „Neu nummerieren …“. Lücken und eine andere Schrittweite gelten nicht als Fehler. Ist zwischen den Nachbarn kein
+  Platz (01 und 02), kommt das neue Element hinter die höchste OZ und ist markiert – „Abschnitt … neu nummerieren“ ordnet es.
 - Zahlenfelder rechnen: „3,5*2,4+1,2“, „2 x 4,5“, „(12-1,5)/2“ oder „=10:4“ werden beim Übernehmen ausgerechnet
   (gerundet auf die angezeigten Stellen, ohne Angabe auf drei) – praktisch für den Mengenansatz.
 - Ein Zahlenfeld übernimmt nur, was geändert wurde: Ein Einheitspreis mit drei Nachkommastellen (z. B. aus GAEB),

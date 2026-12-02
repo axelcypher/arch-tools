@@ -402,7 +402,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         ? fest
         : !fortlaufend
           ? 'Das LV ist nicht fortlaufend nach der OZ-Maske nummeriert – seine OZ bleiben, wie sie sind. Erst „Neu nummerieren“, dann wird nachgeführt.'
-          : 'Nach Hinzufügen, Einfügen, Duplizieren, Verschieben und Entfernen fortlaufend nach der OZ-Maske nummerieren (persönliche Einstellung)',
+          : 'Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen fortlaufend nach der OZ-Maske nummerieren (persönliche Einstellung)',
       hinweis: !ozAutomatisch ? undefined : fest ? fest.split(' – ')[0] : !fortlaufend ? 'LV nicht fortlaufend' : undefined,
       aktion: () => useOzAutomatik.getState().setzen(!ozAutomatisch),
     },
@@ -415,7 +415,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
       hinweis: ozAbschnitt ? undefined : 'Erst Abschnitt wählen',
       aktion: () => ozAbschnitt && ozAbschnittZeile && void lvNeuNummerieren({ id: ozAbschnitt.id, oz: ozAbschnittZeile.oz }),
     },
-    ...(problemIds.size ? ([{ trenner: true }, { text: 'Nächste OZ zeigen', symbol: 'ziel', titel: problemText, aktion: naechstesProblem }] satisfies MenuePunkt[]) : []),
+    ...(problemIds.size ? ([{ trenner: true }, { text: 'Nächste auffällige OZ zeigen', symbol: 'ziel', titel: problemText, aktion: naechstesProblem }] satisfies MenuePunkt[]) : []),
   ];
 
   const ablageHinweis = ablage ? undefined : 'Ablage leer';
@@ -690,21 +690,21 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
             <strong title="Kostenansatz brutto">brutto {euro(ka?.brutto ?? 0)}</strong>
             {problemIds.size > 0 && (
               <button
-                className="small ava-oz-warnung"
+                className="small ava-oz-warnung ava-fuss-neben"
                 aria-haspopup="menu"
                 title={`${problemText} – zeigen oder neu nummerieren`}
                 onClick={(e) =>
                   zeigeMenueAn(
                     e.currentTarget,
                     [
-                      { text: 'Nächste OZ zeigen', symbol: 'ziel', aktion: naechstesProblem },
+                      { text: 'Nächste auffällige OZ zeigen', symbol: 'ziel', titel: problemText, aktion: naechstesProblem },
                       { text: 'Neu nummerieren …', aktion: () => void lvNeuNummerieren() },
                     ],
                     problemText,
                   )
                 }
               >
-                <Symbol name="warnung" /> {problemText}
+                <Symbol name="warnung" /> <span className="ava-oz-warnung-text">{problemText}</span>
               </button>
             )}
             {(ka?.ohnePreis ?? 0) > 0 && (

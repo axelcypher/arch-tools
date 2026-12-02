@@ -455,7 +455,10 @@ export function zwischenOz(geschwister: LvElement[], index: number | undefined, 
   const ende = naechsteOz(geschwister, art, stellen, schritt);
   if (index === undefined || index >= geschwister.length) return ende;
   const nummer = (e: LvElement | undefined) => (e && e.art === art ? ozNummer(e.oz) : null);
-  const davor = geschwister.slice(0, index).reverse().find((e) => e.art === art);
+  const davor = geschwister
+    .slice(0, index)
+    .reverse()
+    .find((e) => e.art === art);
   const danach = geschwister.slice(index).find((e) => e.art === art);
   const n2 = nummer(danach);
   if (n2 === null) return ende;
