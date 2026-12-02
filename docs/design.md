@@ -277,9 +277,10 @@ und `ZEICHENFLAECHE_GRUND` in `planFarbe.ts` müssen zu `--canvas-filter` und `-
 ## Einstellungen
 
 Ein Einstellungsdialog für alle Apps: in jeder App „Datei → Einstellungen …“, in Arkly im Menü „Einstellungen und
-Hilfe“, überall auch mit Strg+, ohne offenes Menü. Er zeigt die Einstellungen der ganzen Suite, nicht nur der App, aus der er geöffnet wurde. Den Dialog stellt
-`packages/core/src/ui/Einstellungen.tsx`; Apps hängen ihre Seite mit `einstellungsSeiteAnmelden` an (Inhalt, `entwurf`
-mit `einstellungenEntwurfMelden`, Sperre über `useEinstellungenGesperrt`).
+Hilfe“, überall auch mit Strg+, ohne offenes Menü. Er zeigt die Einstellungen der ganzen Suite, nicht nur der App, aus
+der er geöffnet wurde. Den Dialog stellt `packages/core/src/ui/Einstellungen.tsx`; Apps hängen ihre Seite mit
+`einstellungsSeiteAnmelden` an (Inhalt, `entwurf` mit `einstellungenEntwurfMelden`, Sperre über
+`useEinstellungenGesperrt`).
 
 - **Aufbau:** `Modal` mit `tabelle` und Klasse `einst`; der Titel „Einstellungen“ steht als `h3` im Navigationskopf
   über der Seitenliste (Ausnahme mit eigenem Kopf, siehe „Dialoge“), rechts der Inhalt der gewählten Seite.

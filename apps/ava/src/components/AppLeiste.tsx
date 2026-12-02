@@ -15,7 +15,8 @@ import { useGaebExport } from './lv/Gaeb';
  * „Datei“ (Projekt öffnen, LV öffnen, Aktualisieren, Exportieren, Einstellungen) und „Speichern“ für das offene LV,
  * dahinter die Laufanzeige. Steht auch während der Projektwahl (Punkte ohne Projekt gesperrt, mit Grund).
  */
-export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
+/** `projektwahlOffen`: die Projektwahl liegt über der App – dort öffnet „LV öffnen“ nichts Sichtbares und ist gesperrt */
+export function AppLeiste({ onProjekte, projektwahlOffen = false }: { onProjekte: () => void; projektwahlOffen?: boolean }) {
   const lv = useAva((s) => s.lv);
   const ansicht = useAva((s) => s.ansicht);
   const projekt = useAva((s) => s.projekt);
@@ -26,8 +27,8 @@ export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
 
   /** LV-Datei öffnen – derselbe Ablauf wie die Auswahl im LV-Kopf (fragt bei ungespeicherten Änderungen) */
   const lvOeffnen = async (kennung: string, d: LvDatei) => {
-    const fehler = await lvWechseln(kennung, d);
-    if (fehler) await meldung('LV ließ sich nicht öffnen', fehler);
+    const r = await lvWechseln(kennung, d);
+    if (r.art === 'fehler') await meldung('LV ließ sich nicht öffnen', r.text);
   };
   const dateiPunkt = (kennung: string, l: LvDatei): MenuePunkt => ({
     text: `${l.name}${l.archiv ? ' (Archiv)' : ''}`,
@@ -46,16 +47,25 @@ export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
       .map((x) => ({ text: `${gewerkZweistellig(x.kennung)} ${x.name}`.trim(), unter: x.lvs.map((l) => dateiPunkt(x.kennung, l)) }));
   };
   const ohneProjekt = projekt ? undefined : 'Erst ein Projekt öffnen';
+  const laeuft = busy ? 'läuft gerade' : undefined;
 
   const dateiPunkte = (): MenuePunkt[] => [
-    { text: 'Projekt öffnen …', symbol: 'ordnerOffen', tasten: 'Strg+O', titel: 'Anderes Projekt wählen (fragt bei ungespeicherten Änderungen nach)', aktion: onProjekte },
+    {
+      text: 'Projekt öffnen …',
+      symbol: 'ordnerOffen',
+      tasten: 'Strg+O',
+      deaktiviert: !!busy,
+      hinweis: laeuft,
+      titel: 'Anderes Projekt wählen (fragt bei ungespeicherten Änderungen nach)',
+      aktion: onProjekte,
+    },
     (() => {
       const unter = lvPunkte();
       return {
         text: 'LV öffnen',
         symbol: 'datei',
-        deaktiviert: !unter.length,
-        hinweis: ohneProjekt ?? (unter.length ? undefined : gewerk ? 'Kein LV im Gewerk' : 'Keine LV-Dateien'),
+        deaktiviert: !unter.length || projektwahlOffen,
+        hinweis: ohneProjekt ?? (projektwahlOffen ? 'Erst die Projektwahl schließen' : unter.length ? undefined : gewerk ? 'Kein LV im Gewerk' : 'Keine LV-Dateien'),
         titel: gewerk ? `LV-Dateien von ${gewerkZweistellig(gewerk)}` : 'LV-Dateien je Gewerk',
         unter,
       } satisfies MenuePunkt;

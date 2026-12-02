@@ -57,10 +57,10 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   Verlassen selbst speichern – verloren geht dabei nichts. Ohne offenes LV übernimmt FABRIO eine laufende Eingabe vor
   dem Schließen und speichert sie.
 - **Aufbau** (design.md „Fläche und Karten“): Unter der Titelleiste die Werkzeugleiste der App mit „Datei“ und
-  „Speichern“ und dahinter der Laufanzeige (wie in allen Apps), darunter auf der Fläche die Navigation als Seitenkarte und die Ansicht
-  als Karten mit Kartenkopf; jede Karte scrollt für sich, Werkzeugleisten stehen fest unter dem Kartenkopf.
-  Bautagebuch und Protokolle zeigen links die Liste, rechts den Bericht; der Rechnungseingang Scans, Vorschau und
-  Zuordnung als drei Karten (Listen in der Breite ziehbar).
+  „Speichern“ und dahinter der Laufanzeige (wie in allen Apps), darunter auf der Fläche die Navigation als Seitenkarte
+  und die Ansicht als Karten mit Kartenkopf; jede Karte scrollt für sich, Werkzeugleisten stehen fest unter dem
+  Kartenkopf. Bautagebuch und Protokolle zeigen links die Liste, rechts den Bericht; der Rechnungseingang Scans,
+  Vorschau und Zuordnung als drei Karten (Listen in der Breite ziehbar).
 - **Navigation** (links, Breite ziehbar): Kostenübersicht, Rechnungen, Rechnungseingang; die **Gewerke** aus
   Ordnern, Kostenkontrolle und Prüfungen (Zahl der LV-Dateien, wenn es mehr als eine gibt); **Bauleitung**
   (Objektüberwachung nach HOAI Leistungsphase 8); Einstellungen (Strg+,). Die Einträge sind Knöpfe: mit Tab
@@ -554,13 +554,13 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 
 ## Zentrale Einstellungen
 
-„Datei“ (Werkzeugleiste oben links, wie in allen Apps; steht auch während der Projektwahl): „Projekt öffnen …“
-(Strg+O), „LV öffnen“ (im Gewerk dessen LV-Dateien, sonst je Gewerk ein Untermenü; bei ungespeicherten Änderungen mit
-Rückfrage, danach zeigt FABRIO das LV; neue LV legt man über „LV ▾“ im Gewerk an), „Aktualisieren“ (Ordner, Kostenkontrolle und Projektdatei neu einlesen), „Exportieren“
-mit „GAEB DA XML …“ (das offene LV; derselbe Dialog wie „LV ▾ → GAEB-Export …“, ohne offenes LV gesperrt), dahinter
-„Einstellungen …“ (Strg+,). „Einstellungen …“ öffnet die Einstellungen aller Apps auf der Seite FABRIO;
-der frühere eigene Dialog („Einstellungen von FABRIO …“) ist entfallen, seine Inhalte stehen auf der Seite FABRIO.
-Ablage (Gewerke, Aufträge,
-Korrespondenz, Archiv, Bauleitung, Mailordner, Kostenkontrolle), Muster der Rechnungsdateien und Name neuer LV-Dateien
-stehen dort auf der Seite „Pfade und Benennung“; gespeichert wie bisher in `ava.json`. Siehe
+„Datei“ (Werkzeugleiste oben links, wie in allen Apps; steht auch während der Projektwahl): „Projekt öffnen …“ (Strg+O),
+„LV öffnen“ (im Gewerk dessen LV-Dateien, sonst je Gewerk ein Untermenü; bei ungespeicherten Änderungen mit Rückfrage,
+danach zeigt FABRIO das LV; neue LV legt man über „LV ▾“ im Gewerk an; während der Projektwahl gesperrt),
+„Aktualisieren“ (Ordner, Kostenkontrolle und Projektdatei neu einlesen), „Exportieren“ mit „GAEB DA XML …“ (das offene
+LV; derselbe Dialog wie „LV ▾ → GAEB-Export …“, ohne offenes LV gesperrt), dahinter „Einstellungen …“ (Strg+,).
+„Einstellungen …“ öffnet die Einstellungen aller Apps auf der Seite FABRIO; der frühere eigene Dialog („Einstellungen
+von FABRIO …“) ist entfallen, seine Inhalte stehen auf der Seite FABRIO. Ablage (Gewerke, Aufträge, Korrespondenz,
+Archiv, Bauleitung, Mailordner, Kostenkontrolle), Muster der Rechnungsdateien und Name neuer LV-Dateien stehen dort auf
+der Seite „Pfade und Benennung“; gespeichert wie bisher in `ava.json`. Siehe
 [suite.md](suite.md#einstellungen-aller-apps).

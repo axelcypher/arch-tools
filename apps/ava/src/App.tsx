@@ -27,6 +27,7 @@ import { Mailverlauf } from './components/bauleitung/Mailverlauf';
 import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva } from './store';
 import { useEntwurf } from './components/eingaben';
 import type { LvDatei } from './projekt';
+import type { GewerkTab } from './store';
 import { GaebExportHost } from './components/lv/Gaeb';
 
 const log = logger('app');
@@ -49,23 +50,27 @@ export async function lvWeiter(): Promise<boolean> {
   return aenderungenSpeichern(lv!.datei.name, () => lvSpeichernMitMeldung(), LV_UNGESPEICHERT);
 }
 
+/** Ergebnis eines LV-Wechsels: geöffnet, vom Nutzer abgebrochen oder Fehlertext (Datei nicht lesbar) */
+export type LvWechsel = { art: 'geoeffnet' } | { art: 'abgebrochen' } | { art: 'fehler'; text: string };
+
 /**
- * LV-Datei eines Gewerks öffnen und das LV zeigen – aus „Datei → LV öffnen“ und der Auswahl im LV-Kopf. Fragt bei
- * ungespeicherten Änderungen nach. Rückgabe: Fehlertext, wenn die Datei nicht lesbar war, sonst null.
+ * LV-Datei eines Gewerks öffnen und zeigen – aus „Datei → LV öffnen“ und der Auswahl im LV-Kopf. Fragt bei
+ * ungespeicherten Änderungen nach. `tab` ist der Tab, auf dem das Gewerk danach steht: die Auswahl im LV-Kopf bleibt
+ * auf dem aktuellen Tab (z. B. Preisspiegel), „Datei → LV öffnen“ zeigt den LV-Editor.
  */
-export async function lvWechseln(gewerk: string, d: LvDatei): Promise<string | null> {
-  const zeigen = () => useAva.getState().setAnsicht({ art: 'gewerk', gewerk, tab: 'lv' });
+export async function lvWechseln(gewerk: string, d: LvDatei, tab: GewerkTab = 'lv'): Promise<LvWechsel> {
+  const zeigen = () => useAva.getState().setAnsicht({ art: 'gewerk', gewerk, tab });
   if (d.pfad === useAva.getState().lv?.datei.pfad) {
     zeigen();
-    return null;
+    return { art: 'geoeffnet' };
   }
-  if (!(await lvWeiter())) return null;
+  if (!(await lvWeiter())) return { art: 'abgebrochen' };
   zeigen();
   try {
     await useAva.getState().lvOeffnen(gewerk, d);
-    return null;
+    return { art: 'geoeffnet' };
   } catch (e) {
-    return `${d.name}: ${e instanceof Error ? e.message : String(e)}`;
+    return { art: 'fehler', text: `${d.name}: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
 
@@ -217,7 +222,7 @@ export function App() {
         zeichenflaeche={false}
         onSpeichern={() => lvSpeichernMitMeldung()}
       />
-      <AppLeiste onProjekte={() => setProjekteOffen(true)} />
+      <AppLeiste onProjekte={() => setProjekteOffen(true)} projektwahlOffen={projekteOffen || !projekt} />
       {projekteOffen || !projekt ? (
         isTauri() ? (
           <ProjektWahl

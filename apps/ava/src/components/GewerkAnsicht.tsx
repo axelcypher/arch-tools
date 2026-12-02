@@ -52,11 +52,11 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
       .catch((e) => setFehler(`${aktuelle[0].name}: ${e instanceof Error ? e.message : String(e)}`));
   }, [gewerk, aktuelle.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Auswahl im LV-Kopf: bleibt auf dem aktuellen Tab; ein abgebrochener Wechsel lässt die Fehlermeldung stehen */
   const wechsle = async (d: LvDatei) => {
-    const f = await lvWechseln(gewerk, d);
-    if (f || d.pfad === useAva.getState().lv?.datei.pfad) setFehler(f);
+    const r = await lvWechseln(gewerk, d, tab);
+    if (r.art !== 'abgebrochen') setFehler(r.art === 'fehler' ? r.text : null);
   };
-
 
   const neu = async () => {
     if (!(await lvWeiter())) return;

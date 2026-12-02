@@ -313,6 +313,39 @@ describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)',
     expect(projekte).toBe(1);
   });
 
+  it('Auswahl im LV-Kopf auf dem Tab „Angebote“ wechselt das LV und bleibt auf dem Tab', async () => {
+    (useAva.getState().fs as SpeicherDateien).setze(useAva.getState().projekt!.ordner, 'Gewerke/G08 Fenster/P99 250320 LV Fenster Ergänzung.aslv', aslvNeu(musterLv()));
+    await act(async () => useAva.getState().neuLaden());
+    act(() => useAva.getState().setAnsicht({ art: 'gewerk', gewerk: 'G8', tab: 'angebote' }));
+    await zeige(createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'angebote' }));
+    await warte(() => useAva.getState().lv && host.querySelector('select[aria-label="LV-Datei"]'));
+    const erste = useAva.getState().lv!.datei.pfad;
+    const andere = useAva.getState().projekt!.struktur!.gewerke.find((g) => g.kennung === 'G8')!.lvs.find((l) => l.pfad !== erste)!;
+    const wahl = host.querySelector<HTMLSelectElement>('select[aria-label="LV-Datei"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(wahl, andere.pfad);
+      wahl.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await warte(() => useAva.getState().lv?.datei.pfad === andere.pfad);
+    expect(useAva.getState().lv!.datei.pfad).toBe(andere.pfad);
+    expect(useAva.getState().ansicht).toEqual({ art: 'gewerk', gewerk: 'G8', tab: 'angebote' });
+  });
+
+  it('bei offener Projektwahl ist „LV öffnen“ gesperrt, bei laufender Arbeit „Projekt öffnen …“ – jeweils mit Grund', async () => {
+    act(() => useAva.getState().setAnsicht({ art: 'gewerk', gewerk: 'G8', tab: 'lv' }));
+    await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {}, projektwahlOffen: true }), createElement(MenueHost)));
+    act(() => useAva.getState().setBusy('Projekt wird gelesen …'));
+    const knopf = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Datei')!;
+    await act(async () => knopf.click());
+    await warte(() => document.querySelector('[role="menu"]'));
+    const punkt = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((p) => p.textContent?.includes(text))!;
+    expect(punkt('LV öffnen').getAttribute('aria-disabled')).toBe('true');
+    expect(punkt('LV öffnen').textContent).toContain('Erst die Projektwahl schließen');
+    expect(punkt('Projekt öffnen').getAttribute('aria-disabled')).toBe('true');
+    expect(punkt('Projekt öffnen').textContent).toContain('läuft gerade');
+    act(() => useAva.getState().setBusy(null));
+  });
+
   it('Speichern trägt ungespeicherte Änderungen als Klasse und im Namen, nach dem Speichern nicht mehr', async () => {
     await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' })));
     await warte(() => useAva.getState().lv && host.querySelector('.ava-lv-zeilen'));
