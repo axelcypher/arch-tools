@@ -421,21 +421,22 @@ export function AssistentView({
     setSchritt(id);
     setBesucht((b) => (b.has(id) ? b : new Set(b).add(id)));
   };
-  /** Registerleiste des Abgleichs: ←/→ (ringsum), Pos1/Ende – wählt den Reiter sofort, gesperrte werden übersprungen */
+  /** Registerleiste des Abgleichs: ←/→ (ringsum), Pos1/Ende – wählt den Reiter sofort; ein gesperrter bekommt nur den
+   *  Fokus (sein Grund steht im Namen), gewechselt wird nicht */
   const reiterTasten = (ev: React.KeyboardEvent<HTMLDivElement>) => {
-    const frei = schritte.map((s, i) => ({ s, i })).filter((x) => erreichbar(x.i));
-    if (!frei.length) return;
-    const jetzt = frei.findIndex((x) => x.s.id === schritt);
+    const knoepfe = [...ev.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const jetzt = knoepfe.indexOf(document.activeElement as HTMLButtonElement);
+    const von = jetzt >= 0 ? jetzt : index;
+    const n = schritte.length;
     let ziel: number | null = null;
-    if (ev.key === 'ArrowRight') ziel = (jetzt + 1) % frei.length;
-    else if (ev.key === 'ArrowLeft') ziel = (jetzt - 1 + frei.length) % frei.length;
+    if (ev.key === 'ArrowRight') ziel = (von + 1) % n;
+    else if (ev.key === 'ArrowLeft') ziel = (von - 1 + n) % n;
     else if (ev.key === 'Home') ziel = 0;
-    else if (ev.key === 'End') ziel = frei.length - 1;
+    else if (ev.key === 'End') ziel = n - 1;
     if (ziel === null) return;
     ev.preventDefault();
-    const id = frei[ziel].s.id;
-    geheZu(id);
-    ev.currentTarget.querySelector<HTMLButtonElement>(`[id="${idBasis}-reiter-${id}"]`)?.focus();
+    if (erreichbar(ziel)) geheZu(schritte[ziel].id);
+    knoepfe[ziel]?.focus();
   };
   const weiterGehen = () => {
     if (!naechster) return;
@@ -543,8 +544,8 @@ export function AssistentView({
                     aria-controls={`${idBasis}-inhalt`}
                     aria-disabled={!erreichbar(i) || undefined}
                     tabIndex={s.id === schritt ? 0 : -1}
-                    className={s.id === schritt ? 'active' : undefined}
                     title={!erreichbar(i) ? gesperrtGrund : undefined}
+                    aria-description={!erreichbar(i) ? gesperrtGrund : undefined}
                     onClick={() => erreichbar(i) && geheZu(s.id)}
                   >
                     {s.label}

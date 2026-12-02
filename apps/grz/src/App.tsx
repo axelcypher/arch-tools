@@ -67,8 +67,7 @@ export function App() {
   const [neuBegonnen, setNeuBegonnen] = useState(false);
   // Einstiegskarte statt Ansicht: noch nichts geöffnet oder begonnen (Speichern ruht dann)
   const einstieg = !hatGebaeude && !hatFlaechen && !neuBegonnen;
-  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
-  /** Projekt übernehmen (Projektübersicht bzw. aus ATLAS) – false, wenn abgebrochen */
+  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen – false, wenn abgebrochen */
   const projektGewaehlt = async (g: GewaehltesProjekt) => {
     if (!(await weiterNachRueckfrage())) return false;
     useGrz.getState().load(g.project, g.datei, g.project);

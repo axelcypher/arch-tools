@@ -45,7 +45,7 @@ const SPALTEN: { id: Spalte; text: string; num?: true }[] = [
 ];
 
 /**
- * Projektbrowser: den Projektordner durchsehen wie im Explorer – links der Ordnerbaum, rechts der Inhalt des Ordners mit
+ * Projektbrowser: den Projektordner durchsehen wie im Dateimanager – links der Ordnerbaum, rechts der Inhalt des Ordners mit
  * Pfadleiste, Zurück/Vor/Nach oben, Suche (mit Unterordnern) und sortierbaren Spalten. Doppelklick bzw. Enter öffnet:
  * Ordner hier, Projektdateien und LV in der App der Suite (in Arkly), alles andere mit dem Standardprogramm. Der
  * Browser liest nur; angelegt, verschoben oder gelöscht wird nichts.
@@ -223,7 +223,7 @@ export function ProjektBrowser({
       hoch();
     }
   };
-  // Alt+Links/Rechts wie im Explorer – überall in der Karte
+  // Alt+Links/Rechts wie im Dateimanager – überall in der Karte
   const kartenTasten = (ev: React.KeyboardEvent) => {
     if (!ev.altKey) return;
     if (ev.key === 'ArrowLeft') {

@@ -101,7 +101,14 @@ export function App() {
   const warBrowser = useRef(false);
   const projektOeffnen = (pfad: string, ziel: Ansicht = 'browser') => {
     const gleich = !!projekt && projekt.pfad.toLowerCase() === pfad.toLowerCase();
-    if (gleich) return setAnsicht(ziel);
+    if (gleich) {
+      // ein noch laufendes Einlesen eines anderen Projekts gilt nicht mehr
+      if (liest) {
+        ++lesung.current;
+        setLiest(null);
+      }
+      return setAnsicht(ziel);
+    }
     nachRueckfrage('abgleich', () => {
       setStartFehler(null);
       setLiest('Projektordner wird gelesen …');
@@ -475,6 +482,7 @@ export function App() {
           onAbgleich={() => setAnsicht('abgleich')}
           onOeffnen={(pfad) => projektOeffnen(pfad, 'pruefen')}
           onGeaendert={projektNeuLesen}
+          liest={!!liest}
           uebersicht={uebersicht}
           onUebersicht={setUebersicht}
         />
@@ -515,8 +523,9 @@ function StartKarten({
         als="main"
         text="Ein neues Projekt mit dem Assistenten anlegen oder einen vorhandenen Projektordner öffnen – durchsehen, abgleichen, prüfen und die Mails benennen."
         meldung={fehler ? { text: fehler, fehler: true } : liest ? { text: liest } : undefined}
-        onNeu={onNeu}
-        onProjekte={liest ? undefined : onWaehlen}
+        // mit Entwurf beginnt „Neues Projekt“ leer – fortgesetzt wird er mit „Weiter mit …“ darunter
+        onNeu={entwurf ? onLeerNeu : onNeu}
+        onProjekte={() => !liest && onWaehlen()}
         fussnote={
           desktop ? (
             <>
@@ -536,9 +545,7 @@ function StartKarten({
             <button className="small" onClick={onNeu}>
               Weiter mit {entwurf}
             </button>{' '}
-            <button className="small" title="Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen" onClick={onLeerNeu}>
-              Leer beginnen
-            </button>
+            <span className="muted small-text">– „Neues Projekt“ verwirft den Entwurf und beginnt leer.</span>
           </p>
         )}
       </ProjektEinstieg>

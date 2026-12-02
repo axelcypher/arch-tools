@@ -39,8 +39,7 @@ export function App() {
     return isTauri() || (!s.datei && s.project.storeys.every((st) => !st.shapes.length));
   });
 
-  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
-  /** Projekt übernehmen (Projektübersicht bzw. aus ATLAS) – false, wenn abgebrochen */
+  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen – false, wenn abgebrochen */
   const projektGewaehlt = async (g: GewaehltesProjekt) => {
     if (!(await projektUebernehmen(g.project, g.datei))) return false;
     setProjekteOffen(false);

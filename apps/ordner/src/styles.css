@@ -1583,7 +1583,7 @@
   outline: none;
 }
 .po-baum [role='treeitem']:focus-visible > .po-baum-zeile {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--fokus);
   outline-offset: -2px;
 }
 .po-baum-name .symbol {
@@ -1720,8 +1720,8 @@
   background: var(--hover);
 }
 .po-pfad-teil:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
 }
 .po-pfad [aria-current='location'] {
   padding: 0 var(--s1);

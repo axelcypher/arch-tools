@@ -288,7 +288,7 @@ describe('ATLAS (Projektordner)', () => {
     expect(host.textContent).not.toContain('Stammordner für Projekte');
     expect(host.textContent).toContain('ZIP-Datei zum Herunterladen');
 
-    // zurück zu den Stammdaten über die Schrittleiste (besucht und vollständig: Häkchen), dann „Leer beginnen“ auf der Startseite
+    // zurück zu den Stammdaten über die Schrittleiste (besucht und vollständig: Häkchen), dann leer beginnen auf der Startseite
     const stammdaten = knopf(neu(host), 'Stammdaten');
     expect(stammdaten.getAttribute('aria-label')).toBe('Stammdaten (erledigt)');
     expect(stammdaten.querySelector('.po-schritt-nr svg.symbol')).not.toBeNull();
@@ -298,8 +298,9 @@ describe('ATLAS (Projektordner)', () => {
     const start = host.querySelector('[data-ansicht="start"]')!;
     expect(start.querySelector('.po-entwurf')?.textContent).toContain('Angefangen: 2026-014');
     expect(knopf(start, 'Weiter mit 2026-014')).toBeTruthy();
-    expect(knopf(start, 'Leer beginnen').title).toContain('Entwurf verwerfen');
-    act(() => knopf(start, 'Leer beginnen').click());
+    // mit Entwurf beginnt „Neues Projekt“ im Einstieg leer (fortgesetzt wird mit „Weiter mit …“)
+    expect(start.querySelector('.po-entwurf')?.textContent).toContain('„Neues Projekt“ verwirft den Entwurf');
+    act(() => knopf(start.querySelector('.pw-aktionen')!, 'Neues Projekt').click());
     expect(useOrdner.getState().stamm).toMatchObject({ nummer: '', beteiligte: [], bearbeiter: 'TP' });
     expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
     // ohne Stammdaten sind die späteren Schritte gesperrt

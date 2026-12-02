@@ -51,7 +51,7 @@ Klick auf ein Projekt öffnet es – es wird das **aktive Projekt** und zeigt si
 im Kopf beginnt den Assistenten, „Anderen Ordner öffnen …“ öffnet einen Projektordner an beliebiger Stelle (der Ordner muss
 nicht nach dem Schema heißen). Ohne eingestellten Stammordner (und im Browser) steht hier der gemeinsame Einstieg aller Apps mit „Neues
 Projekt“ und „Projekt wählen …“ (einen Projektordner öffnen); ein angefangener Entwurf steht darunter mit „Weiter mit
-…“ und „Leer beginnen“.
+…“ – „Neues Projekt“ verwirft ihn dann und beginnt leer (wie „Leer beginnen“ in der Projektübersicht).
 
 Wer ein anderes Projekt öffnet, während im Abgleich noch nicht Übernommenes steht, wird vorher gefragt („Abgleich
 verwerfen?“ mit *Abbrechen* und *Verwerfen*); dasselbe Projekt erneut zu öffnen oder zur Startseite zu wechseln

@@ -52,6 +52,7 @@ export function PruefView({
   onMails,
   onOeffnen,
   onGeaendert,
+  liest,
   onCsv,
   uebersicht,
   onUebersicht,
@@ -67,6 +68,8 @@ export function PruefView({
   onOeffnen?: (pfad: string) => void;
   /** im Projektordner wurde etwas angelegt (fehlende Ordner) */
   onGeaendert?: () => void;
+  /** ATLAS liest das aktive Projekt gerade neu ein (etwa nach „Erneut prüfen“) */
+  liest?: boolean;
   /** meldet, welcher Bericht als CSV ausgegeben werden kann – für „Datei → Exportieren → CSV …“ */
   onCsv?: (csv: CsvAusgabe | null) => void;
   /** Übersicht aller Projekte – von ATLAS gehalten, damit sie den Wechsel des Projekts übersteht (sonst hier) */
@@ -197,7 +200,7 @@ export function PruefView({
           {g?.pfad && (
             <>
               {/* das aktive Projekt: ATLAS liest es frisch ein (die Prüfung folgt dem neuen Stand) – sonst nur den Bericht */}
-              <button disabled={!!laeuft} onClick={() => (onGeaendert && g.pfad === projekt.pfad ? onGeaendert() : void pruefenPfad(g.pfad))}>
+              <button disabled={!!laeuft || liest} onClick={() => (onGeaendert && g.pfad === projekt.pfad ? onGeaendert() : void pruefenPfad(g.pfad))}>
                 Erneut prüfen
               </button>
               <button onClick={() => void oeffneOrdner(g.pfad).catch((e) => setFehler(String(e)))}>
@@ -206,11 +209,11 @@ export function PruefView({
             </>
           )}
           {fs && roots.length > 0 && (
-            <button disabled={!!laeuft} onClick={() => void allePruefenJetzt()} title="Alle Projektordner der Stammordner prüfen – nur lesend – mit Übersicht und CSV">
+            <button disabled={!!laeuft || liest} onClick={() => void allePruefenJetzt()} title="Alle Projektordner der Stammordner prüfen – nur lesend – mit Übersicht und CSV">
               Alle Projekte prüfen
             </button>
           )}
-          {laeuft && <span className="busy">{laeuft}</span>}
+          {(laeuft || liest) && <span className="busy">{laeuft ?? 'Projektordner wird gelesen …'}</span>}
         </div>
         {fehler && (
           <p className="meldung fehler" role="alert">
@@ -305,7 +308,7 @@ export function PruefView({
                     {b.aktion === 'ordnerAnlegen' && fs && g.pfad && g.ergebnis.fehlendeOrdner.length > 0 && (
                       <button
                         className="small po-befund-aktion"
-                        disabled={!!laeuft}
+                        disabled={!!laeuft || liest}
                         onClick={() => void fehlendeAnlegen()}
                         title="Legt nur die fehlenden Ordner der Struktur an – sonst wird nichts verändert"
                       >
