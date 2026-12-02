@@ -370,6 +370,8 @@ export class SpeicherDateisystem implements Dateisystem {
 
   async dokumentAnlegen(root: string, pfad: string, daten: Uint8Array): Promise<void> {
     const p = this.pfad(root, pfad);
+    // dieselben Endungen wie die Hülle (DOKUMENTE in src-tauri/src/befehle.rs)
+    if (!/\.(pdf|xlsx|xlsm|docx|oap)$/i.test(pfad)) throw new Error(`${pfad}: Nur PDF-, Excel-, Word- und Projektdateien dürfen hier gespeichert werden`);
     if (this.dateien.has(p)) throw new Error(`${pfad}: Die Datei gibt es schon`);
     this.dateien.set(p, daten);
     this.beruehren(p);

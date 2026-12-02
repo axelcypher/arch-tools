@@ -962,6 +962,40 @@ Projektarchiv von QUADRIO (Flächenrechner), TERRIO (GRZ-Nachweis), NUMIO (Koste
   Angaben von der Projektkarte ab, übernimmt „In die Projektkarte übernehmen“ sie – beim Speichern landen sie dann
   in der Projektdatei.
 
+### Neues Dokument aus Vorlage
+
+Word- und Excel-Dokumente (Erläuterung, Anschreiben, Liste …) entstehen direkt im Projektordner, ohne Umweg über den
+Vorlagenordner und ohne den Kopf von Hand anzupassen:
+
+- **Aufruf:** im Projektordner der Seitenleiste das Plus („Neues Dokument aus Vorlage …“), im Kontextmenü eines Ordners
+  „Neues Dokument aus Vorlage …“ (dieser Ordner ist dann vorgeschlagen) oder „Datei → Neues Dokument aus Vorlage …“.
+- **Vorlage:** Auswahl aus dem **Vorlagenordner** des Büros – derselbe wie in ATLAS (Einstellungen › Pfade und
+  Benennung › Vorlagen › „Vorlagenordner“), mit allen Unterordnern, durchsuchbar. Es zählen Word (`.docx`, `.dotx`)
+  und Excel (`.xlsx`, `.xltx`), Vorlagen mit Makros nicht; Sperrdateien von Office (`~$…`) und versteckte Ordner nicht. Ohne
+  eingestellten Vorlagenordner führt „Vorlagenordner einstellen …“ in die Einstellungen.
+- **Name:** vorgeschlagen ist der Name der Vorlage (ohne Endung und ohne Platzhalter). Der Dateiname folgt dem Schema
+  „Dateinamen der Vorlagen im Projekt“ (Vorgabe `{PROJEKT_KUERZEL} {Name}`, `{Name}` = eingegebener Name) und steht
+  als Vorschau unter dem Feld: „Erläuterung Stellplätze“ → `BS9 Erläuterung Stellplätze.docx`. Beginnt der Name schon
+  mit dem Kürzel, steht es nicht doppelt. Office-Vorlagen werden zu Dokumenten (`.dotx` → `.docx`, `.xltx` → `.xlsx`).
+- **Ablage:** vorgeschlagen ist der erste vorhandene von: Ordner aus dem Kontextmenü, der zuletzt für diese Vorlage
+  gewählte (je Rechner gemerkt), der gleichnamige Ordner der Vorlage (bei einem Vorlagenordner, der wie ein
+  Projektordner aufgebaut ist), der Antragsordner der aktiven Fassung (in der Ansicht „Antrag“ der Seitenleiste
+  zuerst), sonst die oberste Ebene. „Anderer Ordner …“ zeigt den Ordnerbaum des Projekts.
+- **Vorhandener Name:** Der Dialog warnt („… gibt es dort schon“) und legt „Name (2).docx“ an; „Vorhandene öffnen“
+  öffnet die bisherige Datei. Überschrieben wird nie.
+- **Projektdaten:** dieselben Platzhalter wie in den Vorlagen von ATLAS und den Excel-Vorlagen von QUADRIO und TERRIO
+  (`{{projekt.adresse}}`, `{{bauherr.name}}`, `{{projekt.aktenzeichen}}`, `{{grundstueck.flurtext}}`,
+  `{{DATUM:TT.MM.JJJJ}}` …, Liste in [projektordner.md](projektordner.md#inhalte)), aus der Projektdatei (.oap); dazu
+  `{{antrag.fassung}}` (aktive Fassung, z. B. BAUA 2) und `{{antrag.art}}` (BAUA). `{{PROJEKT_KUERZEL}}` ist wie im
+  Dateinamen der Name des Projektordners, `{{projekt.nummer}}` der Projektcode der Projektdatei. In Word gelten Text, Kopf- und
+  Fußzeilen (ein Platzhalter muss in einem Zug getippt sein), in Excel die Vorlagen-Engine mit Wiederholungszeilen.
+  Ohne Projektdatei werden nur Kürzel, Titel, Datum und Antrag eingesetzt; die übrigen Platzhalter bleiben stehen.
+- **Danach:** „danach in Word öffnen“ bzw. „… in Excel öffnen“ (je Rechner gemerkt, Vorgabe an) öffnet das Dokument.
+  Ein Hinweis unten rechts nennt Datei und Ordner („Ordner öffnen“) und meldet Platzhalter, die nicht ersetzt wurden
+  („Nicht ersetzt: {{foo}}“, dann als Warnung).
+- Umsetzung: `neuesDokument.ts`, Dialog `components/NeuesDokument.tsx`; Füllen und Benennen gemeinsam mit ATLAS in
+  `packages/core/src/vorlagen/dokument.ts`.
+
 ### Katasterpläne
 
 Die Katasterpläne (QGIS) sind nach ATLAS umgezogen – siehe [projektordner.md](projektordner.md#katasterpläne).
