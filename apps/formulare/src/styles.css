@@ -3229,6 +3229,42 @@ button.icon.fo-gl-bed.gesetzt {
   flex-shrink: 0;
 }
 
+/* ---------- Neues Dokument aus Vorlage (Liste und Zeilen wie „Formular hinzufügen“) ---------- */
+
+.nd-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.nd .meldung > p + button {
+  margin-top: var(--s2);
+}
+.nd-pfad {
+  overflow-wrap: anywhere;
+}
+.nd-ziel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+}
+.nd-ziel > .field-label {
+  flex-basis: 100%;
+}
+.nd-ziel > .ex-pfad {
+  flex: 1;
+  min-width: 0;
+}
+.nd-konflikt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.nd-konflikt > button {
+  flex-shrink: 0;
+}
+
 /* Einstellungen › Sichern & Übertragen */
 .sg-liste {
   list-style: none;

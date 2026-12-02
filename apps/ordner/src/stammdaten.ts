@@ -1,7 +1,7 @@
 import type { Namensschema } from '@core/namensschema';
 import { namensschemaAus, VORGABE_NAMENSSCHEMA } from '@core/namensschema';
-import { projektWerte } from '@core/excel/projekt';
-import type { ExportContext, Row, Value } from '@core/excel/context';
+import type { ExportContext } from '@core/excel/context';
+import { projektKontext } from '@core/vorlagen/dokument';
 import type { Anschrift, Bauherr, Bebauungsplan, Beteiligter, Grundstueck, Kontakt, Project, ProjectMeta, ProjektordnerAngaben, ProjektStatus, Koordinaten } from '@core/model';
 import { createProject, leereAnschrift, LEISTUNGSPHASEN } from '@core/model';
 import { gleich } from '@core/zusammenfuehren';
@@ -343,25 +343,9 @@ export function mitAlterProjektJson(a: ProjektAngaben, alt: ProjektAngaben): Pro
 /* ---------- Platzhalter ---------- */
 
 /**
- * Werte für Platzhalter in Vorlagen. Die Projektangaben heißen wie in den Excel-Vorlagen der anderen Werkzeuge
- * ({{projekt.name}}, {{bauherr.name}} …), dazu kommen die Angaben dieses Tools.
+ * Werte für Platzhalter in Vorlagen – dieselben wie in PERMIO („Neues Dokument aus Vorlage“), aus den Stammdaten über
+ * die Projektdatei (`projektKontext` in @core/vorlagen/dokument).
  */
 export function platzhalter(s: Stammdaten, ordner: string, date = new Date()): ExportContext {
-  const scalars: Record<string, Value> = {
-    ...projektWerte(alsProject(s, { date }), date),
-    'projekt.nummer': s.nummer,
-    'projekt.kurzname': s.kurzname,
-    'projekt.bezeichnung': s.bezeichnung,
-    'projekt.ordner': ordner,
-    'projekt.leistungsphasen': s.leistungsphasen.join(', '),
-    'datum.iso': isoDatum(date),
-    jahr: date.getFullYear(),
-    beteiligte: s.beteiligte.map((b) => [b.rolle && `${b.rolle}:`, b.name, b.kontakt && `(${b.kontakt})`].filter(Boolean).join(' ')).join('\n'),
-    // kurze Namen für Datei- und Ordnernamen
-    nummer: s.nummer,
-    kurzname: s.kurzname,
-  };
-  const beteiligter: Row[] = s.beteiligte.map((b, i) => ({ nr: i + 1, rolle: b.rolle, name: b.name, kontakt: b.kontakt }));
-  const lph: Row[] = LEISTUNGSPHASEN.filter((l) => s.leistungsphasen.includes(l.nr)).map((l) => ({ nr: l.nr, name: l.label }));
-  return { scalars, collections: { beteiligter, lph } };
+  return projektKontext(alsProject(s, { date }), { ordner, date });
 }

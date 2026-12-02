@@ -527,7 +527,7 @@ Die Muster sind zum Ersetzen durch die eigenen Dateien gedacht.
 Platzhalter im **Inhalt** stehen in doppelten Klammern, mit denselben Namen wie in den Excel-Vorlagen der anderen
 Werkzeuge: `{{projekt.nummer}}`, `{{projekt.kurzname}}`, `{{projekt.name}}`, `{{projekt.adresse}}`,
 `{{grundstueck.flurtext}}`, `{{bauherr.name}}`, `{{bauherr.adresse}}`, `{{bauherr.email}}`,
-`{{projekt.bearbeiter}}`, `{{projekt.leistungsphasen}}`, `{{beteiligte}}`, `{{datum}}`, `{{datum.iso}}` …,
+`{{projekt.aktenzeichen}}`, `{{projekt.bearbeiter}}`, `{{projekt.leistungsphasen}}`, `{{beteiligte}}`, `{{datum}}`, `{{datum.iso}}` …,
 dazu die globalen Variablen der Suite (`{{PROJEKT_KUERZEL}}`, `{{DATUM}}`, `{{DATUM:TT.MM.JJJJ}}` …).
 Die vollständige Liste steht im Tool unter **Vorlagen**.
 
@@ -539,6 +539,10 @@ Die vollständige Liste steht im Tool unter **Vorlagen**.
 | alles andere (PDF, DWG, Bilder, `.xlsm` …) | unverändert kopiert |
 
 Unbekannte Platzhalter bleiben stehen, damit Tippfehler auffallen.
+
+Derselbe Vorlagenordner, dasselbe Dateinamenschema und dieselbe Füllung gelten in PERMIO (Formulare) für einzelne
+Dokumente: „Neues Dokument aus Vorlage …“ legt eine Word- oder Excel-Vorlage gefüllt im Projektordner an
+([formulare.md](formulare.md#neues-dokument-aus-vorlage)). Gemeinsamer Code: `packages/core/src/vorlagen/dokument.ts`.
 
 ## Ordner prüfen
 
