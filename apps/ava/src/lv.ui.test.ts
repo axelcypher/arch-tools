@@ -393,7 +393,7 @@ describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)',
       'Vorlagetexte …',
       'LV-Eigenschaften …',
       'Neu nummerieren …',
-      'Drucken …',
+      'Als PDF / Drucken …',
       'GAEB-Export …',
     ]);
     // nur noch ein Menü zum LV

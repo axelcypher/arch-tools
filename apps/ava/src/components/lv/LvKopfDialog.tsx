@@ -7,7 +7,7 @@ import { useAva } from '../../store';
 import { DatumEingabe, Feld, TextEingabe, ZahlEingabe } from '../eingaben';
 
 /** Vorschläge nach VOB/A (Abschnitt 1 und EU) und für private Auftraggeber; freie Eingabe bleibt möglich, vorhandene Werte bleiben erhalten */
-const VERGABEARTEN = [
+export const VERGABEARTEN = [
   'Öffentliche Ausschreibung',
   'Beschränkte Ausschreibung mit Teilnahmewettbewerb',
   'Beschränkte Ausschreibung ohne Teilnahmewettbewerb',

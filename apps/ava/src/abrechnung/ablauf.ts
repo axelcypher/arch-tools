@@ -15,6 +15,7 @@ import { xlsxAendern } from '@core/dokumente/xlsx';
 import type { AvaProjekt, RechnungsDatensatz } from '../avaDaten';
 import { avaAendern } from '../avaDaten';
 import type { AvaDateien, DateiStand } from '../dateien';
+import { liesVollstaendig } from '../dateien';
 import type { AvaEinstellungen, MailVorlage } from '../einstellungen';
 import { neueId } from '../lv/modell';
 import type { Gewerk } from '../projekt';
@@ -216,11 +217,7 @@ export function deckblattDaten(k: Kontext, d: RechnungsDatensatz): DeckblattDate
 
 /** Briefbogen lesen (vollständiger Pfad), falls eingestellt */
 export async function briefbogenLesen(k: Kontext): Promise<Uint8Array | null> {
-  const p = k.e.deckblatt.briefbogen.trim();
-  if (!p) return null;
-  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
-  const r = await k.fs.lies(p.slice(0, i), p.slice(i + 1));
-  return r?.daten ?? null;
+  return k.e.deckblatt.briefbogen.trim() ? liesVollstaendig(k.fs, k.e.deckblatt.briefbogen) : null;
 }
 
 export async function deckblattErzeugen(k: Kontext, d: RechnungsDatensatz): Promise<Uint8Array> {
