@@ -121,6 +121,9 @@ describe('Langtext: Formate wie AVAPLAN (Farbe, Einzug, Listen, Bieterangabe)', 
       { laeufe: [{ text: '', ergaenzung: `${ERGAENZUNG_BIETER}_NR=3` }, { text: 'Ende' }] },
     ];
     expect(ausHtml(flaecheMit(alsHtml(f)))).toEqual(f);
+    // leere Bieterangabe im letzten Absatz bleibt
+    const schluss: Formattext = [{ laeufe: [{ text: 'Text' }] }, { laeufe: [{ text: '', ergaenzung: `${ERGAENZUNG_BIETER}_NR=4` }] }];
+    expect(ausHtml(flaecheMit(alsHtml(schluss)))).toEqual(schluss);
   });
 
   it('Farben aus dem Browser (font color, style rgb) werden zum Index der Farbtabelle; fremde Farben entfallen', () => {

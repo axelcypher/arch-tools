@@ -97,13 +97,29 @@ describe('RTF wie AVAPLAN: Farbe, Einzug, Listen, Textergänzungen', () => {
     expect(gleicherText(rtfLesen(neu), f)).toBe(true);
   });
 
-  it('abweichende Farbtabelle im übernommenen Kopf: Standardtabelle, Farben über den RGB-Wert umgerechnet', () => {
-    const kopf = STANDARD_KOPF.replace(/\{\\colortbl[^}]*\}/, '{\\colortbl\\red0\\green0\\blue0;\\red0\\green0\\blue255;}');
-    const vorher = kopf + '{\\plain\\fs20 x\\par\n}}';
-    // Index 1 der alten Tabelle ist Blau – in der Standardtabelle Index 3
-    const neu = rtfSchreiben([{ laeufe: [{ text: 'blau', farbe: 1 }] }], vorher);
+  it('fremde Farbtabelle: Lesen rechnet auf die Standardtabelle um, Schreiben setzt sie ein – die gewählte Farbe bleibt', () => {
+    const kopf = STANDARD_KOPF.replace(/\{\\colortbl[^}]*\}/, '{\\colortbl\\red0\\green0\\blue0;\\red0\\green0\\blue255;\\red1\\green2\\blue3;}');
+    const vorher = kopf + '{\\plain\\fs20 {\\cf1 blau} {\\cf2 fremd}\\par\n}}';
+    // Index 1 der fremden Tabelle ist Blau – in der Standardtabelle Index 3; eine dort fehlende Farbe wird automatisch
+    expect(rtfLesen(vorher)[0].laeufe).toEqual([{ text: 'blau', farbe: 3 }, { text: ' fremd' }]);
+    const neu = rtfSchreiben([{ laeufe: [{ text: 'rot', farbe: 1 }] }], vorher);
     expect(neu).toContain(/\{\\colortbl[^}]*\}/.exec(STANDARD_KOPF)![0]);
-    expect(neu).toContain('{\\cf3 blau}');
+    expect(neu).toContain('{\\cf1 rot}');
+    expect(rtfLesen(neu)[0].laeufe).toEqual([{ text: 'rot', farbe: 1 }]);
+  });
+
+  it('Kopf ohne Farbtabelle: die Standardtabelle wird hinter den Schriften eingesetzt', () => {
+    const vorher = STANDARD_KOPF.replace(/\{\\colortbl[^}]*\}/, '') + '{\\plain\\fs20 x\\par\n}}';
+    const neu = rtfSchreiben([{ laeufe: [{ text: 'rot', farbe: 1 }] }], vorher);
+    expect(neu).toContain('Wingdings;}}{\\colortbl');
+    expect(rtfLesen(neu)[0].laeufe).toEqual([{ text: 'rot', farbe: 1 }]);
+  });
+
+  it('eine leere Ergänzung im letzten Absatz wird nicht als leerer Schlussabsatz abgeschnitten', () => {
+    const rtf = STANDARD_KOPF + '{\\plain\\fs20 Text\\par\n\\plain\\fs20 {\\*\\bkmkstart APTSE=2_TE=B_NR=1}{\\*\\bkmkend APTSE=2_TE=B_NR=1}\\par\n}}';
+    const f = rtfLesen(rtf);
+    expect(f).toEqual([{ laeufe: [{ text: 'Text' }] }, { laeufe: [{ text: '', ergaenzung: 'APTSE=2_TE=B_NR=1' }] }]);
+    expect(rtfSchreiben(f, rtf)).toContain('{\\*\\bkmkstart APTSE=2_TE=B_NR=1}{\\*\\bkmkend APTSE=2_TE=B_NR=1}');
   });
 
   it('ohne Symbolschrift im Kopf steht der Listenpunkt in der Grundschrift', () => {

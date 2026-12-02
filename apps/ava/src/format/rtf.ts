@@ -98,6 +98,17 @@ interface Zustand {
 /** RTF lesen; Text ohne RTF-Kopf wird als einfacher Text genommen (je Zeile ein Absatz) */
 export function rtfLesen(rtf: string): Formattext {
   if (!istRtf(rtf)) return textAlsAbsaetze(rtf);
+  // Farben als Index der Standard-Farbtabelle führen: eine fremde Tabelle über den RGB-Wert umrechnen
+  const eigeneTabelle = /\{\\colortbl[^}]*\}/.exec(rtf)?.[0];
+  const farbeStandard = (() => {
+    if (!eigeneTabelle || eigeneTabelle === STANDARD_FARBTABELLE) return (i: number) => i;
+    const eigene = farbtabelle(eigeneTabelle) ?? [];
+    const standard = farbtabelle(STANDARD_FARBTABELLE)!;
+    return (i: number) => {
+      const neu = eigene[i] ? standard.indexOf(eigene[i]) : -1;
+      return neu > 0 ? neu : 0;
+    };
+  })();
   const absaetze: Absatz[] = [];
   let absatz: Absatz = { laeufe: [] };
   let listeImAbsatz: Absatz['liste'];
@@ -247,7 +258,7 @@ export function rtfLesen(rtf: string): Formattext {
           z.farbe = 0;
           break;
         case 'cf':
-          z.farbe = zahl ?? 0;
+          z.farbe = farbeStandard(zahl ?? 0);
           break;
         case 'pard':
           if (!z.ueberspringen) {
@@ -309,8 +320,9 @@ export function rtfLesen(rtf: string): Formattext {
     i = j;
   }
   if (absatz.laeufe.length) absatzEnde();
-  // abschließende leere Absätze gehören nicht zum Text
-  while (absaetze.length && !absatzText(absaetze[absaetze.length - 1]).trim()) absaetze.pop();
+  // abschließende leere Absätze gehören nicht zum Text – außer sie tragen eine (leere) Textergänzung
+  const leer = (a: Absatz) => !absatzText(a).trim() && !a.ergaenzung && !a.laeufe.some((l) => l.ergaenzung);
+  while (absaetze.length && leer(absaetze[absaetze.length - 1])) absaetze.pop();
   return absaetze;
 }
 
@@ -422,24 +434,21 @@ function farbtabelle(kopf: string): string[] | null {
     });
 }
 
+const STANDARD_FARBTABELLE = /\{\\colortbl[^}]*\}/.exec(STANDARD_KOPF)![0];
+
 /**
- * Kopf und Farben passend machen: Die angebotenen Farben (FARBEN) meinen die Indizes der Standard-Farbtabelle. Hat der
- * übernommene Kopf eine andere Farbtabelle, wird sie durch die Standardtabelle ersetzt und jede Farbe über ihren
- * RGB-Wert umgerechnet (was dort fehlt, wird automatisch).
+ * Kopf passend zu den Farben: `Lauf.farbe` meint immer einen Index der Standard-Farbtabelle (fremde Tabellen rechnet
+ * schon das Lesen um). Enthält der Text Farben und hat der übernommene Kopf eine andere oder gar keine Farbtabelle,
+ * wird die Standardtabelle eingesetzt.
  */
-function farbenAngleichen(kopf: string, f: Formattext): { kopf: string; f: Formattext } {
-  const standardTbl = /\{\\colortbl[^}]*\}/.exec(STANDARD_KOPF)![0];
-  const altTbl = /\{\\colortbl[^}]*\}/.exec(kopf)?.[0];
-  if (altTbl === standardTbl || !f.some((a) => a.laeufe.some((l) => l.farbe))) return { kopf, f };
-  const alt = farbtabelle(kopf) ?? [];
-  const standard = farbtabelle(STANDARD_KOPF)!;
-  const neuerKopf = altTbl ? kopf.replace(altTbl, standardTbl) : kopf.replace(/(\{\\fonttbl(?:[^{}]|\{[^{}]*\})*\})/, `$1${standardTbl}`);
-  const umrechnen = (i: number) => {
-    const rgb = alt[i];
-    const neu = rgb ? standard.indexOf(rgb) : -1;
-    return neu > 0 ? neu : undefined;
-  };
-  return { kopf: neuerKopf, f: f.map((a) => ({ ...a, laeufe: a.laeufe.map((l) => (l.farbe ? laufNormal({ ...l, farbe: umrechnen(l.farbe) }) : l)) })) };
+function kopfMitFarben(kopf: string, f: Formattext): string {
+  if (!f.some((a) => a.laeufe.some((l) => l.farbe))) return kopf;
+  const alt = /\{\\colortbl[^}]*\}/.exec(kopf)?.[0];
+  if (alt === STANDARD_FARBTABELLE) return kopf;
+  if (alt) return kopf.replace(alt, STANDARD_FARBTABELLE);
+  const fonts = /\{\\fonttbl(?:[^{}]|\{[^{}]*\})*\}/.exec(kopf);
+  if (fonts) return kopf.replace(fonts[0], fonts[0] + STANDARD_FARBTABELLE);
+  return STANDARD_KOPF;
 }
 
 /**
@@ -449,20 +458,21 @@ function farbenAngleichen(kopf: string, f: Formattext): { kopf: string; f: Forma
  * `vorher` liefert den Kopf (Schriften, Farben).
  */
 export function rtfSchreiben(text: Formattext, vorher?: string): string {
-  const { kopf, f } = farbenAngleichen(rtfKopf(vorher), text);
+  const f = text;
+  const kopf = kopfMitFarben(rtfKopf(vorher), f);
   const symbol = symbolSchrift(kopf);
   let nr = 0;
   let teNr = 0;
   /** offene Textergänzung (Kennung) und ihr Lesezeichen */
-  let offen: { kennung: string; marke: string } | null = null;
+  const te: { offen: { kennung: string; marke: string } | null } = { offen: null };
   const schliessen = () => {
-    const t = offen ? `{\\*\\bkmkend ${offen.marke}}` : '';
-    offen = null;
+    const t = te.offen ? `{\\*\\bkmkend ${te.offen.marke}}` : '';
+    te.offen = null;
     return t;
   };
   const oeffnen = (kennung: string) => {
-    offen = { kennung, marke: `${ergaenzungsArt(kennung)}_NR=${++teNr}` };
-    return `{\\*\\bkmkstart ${offen.marke}}`;
+    te.offen = { kennung, marke: `${ergaenzungsArt(kennung)}_NR=${++teNr}` };
+    return `{\\*\\bkmkstart ${te.offen.marke}}`;
   };
   /** Kennung, mit der ein Absatz beginnt (leerer Absatz innerhalb einer Ergänzung: deren Kennung) */
   const beginn = (a: Absatz | undefined) => (a ? (a.laeufe.length ? a.laeufe[0].ergaenzung : a.ergaenzung) : undefined);
@@ -472,15 +482,15 @@ export function rtfSchreiben(text: Formattext, vorher?: string): string {
   for (const [ai, a] of f.entries()) {
     let inhalt = '';
     const hatText = a.laeufe.some((l) => l.text);
-    if (!a.laeufe.length && a.ergaenzung && offen?.kennung !== a.ergaenzung) inhalt += schliessen() + oeffnen(a.ergaenzung);
+    if (!a.laeufe.length && a.ergaenzung && te.offen?.kennung !== a.ergaenzung) inhalt += schliessen() + oeffnen(a.ergaenzung);
     for (const l of a.laeufe) {
       // jede Kennung ein eigenes Lesezeichen – auch zwei direkt aneinander
-      if (offen && offen.kennung !== l.ergaenzung) inhalt += schliessen();
-      if (!offen && l.ergaenzung) inhalt += oeffnen(l.ergaenzung);
+      if (te.offen && te.offen.kennung !== l.ergaenzung) inhalt += schliessen();
+      if (!te.offen && l.ergaenzung) inhalt += oeffnen(l.ergaenzung);
       inhalt += laufRtf({ ...l, ergaenzung: undefined });
     }
     // eine Ergänzung reicht nur dann in den nächsten Absatz, wenn dieser mit ihr beginnt
-    if (offen && beginn(f[ai + 1]) !== offen.kennung) inhalt += schliessen();
+    if (te.offen && beginn(f[ai + 1]) !== te.offen.kennung) inhalt += schliessen();
     const liste = hatText ? a.liste : undefined;
     const einzug = !liste && a.einzug ? Math.min(EINZUG_MAX, Math.max(0, Math.round(a.einzug))) : 0;
     const art = liste ? `liste-${liste}` : einzug ? `einzug-${einzug}` : '';

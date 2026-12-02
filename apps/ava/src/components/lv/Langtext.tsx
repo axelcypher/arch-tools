@@ -122,7 +122,9 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
     else if (k.nodeType === 3 && k.textContent?.trim()) absatz(k);
     else if (k instanceof HTMLElement) absatz(k);
   }
-  while (absaetze.length && !absaetze[absaetze.length - 1].laeufe.some((l) => l.text.trim())) absaetze.pop();
+  // leere Schlussabsätze entfallen – außer sie tragen eine (leere) Bieterangabe
+  const leer = (a: Absatz) => !a.ergaenzung && !a.laeufe.some((l) => l.text.trim() || l.ergaenzung);
+  while (absaetze.length && leer(absaetze[absaetze.length - 1])) absaetze.pop();
   return absaetze;
 }
 
