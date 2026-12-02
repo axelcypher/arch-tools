@@ -67,6 +67,18 @@ export interface AvaEinstellungen {
     schlusstext: string;
   };
   mail: { vorlagen: MailVorlage[] };
+  lvDruck: {
+    /** Logo des Büros (PNG oder JPG, vollständiger Pfad) – oben rechts auf dem Deckblatt */
+    logo: string;
+    /** Logo auch klein in der Kopfzeile jeder Seite */
+    logoInKopf: boolean;
+    /** Fußzeile links; leer = erste Zeile des Büros (Abschnitt „Deckblatt der Rechnungsprüfung“) */
+    fusszeile: string;
+    /** Beschriftungen der Felder für den Bieter auf dem Deckblatt; leere Zeile = weitere Zeile ohne Beschriftung */
+    bieterfelder: string[];
+    /** Erklärung des Bieters über der Unterschrift */
+    erklaerung: string;
+  };
   lv: {
     /** Format neuer LV-Dateien */
     neuesFormat: 'aslv' | 'oalv';
@@ -102,6 +114,11 @@ export const VORGABE_MAIL: MailVorlage[] = [
   },
 ];
 
+export const VORGABE_BIETERFELDER = ['Firma', 'Anschrift', '', 'Ansprechpartner', 'Telefon', 'E-Mail'];
+
+export const VORGABE_ERKLAERUNG =
+  'Ich/Wir bieten die Ausführung der beschriebenen Leistungen zu den eingesetzten Preisen an. An das Angebot halte(n) ich/wir mich/uns bis zum Ablauf der Bindefrist gebunden.';
+
 export const VORGABE: AvaEinstellungen = {
   ablage: {
     gewerke: 'Gewerke',
@@ -118,6 +135,7 @@ export const VORGABE: AvaEinstellungen = {
   scan: { ordner: '', endungen: ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'] },
   deckblatt: { briefbogen: '', buero: '', bearbeiter: '', fusszeile: '', schlusstext: VORGABE_SCHLUSSTEXT },
   mail: { vorlagen: VORGABE_MAIL },
+  lvDruck: { logo: '', logoInKopf: true, fusszeile: '', bieterfelder: VORGABE_BIETERFELDER, erklaerung: VORGABE_ERKLAERUNG },
   lv: { neuesFormat: 'aslv', dateiname: '{PROJEKT_KUERZEL} {DATUM} LV {Gewerk}' },
 };
 
@@ -134,8 +152,12 @@ export function einstellungenAus(roh: unknown): AvaEinstellungen {
     scan: teil('scan', VORGABE.scan),
     deckblatt: teil('deckblatt', VORGABE.deckblatt),
     mail: teil('mail', VORGABE.mail),
+    lvDruck: teil('lvDruck', VORGABE.lvDruck),
     lv: teil('lv', VORGABE.lv),
   };
+  if (!Array.isArray(e.lvDruck.bieterfelder) || !e.lvDruck.bieterfelder.every((f) => typeof f === 'string')) e.lvDruck.bieterfelder = VORGABE.lvDruck.bieterfelder;
+  for (const k of ['logo', 'fusszeile', 'erklaerung'] as const) if (typeof e.lvDruck[k] !== 'string') e.lvDruck[k] = VORGABE.lvDruck[k];
+  if (typeof e.lvDruck.logoInKopf !== 'boolean') e.lvDruck.logoInKopf = VORGABE.lvDruck.logoInKopf;
   if (!Array.isArray(e.ablage.archive)) e.ablage.archive = VORGABE.ablage.archive;
   if (!Array.isArray(e.ablage.mailOrdner)) e.ablage.mailOrdner = VORGABE.ablage.mailOrdner;
   if (!Array.isArray(e.rechnungen.muster) || !e.rechnungen.muster.length) e.rechnungen.muster = VORGABE.rechnungen.muster;

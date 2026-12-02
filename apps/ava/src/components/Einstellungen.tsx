@@ -19,7 +19,7 @@ import { Feld, TextEingabe, ZahlEingabe } from './eingaben';
 
 /**
  * Seite „FABRIO“ im zentralen Einstellungsdialog (docs/design.md, „Einstellungen“): Rechnungen, Prüfung, Deckblatt,
- * Scanordner, Mailvorlagen und Leistungsverzeichnisse. Ablage, Rechnungsmuster und der Name neuer LV-Dateien stehen auf
+ * Scanordner, Mailvorlagen, Leistungsverzeichnisse und LV als PDF. Ablage, Rechnungsmuster und der Name neuer LV-Dateien stehen auf
  * „Pfade und Benennung“ (Verweise). Änderungen gelten mit „Übernehmen“ und werden wie bisher mit `einstellungenSetzen`
  * in den Bereich `ava` des gemeinsamen Konfigurationsordners geschrieben; im Notbetrieb ist die Seite gesperrt.
  */
@@ -80,7 +80,7 @@ export function fabrioSeiteAnmelden(): () => void {
     id: FABRIO_SEITE,
     app: 'ava',
     titel: 'FABRIO',
-    text: 'Rechnungen, Prüfung, Deckblatt, Scanordner, Mailvorlagen',
+    text: 'Rechnungen, Prüfung, Deckblatt, Scanordner, Mailvorlagen, LV als PDF',
     symbol: 'liste',
     inhalt: () => <FabrioSeite />,
     entwurf: FABRIO_ENTWURF,
@@ -207,7 +207,7 @@ export function FabrioSeite() {
           </div>
         </Abschnitt>
 
-        <Abschnitt titel="Deckblatt">
+        <Abschnitt titel="Deckblatt der Rechnungsprüfung">
           <div className="feldraster">
             <Feld label="Briefbogen (PDF)" hinweis="erste Seite als Hintergrund; leer = Büroname oben rechts und Fußzeile" breit>
               <div className="ava-reihe">
@@ -223,7 +223,7 @@ export function FabrioSeite() {
                 </button>
               </div>
             </Feld>
-            <Feld label="Büro (mehrzeilig)" breit>
+            <Feld label="Büro (mehrzeilig)" hinweis="erste Zeile = Name; steht auch auf dem Deckblatt und in der Fußzeile der LV-PDF" breit>
               <TextEingabe mehrzeilig zeilen={2} wert={e.deckblatt.buero || bueroName()} onChange={(buero) => setze('deckblatt', { buero })} />
             </Feld>
             <Feld label="Unterschrift „i.A. …“" hinweis="leer = Bearbeiter des Projekts">
@@ -277,6 +277,52 @@ export function FabrioSeite() {
             Name neuer LV-Dateien: <code>{gespeichert.lv.dateiname}</code> – dahinter folgt die Bezeichnung.
           </p>
           <PfadeVerweis fokus="vorlagen.fabrio.lv" text="Name neuer LV-Dateien …" />
+        </Abschnitt>
+
+        <Abschnitt
+          titel="LV als PDF"
+          text="Für Deckblatt und Seiten der LV-PDF (LV-Menü › „Als PDF / Drucken …“). Bauvorhaben, Bauherr, Termine und LV-Nummer gehören zum LV und stehen in der LV-Datei; Büro und Anschrift kommen aus „Deckblatt der Rechnungsprüfung“."
+        >
+          <div className="feldraster">
+            <Feld label="Logo (PNG oder JPG)" hinweis="oben rechts auf dem Deckblatt; leer = ohne Logo" breit>
+              <div className="ava-reihe">
+                <TextEingabe wert={e.lvDruck.logo} onChange={(logo) => setze('lvDruck', { logo: logo.trim() })} />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const d = await openFileWithPath({ filterName: 'Bild', extensions: ['png', 'jpg', 'jpeg'] });
+                    if (d?.pfad) setze('lvDruck', { logo: d.pfad });
+                  }}
+                >
+                  Datei wählen …
+                </button>
+              </div>
+            </Feld>
+            <label className="toggle feldraster-breit">
+              <input type="checkbox" checked={e.lvDruck.logoInKopf} onChange={(x) => setze('lvDruck', { logoInKopf: x.target.checked })} /> Logo auch klein in der Kopfzeile jeder Seite
+            </label>
+            <Feld label="Fußzeile links" hinweis="leer = Name des Büros" breit>
+              <TextEingabe wert={e.lvDruck.fusszeile} onChange={(fusszeile) => setze('lvDruck', { fusszeile })} />
+            </Feld>
+            <Feld label="Felder für den Bieter" hinweis="je Zeile eine Beschriftung; leere Zeile = weitere Zeile ohne Beschriftung (z. B. zweite Zeile der Anschrift)">
+              <TextEingabe
+                mehrzeilig
+                zeilen={6}
+                wert={e.lvDruck.bieterfelder.join('\n')}
+                onChange={(t) =>
+                  setze('lvDruck', {
+                    bieterfelder: t
+                      .replace(/\s+$/, '')
+                      .split('\n')
+                      .map((z) => z.trim()),
+                  })
+                }
+              />
+            </Feld>
+            <Feld label="Erklärung des Bieters" hinweis="steht über „Ort, Datum“ und der Unterschrift">
+              <TextEingabe mehrzeilig zeilen={6} wert={e.lvDruck.erklaerung} onChange={(erklaerung) => setze('lvDruck', { erklaerung })} />
+            </Feld>
+          </div>
         </Abschnitt>
 
         <Abschnitt titel="Vorgabe" text="Alle Abschnitte dieser Seite auf die Vorgabe zurücksetzen – Ablage und Dateinamen nicht, sie stehen auf „Pfade und Benennung“. Wirksam erst mit „Übernehmen“.">
