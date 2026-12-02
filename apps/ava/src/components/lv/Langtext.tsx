@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Absatz, Formattext, Lauf } from '../../format/rtf';
 import { gleicherText } from '../../format/rtf';
 import { entwurfSetzen, useEntwurfAufraeumen } from '../eingaben';
@@ -88,12 +88,13 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
 }
 
 /** Tabulator an der Schreibmarke einfügen – im Editor als Geviertleerzeichen (alsHtml/ausHtml wandeln es in \t) */
-function tabulatorEinfuegen() {
+function tabulatorEinfuegen(feld: HTMLElement) {
   // insertText hält den Rückgängig-Stapel des Editors (Strg+Z im Feld); ohne den Befehl über die Auswahl
   if (typeof document.execCommand === 'function' && document.execCommand('insertText', false, '\u2003')) return;
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return;
   const r = sel.getRangeAt(0);
+  if (!feld.contains(r.commonAncestorContainer)) return;
   r.deleteContents();
   const t = document.createTextNode('\u2003');
   r.insertNode(t);
@@ -109,6 +110,9 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
   // begonnene Eingabe zählt als ungespeicherte LV-Änderung (●), auch solange die Schreibmarke im Feld steht
   const fokus = useRef(false);
   useEntwurfAufraeumen(fokus);
+  /** nach Esc: Tab springt wieder zum nächsten Feld (bis zur nächsten Taste bzw. bis zum Verlassen) – „Esc, dann Tab“ */
+  const tabFrei = useRef(false);
+  const hinweisId = useId();
   useEffect(() => {
     const el = ref.current;
     if (!el || document.activeElement === el) return;
@@ -117,6 +121,7 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
   }, [wert]);
   const uebernehmen = () => {
     fokus.current = false;
+    tabFrei.current = false;
     entwurfSetzen(false);
     const el = ref.current;
     if (!el) return;
@@ -169,7 +174,7 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
         role="textbox"
         aria-multiline="true"
         aria-label="Langtext"
-        title={nurLesen ? undefined : 'Tab setzt einen Tabulator, Umschalt+Tab bzw. Esc verlässt das Feld'}
+        aria-describedby={nurLesen ? undefined : hinweisId}
         aria-readonly={nurLesen || undefined}
         onKeyUp={zustandLesen}
         onMouseUp={zustandLesen}
@@ -181,15 +186,29 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
         onInput={() => ref.current && entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current))}
         onBlur={uebernehmen}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') ref.current?.blur();
-          // Tab setzt einen Tabulator (wie in der LV-Datei); Umschalt+Tab und Esc verlassen das Feld
-          else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !nurLesen) {
-            e.preventDefault();
-            tabulatorEinfuegen();
-            ref.current && entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current));
-          }
+          if (e.key === 'Escape') {
+            // zweistufig: erstes Esc gibt Tab frei (weiter zum nächsten Feld), zweites verlässt das Feld (zurück zur Tabelle)
+            if (nurLesen || tabFrei.current) ref.current?.blur();
+            else {
+              e.preventDefault();
+              tabFrei.current = true;
+            }
+          } else if (e.key === 'Tab') {
+            // Tab setzt einen Tabulator (wie in der LV-Datei); Umschalt+Tab und Tab nach Esc wechseln das Feld
+            if (!nurLesen && !tabFrei.current && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing && ref.current) {
+              e.preventDefault();
+              tabulatorEinfuegen(ref.current);
+              // für den Ersatzweg ohne insertText (der löst selbst kein input aus)
+              entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current));
+            }
+          } else if (e.key !== 'Shift') tabFrei.current = false;
         }}
       />
+      {!nurLesen && (
+        <span id={hinweisId} className="field-hint">
+          Tab setzt einen Tabulator. Zum nächsten Feld: Esc, dann Tab. Zurück zur Tabelle: zweimal Esc.
+        </span>
+      )}
     </div>
   );
 }

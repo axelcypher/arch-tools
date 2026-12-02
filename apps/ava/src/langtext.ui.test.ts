@@ -54,6 +54,36 @@ describe('Langtext: Tab', () => {
     expect(onChange).toHaveBeenCalledWith([{ laeufe: [{ text: 'Mauerwerk\t' }] }]);
   });
 
+  it('Esc, dann Tab: Tab wechselt das Feld (kein Tabulator); erst das zweite Esc verlässt das Feld; der Hinweis steht sichtbar unter dem Feld', () => {
+    const flaeche = zeige(vi.fn());
+    act(() => flaeche.focus());
+    ansEnde(flaeche);
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => void flaeche.dispatchEvent(esc));
+    expect(esc.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(flaeche);
+    expect(tab(flaeche).defaultPrevented).toBe(false);
+    expect(flaeche.textContent).toBe('Mauerwerk');
+    // eine andere Taste fängt Tab wieder ein
+    act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })));
+    expect(tab(flaeche).defaultPrevented).toBe(true);
+    // zweimal Esc verlässt das Feld
+    act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    const zweites = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => void flaeche.dispatchEvent(zweites));
+    expect(zweites.defaultPrevented).toBe(false);
+    expect(document.activeElement).not.toBe(flaeche);
+    const hinweis = document.getElementById(flaeche.getAttribute('aria-describedby')!)!;
+    expect(hinweis.className).toBe('field-hint');
+    expect(hinweis.textContent).toContain('Esc, dann Tab');
+  });
+
+  it('nur lesen: kein Hinweis, Tab bleibt beim Feldwechsel', () => {
+    const flaeche = zeige(vi.fn(), true);
+    expect(flaeche.hasAttribute('aria-describedby')).toBe(false);
+    expect(tab(flaeche).defaultPrevented).toBe(false);
+  });
+
   it('Umschalt+Tab verlässt das Feld wie gewohnt (kein Tabulator)', () => {
     const flaeche = zeige(vi.fn());
     act(() => flaeche.focus());
