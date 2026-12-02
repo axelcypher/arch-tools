@@ -149,7 +149,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </select>
         )}
         {offenesLv?.datei.archiv && (
-          <span className="marke ava-nach-text" title="Diese LV-Datei liegt in einem Archivordner">
+          <span className="marke" title="Diese LV-Datei liegt in einem Archivordner">
             Archiv
           </span>
         )}

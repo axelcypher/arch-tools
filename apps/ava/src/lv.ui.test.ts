@@ -154,13 +154,13 @@ describe('Datei (Werkzeugleiste oben links, wie in allen Apps)', () => {
 });
 
 describe('LV-Editor', () => {
-  it('Marken nutzen die gemeinsame Klasse .marke: NT-Kennzeichen hinter dem Kurztext mit Abstand (ava-nach-text)', async () => {
+  it('Marken nutzen die gemeinsame Klasse .marke: NT-Kennzeichen in der Titelzelle (Abstand über gap, ohne ava-nach-text)', async () => {
     await lvOeffnen();
     const pos = position();
     act(() => useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, pos.id, (p) => ({ ...(p as Position), nachtrag: 1 })) })));
     await warte(() => host.querySelector('.ava-lv-zeilen .marke'));
     const marke = [...host.querySelectorAll('.ava-lv-zeilen .marke')].find((m) => m.textContent === 'NT 1')!;
-    expect(marke.classList.contains('ava-nach-text')).toBe(true);
+    expect(marke.classList.contains('ava-nach-text')).toBe(false);
     expect(host.querySelector('[class*="ava-chip"]')).toBeNull();
   });
 

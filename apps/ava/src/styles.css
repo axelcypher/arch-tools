@@ -102,7 +102,7 @@
 }
 
 .ava-leer-hinweis {
-  padding: 40px;
+  padding: var(--s6);
   text-align: center;
   color: var(--muted);
 }
