@@ -764,7 +764,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                     >
                       {ozZelle(el.id, z.oz)}
                       <td style={bearbeitet === el.id ? einzugFeld : einzug} className="ava-kurztext" title={el.kurztext}>
-                        {titelInhalt(el, `Kurztext ${z.oz}`, el.nachtrag ? <span className="marke">NT {el.nachtrag}</span> : null)}
+                        {titelInhalt(el, `Kurztext ${z.oz}`, el.nachtrag ? <span className="marke ava-nach-text">NT {el.nachtrag}</span> : null)}
                       </td>
                       <td className="num">
                         <ZahlEingabe className="zelle" label={`Menge ${z.oz}`} wert={el.menge} onChange={(n) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), menge: n })) }))} />

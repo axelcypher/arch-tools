@@ -166,9 +166,9 @@ export function Angebote() {
                       ) : (
                         <TextEingabe className="ava-bieter-name" label="Name des Bieters" wert={x.name} onChange={(name) => bieterSetzen(x.id, { name: name.trim() || x.name })} />
                       )}
-                      {lv.auftrag?.bieterId === x.id && <span className="marke ok">Auftrag</span>}
+                      {lv.auftrag?.bieterId === x.id && <span className="marke ok ava-nach-text">Auftrag</span>}
                       {r?.unvollstaendig && (
-                        <span className="marke warnung" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A); steht hinter den vollständigen Angeboten">
+                        <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A); steht hinter den vollständigen Angeboten">
                           unvollständig ({r.ohnePreis} fehlende Preise)
                         </span>
                       )}
@@ -402,7 +402,7 @@ export function Preisspiegel({ nurAuffaellige = false, druck = false }: { nurAuf
                 <td className="ava-oz">{z.oz}</td>
                 <td className="ava-kurztext" title={el.kurztext}>
                   {el.kurztext}
-                  {ohne && <span className="marke">{el.positionsart === 'bedarf' ? 'Bedarf' : 'Wahl'}</span>}
+                  {ohne && <span className="marke ava-nach-text">{el.positionsart === 'bedarf' ? 'Bedarf' : 'Wahl'}</span>}
                 </td>
                 <td className="num">{zahlDE(el.menge)}</td>
                 <td>{el.einheit}</td>
