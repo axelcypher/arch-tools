@@ -107,12 +107,27 @@ describe('Projektbrowser', () => {
     act(() => void zeile(host, '2026-014 EFH.oap').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
     const punkte = () => [...document.querySelectorAll<HTMLButtonElement>('.menue [role="menuitem"]')];
     // die übliche App (Doppelklick) zuerst, mit „Enter“ als Taste
-    expect(punkte().map((b) => b.textContent?.replace(/Enter$/, ''))).toEqual(['In QUADRIO öffnen', 'In TERRIO öffnen', 'In NUMIO öffnen', 'Mit Standardprogramm öffnen', 'Im Explorer zeigen', 'Pfad kopieren']);
+    expect(punkte().map((b) => b.textContent?.replace(/Enter$/, ''))).toEqual([
+      'In QUADRIO öffnen',
+      'In TERRIO öffnen',
+      'In NUMIO öffnen',
+      'Mit Standardprogramm öffnen',
+      'Im Explorer zeigen',
+      'Pfad kopieren',
+    ]);
     expect(punkte()[0].textContent).toMatch(/Enter$/);
-    await act(async () => punkte().find((b) => b.textContent?.startsWith('In NUMIO'))!.click());
+    await act(async () =>
+      punkte()
+        .find((b) => b.textContent?.startsWith('In NUMIO'))!
+        .click(),
+    );
     expect(protokoll.at(-1)).toBe('app kosten P:/Projekte/2026-014 EFH 03 Berechnungen/Flächen/2026-014 EFH.oap');
     act(() => void zeile(host, '2026-014 EFH.oap').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
-    await act(async () => punkte().find((b) => b.textContent?.startsWith('Im Explorer zeigen'))!.click());
+    await act(async () =>
+      punkte()
+        .find((b) => b.textContent?.startsWith('Im Explorer zeigen'))!
+        .click(),
+    );
     expect(protokoll.at(-1)).toBe('zeigen P:/Projekte/2026-014 EFH 03 Berechnungen/Flächen/2026-014 EFH.oap');
   });
 

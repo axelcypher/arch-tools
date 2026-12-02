@@ -169,11 +169,7 @@ export function App() {
   const strukturUngespeichert = strukturEntwurf || strukturKonflikt || schreibenGescheitert;
   const dirty = !!neuOffenText || !!abgleichOffenText || strukturUngespeichert;
   // Satz für die Rückfragen (Titelleiste, Rahmen): was ungespeichert ist, in Nutzersprache – „Das Projekt …“ träfe nicht zu
-  const ungespeichert = satzUngespeichert([
-    ...(strukturUngespeichert ? [ORDNERSTRUKTUR] : []),
-    ...(neuOffenText ? [ASSISTENT_ANGABEN] : []),
-    ...(abgleichOffenText ? [ABGLEICH_ANGABEN] : []),
-  ]);
+  const ungespeichert = satzUngespeichert([...(strukturUngespeichert ? [ORDNERSTRUKTUR] : []), ...(neuOffenText ? [ASSISTENT_ANGABEN] : []), ...(abgleichOffenText ? [ABGLEICH_ANGABEN] : [])]);
 
   /**
    * Speichern auf Anfrage (Rückfrage der Titelleiste bzw. des Rahmens, Knopf „Speichern“): gespeichert wird nur, was
@@ -340,7 +336,12 @@ export function App() {
           {
             id: 'neu',
             inhalt: (
-              <button className={ansicht === 'neu' ? 'active' : ''} aria-pressed={ansicht === 'neu'} title="Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen" onClick={() => setAnsicht('neu')}>
+              <button
+                className={ansicht === 'neu' ? 'active' : ''}
+                aria-pressed={ansicht === 'neu'}
+                title="Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen"
+                onClick={() => setAnsicht('neu')}
+              >
                 <Symbol name="plus" /> Neues Projekt
               </button>
             ),

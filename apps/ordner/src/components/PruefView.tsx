@@ -189,8 +189,8 @@ export function PruefView({
     <Flaeche>
       <Karte als="main" titel="Ordner prüfen" className="po-pruefen">
         <p className="muted small-text">
-          Vergleicht den Projektordner mit der Struktur „{struktur.name}“: Projektdatei (.oap) mit den Stammdaten, fehlende und zusätzliche Ordner, Dateinamen in den Planordnern, lose Dateien
-          und überlange Pfade. Das Tool meldet nur – es verschiebt, benennt und löscht nichts.
+          Vergleicht den Projektordner mit der Struktur „{struktur.name}“: Projektdatei (.oap) mit den Stammdaten, fehlende und zusätzliche Ordner, Dateinamen in den Planordnern, lose Dateien und
+          überlange Pfade. Das Tool meldet nur – es verschiebt, benennt und löscht nichts.
           {!desktop && ' Im Browser werden leere Ordner nicht erkannt.'}
         </p>
         <div className="button-row">

@@ -413,11 +413,7 @@ export function AssistentView({
   // ein Schritt ist erreichbar, wenn alle davor taugen – nach dem Anlegen (Abschlussseite) keiner mehr; im Abgleich jeder, sobald gelesen
   const erreichbar = (i: number) => !abschluss && (abgleich ? !!stamm : schritte.slice(0, i).every((s) => kannWeiter(s.id)));
   // warum ein Schritt gesperrt ist (als Hinweis an der Schrittleiste)
-  const gesperrtGrund = abschluss
-    ? 'Das Projekt ist angelegt – „Nächstes Projekt“ beginnt von vorn'
-    : !stamm
-      ? 'Die Stammdaten werden gelesen …'
-      : 'Erst Projektnummer und Kurzname eintragen';
+  const gesperrtGrund = abschluss ? 'Das Projekt ist angelegt – „Nächstes Projekt“ beginnt von vorn' : !stamm ? 'Die Stammdaten werden gelesen …' : 'Erst Projektnummer und Kurzname eintragen';
 
   /** ein Feld der Stammdaten fokussieren (0 = Projektnummer, 1 = Kurzname) */
   const feldFokussieren = (i: number) => bereich.current?.querySelectorAll<HTMLInputElement>('.sd-felder input')[i]?.focus();

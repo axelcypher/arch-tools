@@ -4,20 +4,26 @@ Die App **ATLAS (Projektordner)** (`apps/ordner`, eigene App mit eigenem Install
 „ATLAS“) ist das Setup-Tool des Büros: Sie legt Projekte an und schreibt sie fort – mit einem **Assistenten**, der
 alle Angaben zum Projekt abfragt (Stammdaten, Grundstück, Bauherr, Umfang, Beteiligte) und in der Projektdatei
 (`.oap`) ablegt, den Projektordner nach der **Struktur** des Büros anlegt und Vorlagen einsetzt. Dazu prüft sie
-vorhandene Projektordner gegen die Struktur und exportiert Katasterpläne.
+vorhandene Projektordner gegen die Struktur, zeigt sie im **Projektbrowser** (Dateien öffnen sich in der passenden
+App) und exportiert Katasterpläne.
 
-**Werkzeugleiste:** Sichtbar sind die Ansichten, die man im Arbeitsablauf ständig braucht – „Assistent“, „Ordner
-prüfen“ und „Mails“. Die Einrichtung des Büros – „Struktur“ (mit dem Namen der geladenen Struktur), „Vorlagen“,
+**Aktives Projekt:** Wie in den anderen Apps wählt man auf der Startseite ein Projekt; es steht dann in der
+Titelleiste („ATLAS · 2026-014 EFH Musterweg“, im Assistenten „Neues Projekt“) und gilt für alle Ansichten des
+Projekts. Niemand fragt ein zweites Mal nach dem Projekt. „Projekte“ in der Titelleiste führt zurück zur Startseite.
+
+**Werkzeugleiste:** links „Datei“, daneben **„Neues Projekt“** (der Assistent) und die Ansichten des aktiven Projekts
+– „Projektbrowser“, „Abgleich“, „Ordner prüfen“ und „Mails“. Ohne geöffnetes Projekt sind diese gesperrt; der Tooltip
+nennt den Grund („Mails: erst ein Projekt öffnen“). Die Einrichtung des Büros – „Struktur“ (mit dem Namen der geladenen Struktur), „Vorlagen“,
 „Katasterpläne“ – steht im Menü **„Einrichtung“** (die früheren „Einstellungen“ stehen jetzt im zentralen Dialog); ist eine davon offen, nennt der Menüknopf sie
 („Einrichtung: Vorlagen“). In schmalen Fenstern wandert „Einrichtung“ in das Menü „Mehr“. „Datei“ enthält „Exportieren ▸
 CSV …“ (der Bericht aus „Ordner prüfen“ – Einzelbericht bzw. Übersicht aller Projekte; ohne Bericht gesperrt mit
-Grund) und „Einstellungen …“.
+Grund) und „Einstellungen …“, davor „Neues Projekt“, „Projekt öffnen“ (zur Startseite) und „Anderen Ordner öffnen …“.
 
 **Aufbau:** Jede Ansicht steht als Karten auf einer ruhigen Fläche (docs/design.md, „Fläche und Karten“); jede Karte
-scrollt für sich. Assistent, „Ordner prüfen“ und „Katasterpläne“ sind eine Karte (die Überschrift des Assistenten ist
-der aktuelle Schritt und bekommt beim Wechsel den Fokus). „Mails“ und „Vorlagen“ haben links eine Seitenkarte
-(Projektliste bzw. Presets) mit ziehbarer Breite, „Struktur“ dazu rechts die Karten „Auswahl“ und „Bausteine“ um den
-Ordnerbaum in der Mitte. Die Startseite ist die gemeinsame Projektübersicht.
+scrollt für sich. Assistent, Abgleich, „Ordner prüfen“, „Mails“ und „Katasterpläne“ sind eine Karte (die Überschrift
+des Assistenten ist der aktuelle Schritt und bekommt beim Wechsel den Fokus). Der Projektbrowser und „Vorlagen“ haben
+links eine Seitenkarte (Ordnerbaum bzw. Presets) mit ziehbarer Breite, „Struktur“ dazu rechts die Karten „Auswahl“ und
+„Bausteine“ um den Ordnerbaum in der Mitte. Die Startseite ist die gemeinsame Projektübersicht.
 
 Bis Version 0.17.0 hieß die App „Projektordner“ (im Fenstertitel und in der Rahmen-App zuletzt „Projekt“).
 Einstellungen und Daten bleiben beim Update erhalten: Der Installer entfernt eine Installation unter dem alten Namen
@@ -33,40 +39,94 @@ Grundsätze:
 - **Automatisch wird nichts gelöscht, verschoben oder überschrieben.** Ordner und Vorlagen werden nur neu
   angelegt; vorhandene Dateien bleiben, wie sie sind. Einzige Ausnahme ist die Projektdatei selbst: Sie wird
   gezielt ergänzt (nur die geänderten Angaben), vorher gesichert. Vor jedem Lauf zeigt der letzte Schritt des
-  Assistenten („Anlegen“ bzw. „Ergänzen“), was passiert.
+  Assistenten („Anlegen“) bzw. die Übersicht des Abgleichs, was passiert. Auch der Projektbrowser verändert nichts.
 - **Einstellungen teilen sich alle Apps** im gemeinsamen Konfigurationsordner (siehe [Einstellungen](#einstellungen)).
 
-## Projekt (Assistent)
+## Startseite und aktives Projekt
 
-Acht Schritte; die Schrittleiste oben springt zu jedem Schritt, sobald die davor taugen (ein gesperrter Schritt nennt
-im Tooltip, was fehlt). Ein Häkchen bekommen nur Schritte, die schon besucht und vollständig sind. Alles, was der
-Assistent abfragt, steht danach in der Projektdatei – für alle Apps. Wer zwischendurch zu „Struktur“, „Vorlagen“ oder
-einer anderen Ansicht wechselt, findet den Assistenten beim Zurückkommen im selben Schritt mit allen Eingaben vor –
-auch beim Ergänzen.
+Die Startseite ist die **Projektübersicht** – dieselbe wie in den anderen Apps: vorne „Zuletzt geöffnet“ (je
+Benutzer, über alle Apps), darunter die Projektordner je Stammordner als Karten mit Nummer, Bezeichnung und
+Leistungsphasen aus der Projektdatei (im Hintergrund nachgeladen) und der Marke „ohne Projektdatei“, mit Suche. Ein
+Klick auf ein Projekt öffnet es – es wird das **aktive Projekt** und zeigt sich im Projektbrowser. **„Neues Projekt“**
+im Kopf beginnt den Assistenten, „Anderen Ordner …“ öffnet einen Projektordner an beliebiger Stelle (der Ordner muss
+nicht nach dem Schema heißen). Ohne eingestellten Stammordner (und im Browser) stehen hier zwei Karten: neues Projekt
+anlegen (mit „Leer beginnen“, wenn ein Entwurf da ist) bzw. bestehendes Projekt öffnen.
 
-1. **Projekt:** die **Projektübersicht** – dieselbe Startseite wie in den anderen Apps: vorne „Zuletzt geöffnet“
-   (je Benutzer, über alle Apps), darunter die Projektordner je Stammordner als Karten mit Nummer, Bezeichnung und
-   Leistungsphasen aus der Projektdatei (im Hintergrund nachgeladen) und der Marke „ohne Projektdatei“, mit Suche.
-   Ein Klick auf ein Projekt ergänzt es; **„Neues Projekt“** im Kopf beginnt ein neues, „Anderen Ordner …“ wählt
-   einen Projektordner an beliebiger Stelle. Der Ordner muss nicht nach dem Schema heißen; ergänzt wird in genau
-   diesem Ordner. Aus „Ordner prüfen“ führt „Projekt ergänzen …“ direkt hierher. Ohne eingestellten Stammordner
-   (und im Browser) stehen hier zwei Karten: neues Projekt bzw. Projektordner wählen.
-   **Sammelordner:** Projekte in Gruppen-, Akquise- und Archivordnern eines Stammordners (auch verschachtelt, etwa
-   „Archiv/2024“) stehen in eigenen Abschnitten („Projekte › Archiv“). Sammelordner erkennt die App am Namen
-   („Archiv“, „_Archiv“, „99 Abgeschlossen“, „Akquise“ …, nicht „2026-014 Stadtarchiv“) oder daran, dass darin Ordner
-   mit Projektnamen liegen; ein Ordner mit Projektdatei oder nummerierten Unterordnern („00 Projekt“, „01 …“) ist ein
-   Projekt. Ohne Status in der Projektdatei gelten Projekte im Archivordner als abgeschlossen (in der Standardansicht
-   ausgeblendet) und in der Akquise als Akquise; „Wieder aktiv“ schreibt dann „aktiv“ ausdrücklich in die Datei.
-   **Reihenfolge der Stammordner:** die Abschnitte der Übersicht ziehen (die Sammelordner wandern mit) oder unter
-   „Datei → Einstellungen …“ › „Pfade und Benennung“ mit „Nach oben“/„Nach unten“ – gilt für alle Apps; im ersten entstehen neue Projekte.
-   Gibt es genau einen Stammordner, ist er aufgeklappt (ein Archivordner darin nicht). Die Projekte lassen sich sortieren (Ordnername, Nummer –
-   neueste zuerst –, zuletzt geändert, Titel) und nach Status filtern (Standard: ohne abgeschlossene; die Wahl gilt
-   je Benutzer). Rechtsklick auf ein Projekt: „Ergänzen …“, „Projekt prüfen“, „Ordner öffnen“, **„Projekt
-   abschließen“** bzw. „Wieder aktiv“, „Als Akquise kennzeichnen“ und „Anheften“ – angeheftete Projekte stehen ganz
-   vorne, in allen Apps. Der Status steht in der Projektdatei (`meta.status`: Akquise, aktiv, abgeschlossen); gesetzt
-   wird nur diese Angabe, alles andere in der Datei bleibt. Nummer und Kurzname leitet jede App gleich aus dem
-   Ordnernamen ab: Das Schema der Struktur steht dafür in `allgemein.json` (`ordnerSchema`).
-2. **Stammdaten:** Projektnummer, Kurzname, Bezeichnung, Adresse des Bauvorhabens (mit Koordinaten) und der
+Wer ein anderes Projekt öffnet, während im Abgleich noch nicht Übernommenes steht, wird vorher gefragt („Abgleich
+verwerfen?“ mit *Abbrechen* und *Verwerfen*); dasselbe Projekt erneut zu öffnen oder zur Startseite zu wechseln
+verwirft nichts.
+
+**Sammelordner:** Projekte in Gruppen-, Akquise- und Archivordnern eines Stammordners (auch verschachtelt, etwa
+„Archiv/2024“) stehen in eigenen Abschnitten („Projekte › Archiv“). Sammelordner erkennt die App am Namen
+(„Archiv“, „_Archiv“, „99 Abgeschlossen“, „Akquise“ …, nicht „2026-014 Stadtarchiv“) oder daran, dass darin Ordner
+mit Projektnamen liegen; ein Ordner mit Projektdatei oder nummerierten Unterordnern („00 Projekt“, „01 …“) ist ein
+Projekt. Ohne Status in der Projektdatei gelten Projekte im Archivordner als abgeschlossen (in der Standardansicht
+ausgeblendet) und in der Akquise als Akquise; „Wieder aktiv“ schreibt dann „aktiv“ ausdrücklich in die Datei.
+**Reihenfolge der Stammordner:** die Abschnitte der Übersicht ziehen (die Sammelordner wandern mit) oder unter
+„Datei → Einstellungen …“ › „Pfade und Benennung“ mit „Nach oben“/„Nach unten“ – gilt für alle Apps; im ersten entstehen neue Projekte.
+Gibt es genau einen Stammordner, ist er aufgeklappt (ein Archivordner darin nicht). Die Projekte lassen sich sortieren (Ordnername, Nummer –
+neueste zuerst –, zuletzt geändert, Titel) und nach Status filtern (Standard: ohne abgeschlossene; die Wahl gilt
+je Benutzer). Rechtsklick auf ein Projekt: „Öffnen“, „Abgleich“, „Projekt prüfen“, „Mails prüfen“, „Katasterpläne …“, „Im
+Explorer öffnen“, „Planungsphase …“, **„Projekt abschließen“** bzw. „Wieder aktiv“, „Als Akquise kennzeichnen“ und „Anheften“ – angeheftete Projekte stehen ganz
+vorne, in allen Apps. Der Status steht in der Projektdatei (`meta.status`: Akquise, aktiv, abgeschlossen); gesetzt
+wird nur diese Angabe, alles andere in der Datei bleibt. Nummer und Kurzname leitet jede App gleich aus dem
+Ordnernamen ab: Das Schema der Struktur steht dafür in `allgemein.json` (`ordnerSchema`).
+
+## Projektbrowser
+
+Der Projektordner des aktiven Projekts wie im Explorer: links der **Ordnerbaum** (aufklappbar, mit ziehbarer
+Breite), rechts der Inhalt des Ordners mit **Pfadleiste**, *Zurück*, *Vor* und *Nach oben* (Alt+Links, Alt+Rechts,
+Rücktaste), „Im Explorer“ und sortierbaren Spalten Name, Geändert, Typ und Größe (Ordner stehen immer vorn, Namen mit
+Zahlen natürlich sortiert: „Plan 9“ vor „Plan 10“). Die **Suche** im Kartenkopf findet Dateien und Ordner im
+aktuellen Ordner samt Unterordnern (jedes Wort muss im Namen vorkommen); die Treffer nennen ihren Ort, Escape leert
+die Suche. Temporäre Dateien von Office und Windows (`~$…`, `Thumbs.db`, `desktop.ini`) blendet er aus. Die Fußzeile
+zählt Ordner und Dateien und zeigt Größe und Namen der gewählten Datei.
+
+**Öffnen:** Doppelklick bzw. Enter – wie im Explorer – öffnet einen Ordner im Browser, eine Datei so:
+
+| Datei | öffnet |
+|---|---|
+| Projektdatei (`.oap`) | QUADRIO; im Kontextmenü außerdem TERRIO und NUMIO |
+| LV (`.aslv`, `.oalv`) | FABRIO |
+| alles andere | das Standardprogramm des Systems (Word, Excel, PDF-Betrachter, Outlook …) |
+
+Die Apps der Suite öffnen die Datei in der Rahmen-App Arkly im jeweiligen Tab (das offene Projekt der App wird
+ersetzt; FABRIO öffnet dazu das Projekt und wechselt zum LV). Das einzeln installierte ATLAS kennt keine anderen Apps:
+Dort öffnet auch eine Projektdatei das Standardprogramm (wenn Windows eines für `.oap` kennt). Rechtsklick auf eine
+Datei: „In … öffnen“, „Mit Standardprogramm öffnen“, „Ordner der Datei öffnen“ (bei Suchtreffern), „Im Explorer
+zeigen“ und „Pfad kopieren“. „Neu einlesen“ (im Kartenkopf) liest den Projektordner neu, ebenso jeder Wechsel in den
+Browser. Im Browser (ohne Desktop-App) lässt sich der Ordner nur ansehen.
+
+Der Projektbrowser verändert nichts: kein Umbenennen, Verschieben oder Löschen.
+
+Technik: Die Befehle `projekt_datei_oeffnen` und `projekt_datei_zeigen`
+([packages/core/tauri/oeffnen.rs](../packages/core/tauri/oeffnen.rs), in den Hüllen von ATLAS und Arkly) öffnen nur
+Pfade unterhalb des Projektordners, über die Shell des Systems ohne Kommandozeile. Für die Apps der Suite schickt
+ATLAS `arch-tools:datei-oeffnen` (mit Ziel-App, Projektordner und Datei) an den Rahmen, der die App öffnet und die
+Nachricht zustellt (`packages/core/src/platform/rahmen.ts`); QUADRIO, TERRIO und NUMIO lesen die Projektdatei über
+`useProjektdateiAusAtlas` (`packages/core/src/ui/dateiAusAtlas.ts`), FABRIO über `lvAusAtlas`.
+
+## Abgleich
+
+Für bestehende Projekte gibt es keinen Assistenten mehr, sondern den **Abgleich** des aktiven Projekts: dieselben
+Angaben, aber als **Reiter** statt einer Schrittfolge – „Übersicht“ (vorne), „Stammdaten“, „Grundstück“, „Bauherr“,
+„Umfang“, „Beteiligte“ und „Vorlagen“, jeder jederzeit erreichbar. Die Übersicht zeigt, was fehlt und was sich
+ändert (fehlende Ordner und Vorlagen der Struktur, geänderte Angaben der Projektdatei); „Abgleichen“ steht auf jedem
+Reiter und legt das Fehlende an bzw. ergänzt die Projektdatei. Danach liest ATLAS den Projektordner neu. Oben steht
+„Abgleich: <Projekt> · Projektdatei vorhanden“ (bzw. „noch ohne Projektdatei“ oder „nicht lesbar – sie bleibt
+unverändert“). Was für bestehende Projekte unter den Schritten unten steht (Stammdaten aus der Projektdatei, Ordner
+wird nicht umbenannt, nur zeigen, was sich ändert), gilt für den Abgleich. Aus „Ordner prüfen“ führt „Zum Abgleich“
+hierher, ebenso „Abgleich“ im Kontextmenü der Projektübersicht.
+
+## Neues Projekt (Assistent)
+
+Der Assistent ist nur für **neue** Projekte da: Sieben Schritte; die Schrittleiste oben springt zu jedem Schritt,
+sobald die davor taugen (ein gesperrter Schritt nennt im Tooltip, was fehlt). Ein Häkchen bekommen nur Schritte, die
+schon besucht und vollständig sind. Alles, was der Assistent abfragt, steht danach in der Projektdatei – für alle
+Apps. Wer zwischendurch zu „Struktur“, „Vorlagen“ oder einer anderen Ansicht wechselt, findet den Assistenten beim
+Zurückkommen im selben Schritt mit allen Eingaben vor – ebenso den Abgleich.
+
+1. **Stammdaten:** Projektnummer, Kurzname, Bezeichnung, Adresse des Bauvorhabens (mit Koordinaten) und der
    **Stand**: beauftragt (aktiv) oder Akquise – er steht als `meta.status` in der Projektdatei und gilt für den
    Filter der Projektübersicht aller Apps.
    - Neues Projekt: Das Tool trägt die nächste freie Nummer vor (änderbar) – die höchste laufende Nummer unter den
@@ -76,32 +136,32 @@ auch beim Ergänzen.
      Ordnername, der sich daraus ergibt, steht direkt darunter, Zeichen wie `/ : ?` meldet das Feld schon beim
      Tippen. Meldungen erscheinen am Feld erst nach dem Verlassen bzw. nach „Weiter“; „Weiter“ nennt dann neben dem
      Knopf, was noch fehlt („Noch offen: Projektnummer, Kurzname“ – ein Klick führt zum Feld), und setzt den Fokus in
-     das erste offene Feld. Gibt es den Ordner schon, bietet der Assistent an, dieses Projekt zu ergänzen; ein zweites
+     das erste offene Feld. Gibt es den Ordner schon, bietet der Assistent an, dieses Projekt abzugleichen; ein zweites
      Projekt entsteht darin nicht. Das angefangene Formular bleibt bis zum nächsten Start erhalten; „Leer beginnen“ auf
      der Startseite verwirft es.
-   - Bestehendes Projekt: Die Stammdaten kommen aus der Projektdatei. **Fehlt sie, ist das kein Fehler:** Der
+   - Bestehendes Projekt (Abgleich): Die Stammdaten kommen aus der Projektdatei. **Fehlt sie, ist das kein Fehler:** Der
      Assistent erfasst die Stammdaten (Nummer und Kurzname aus dem Ordnernamen vorgeschlagen, bei Ordnern aus
      Version 0.1 aus der alten `projekt.json`) und legt die Projektdatei damit an. Der Ordner wird beim Ergänzen
      nicht umbenannt. **Liegt eine Projektdatei im Ordner, die sich nicht lesen lässt** (beschädigt), bleibt sie
      unverändert: Der Assistent sagt dann deutlich, dass die Stammdaten nicht gespeichert werden – sie dienen nur den
      Namen neuer Ordner und Vorlagen. Kennt die Projektdatei kein Anlagedatum, gilt für `{JAHR}` in neuen Namen das
-     laufende Jahr; der Schritt „Ergänzen“ weist darauf hin.
-3. **Grundstück:** Gemarkung, Flur, Flurstück, Grundstücksfläche, Bebauungsplan (Nummer, Name) und Aktenzeichen
+     laufende Jahr; die Übersicht des Abgleichs weist darauf hin.
+2. **Grundstück:** Gemarkung, Flur, Flurstück, Grundstücksfläche, Bebauungsplan (Nummer, Name) und Aktenzeichen
    der Bauaufsicht. (Der Bebauungsplan ging bis 0.13 im Assistenten verloren – er wird jetzt gespeichert.)
-4. **Bauherr:** Name bzw. Firma, Vorname, Anschrift, beliebig viele E-Mail-Adressen und Telefonnummern.
-5. **Umfang:** beauftragte Leistungsphasen (mit Namen, Schnellwahl „1–4 bis Bauantrag“, „5–8“, „1–9 alle“,
+3. **Bauherr:** Name bzw. Firma, Vorname, Anschrift, beliebig viele E-Mail-Adressen und Telefonnummern.
+4. **Umfang:** beauftragte Leistungsphasen (mit Namen, Schnellwahl „1–4 bis Bauantrag“, „5–8“, „1–9 alle“,
    „ohne Einschränkung“) und Bearbeitung (Kürzel; Vorschläge aus den Mitarbeitern unter „Einstellungen“). An
    Leistungsphasen gebundene Ordner und Vorlagen entstehen nur, wenn eine davon beauftragt ist (keine Auswahl = alle
    Ordner).
-6. **Beteiligte:** die schon bekannten Fachplaner, Gutachter und Behörden. Rolle mit Vorschlägen typischer
+5. **Beteiligte:** die schon bekannten Fachplaner, Gutachter und Behörden. Rolle mit Vorschlägen typischer
    Beteiligter (Tragwerksplanung, Prüfingenieur/-in, Brandschutz, Vermessung ÖbVI, TGA, Energieberatung/GEG,
    Bodengutachten, Prüfsachverständige für Brandschutz und Standsicherheit, Sachverständige für Schall- und
    Wärmeschutz, SiGeKo, Bauaufsicht …) oder frei – die typischen stehen außerdem als Knöpfe „+ Tragwerksplanung“ …
    darunter und legen mit einem Klick eine Zeile an. Name mit Vorschlägen aus den Projektdateien der Stammordner; Rolle und
    Kontakt werden dann ergänzt.
-7. **Vorlagen:** Vorlagenordner und „Welche Vorlagen?“ – die Presets (siehe [Vorlagen](#vorlagen)). Vorausgewählt sind bei neuen
+6. **Vorlagen:** Vorlagenordner und „Welche Vorlagen?“ – die Presets (siehe [Vorlagen](#vorlagen)). Vorausgewählt sind bei neuen
    Projekten die Presets mit „Standard“, bei bestehenden die in der Projektdatei vermerkten.
-8. **Anlegen bzw. Ergänzen:** oben die **Zusammenfassung** – so steht es in der Projektdatei (Projekt, Grundstück,
+7. **Anlegen** (im Abgleich die „Übersicht“): oben die **Zusammenfassung** – so steht es in der Projektdatei (Projekt, Grundstück,
    Bauherr, Umfang, Beteiligte, Vorlagen), je Abschnitt mit „ändern“, das zum Schritt springt. Darunter die
    Vorschau des Projektordners als Baum, mit seinem Namen als Überschrift – jeder Ordner und jede Datei mit Herkunft
    (Struktur, Vorlage mit Preset, Projektdatei) und dem Vermerk „vorhanden“, „wird ergänzt“ (Projektdatei, mit den
@@ -114,30 +174,30 @@ auch beim Ergänzen.
    rechts unten in der Navigation, die beim Blättern sichtbar bleibt; ist er gesperrt, steht der Grund daneben (etwa „Erst den Stammordner für Projekte
    wählen.“). Unmittelbar vor dem Anlegen sieht der Assistent im Stammordner nach, ob es den Projektordner
    inzwischen gibt (ein Kollege hat dieselbe Nummer vergeben) – dann legt er nichts an und bietet an, das vorhandene
-   Projekt zu ergänzen. Ergänzen ohne Leistungsphasen: Der Schritt „Ergänzen“ weist darauf hin, dass alle Ordner
+   Projekt abzugleichen („Dieses Projekt abgleichen“). Abgleich ohne Leistungsphasen: Die Übersicht weist darauf hin, dass alle Ordner
    vorgeschlagen werden, und springt mit „Leistungsphasen wählen“ zum Umfang. Danach meldet das Tool, was angelegt
    bzw. ergänzt wurde, was schon da war und was fehlgeschlagen ist – ein Fehler hält die übrigen Schritte nicht auf.
    Im Browser entsteht der Projektordner als ZIP-Datei zum Herunterladen (statt im Stammordner).
-   Nach dem erfolgreichen Anlegen zeigt der Assistent eine **Abschlussseite** (ohne Zurück-Navigation) mit dem Ordnernamen, „Ordner öffnen“
-   und „Nächstes Projekt“ (kam der Auftrag aus einer anderen App, außerdem „In … öffnen“, siehe unten); das Formular ist dann schon für das nächste Projekt geleert – „Rückgängig“ (zehn Sekunden)
+   Nach dem erfolgreichen Anlegen zeigt der Assistent eine **Abschlussseite** (ohne Zurück-Navigation) mit dem Ordnernamen, „Projekt öffnen“
+   (macht es zum aktiven Projekt), „Ordner öffnen“ und „Nächstes Projekt“ (beginnt wieder bei den Stammdaten) (kam der Auftrag aus einer anderen App, außerdem „In … öffnen“, siehe unten); das Formular ist dann schon für das nächste Projekt geleert – „Rückgängig“ (zehn Sekunden)
    holt den Entwurf zurück. Schlägt ein Schritt fehl, bleibt der Entwurf stehen.
-   „Projekte“ in der Titelleiste (ebenso ein „Neues Projekt“-Auftrag aus einer anderen App und „Ergänzen“ aus „Ordner
-   prüfen“) beginnt den Assistenten neu. Gibt es dabei noch nicht Angelegtes, das verloren ginge – geänderte Angaben
-   beim Ergänzen, unter „Anlegen“ bzw. „Ergänzen“ abgewählte Einträge –, fragt ATLAS vorher „Assistent neu beginnen?“
-   mit *Abbrechen* und *Verwerfen und neu beginnen* (Gefahr-Knopf, Enter verwirft nichts).
-   Der Entwurf eines neuen Projekts geht nicht verloren; er bleibt bis zum Anlegen gespeichert.
+   „Leer beginnen“ und ein „Neues Projekt“-Auftrag aus einer anderen App beginnen den Assistenten neu. Gibt es dabei
+   noch nicht Angelegtes, das verloren ginge – unter „Anlegen“ abgewählte Einträge –, fragt ATLAS vorher „Assistent neu
+   beginnen?“ mit *Abbrechen* und *Verwerfen und neu beginnen* (Gefahr-Knopf, Enter verwirft nichts); geänderte Angaben
+   im Abgleich schützt die Rückfrage „Abgleich verwerfen?“ (siehe oben). Der Entwurf eines neuen Projekts geht nicht
+   verloren; er bleibt bis zum Anlegen gespeichert, auch beim Wechsel zur Startseite.
 
 **Ungespeicherte Änderungen beim Beenden:** Was beim Beenden verloren ginge, meldet ATLAS als ungespeichert (● in
-der Titelleiste bzw. am Tab der Rahmen-App Arkly): offene Eingaben im Assistenten wie oben, den nicht übernommenen
+der Titelleiste bzw. am Tab der Rahmen-App Arkly): geänderte Angaben im Abgleich, abgewählte Einträge im Assistenten, den nicht übernommenen
 Text der Ordnerliste (Struktur, Textansicht) und Änderungen an der Struktur, die wegen eines Konflikts mit einem
 anderen Rechner oder eines gescheiterten Schreibens („Einstellungen nicht gespeichert“, etwa bei getrenntem
 Netzlaufwerk) nicht gespeichert sind; ein gescheitertes Schreiben der allgemeinen Einstellungen zählt nicht dazu (es
 bleibt bei der Meldung unter „Einstellungen“). Beim Beenden, vor einem Update und in Arkly beim Schließen des Tabs,
 Herauslösen und Andocken kommt dann „Änderungen speichern?“; der Satz darunter nennt, was ungespeichert ist („Die
-Ordnerstruktur hat ungespeicherte Änderungen.“, „Die Angaben im Assistenten haben …“ bzw. beide in einem Satz).
+Ordnerstruktur hat ungespeicherte Änderungen.“, „Die Angaben im Abgleich haben …“ bzw. beide in einem Satz).
 *Speichern* übernimmt nur, was ohne weitere Entscheidung geht: Es schreibt die Struktur erneut (ist das Laufwerk
 wieder da, ist sie danach gespeichert) und übernimmt den Text der Ordnerliste wie mit „Übernehmen“ (vorher gesichert,
-mit „Rückgängig“), wenn er gültig ist und vom aktuellen Stand ausgeht. Im Assistenten hieße Speichern, den
+mit „Rückgängig“), wenn er gültig ist und vom aktuellen Stand ausgeht. Im Abgleich bzw. Assistenten hieße Speichern, den
 Projektordner anzulegen bzw. die Projektdatei zu schreiben, ein Konflikt verlangt „Neu laden“ oder „Meine Fassung
 trotzdem speichern“ – das geschieht nicht still: Es gilt „nicht gespeichert“, die Aktion unterbleibt, und ATLAS
 meldet, was noch offen ist.
@@ -172,8 +232,7 @@ Rahmen danach zu.
 **Tastatur:** Strg+Enter geht zum nächsten Schritt; nach jedem Schrittwechsel steht der Fokus auf der Überschrift
 (in den Stammdaten im ersten Feld), der aktive Schritt ist für Bildschirmleser gekennzeichnet, die Felder der
 Beteiligten sind je Zeile beschriftet („Rolle 2“, „Beteiligten 2 entfernen“), die Kontrollkästchen der Vorschau
-heißen wie ihr Eintrag („Baugrund anlegen“). Die Projektliste zum Ergänzen ist per Tab erreichbar; Enter im
-Suchfeld öffnet den ersten Treffer.
+heißen wie ihr Eintrag („Baugrund anlegen“).
 
 Angelegt bzw. ergänzt werden
 
@@ -422,7 +481,7 @@ Projektdatei. Die eingebaute Struktur bringt das Preset
 der wie ein Projektordner aufgebaut ist. Ist der Vorlagenordner anders gegliedert (mehr als die Hälfte der Vorlagen
 landete außerhalb der Struktur, etwa bei `Word/`, `Excel/`), wird ein solches Preset bei neuen Projekten nicht
 vorausgewählt; „Vorlagen“ und der Assistent sagen das, und es lässt sich weiterhin ausdrücklich wählen. Projekte merken sich ihre Presets beim Namen (in der Projektdatei); ein
-umbenanntes Preset meldet der Schritt „Ergänzen“ als unbekannt.
+umbenanntes Preset meldet die Übersicht des Abgleichs als unbekannt.
 
 ### Dateinamen
 
@@ -474,8 +533,8 @@ Unbekannte Platzhalter bleiben stehen, damit Tippfehler auffallen.
 
 ## Ordner prüfen
 
-Ein vorhandener Projektordner wird eingelesen und mit der Struktur verglichen – aus der Liste der Projektordner aller
-Stammordner (mit Suche; ein Klick prüft) oder über „Ordner wählen …“. Gemeldet werden
+Das aktive Projekt wird mit der Struktur verglichen – gleich beim Öffnen der Ansicht, ohne erneute Projektwahl
+(„Erneut prüfen“ prüft noch einmal). Gemeldet werden
 
 - die **Projektdatei**: vorhanden (mit Nummer, Kurzname, Anlagedatum, Struktur), fehlt (dann gilt die vollständige
   Struktur; stehen Stammdaten noch in einer alten `projekt.json`, gelten deren Leistungsphasen) oder nicht lesbar,
@@ -490,34 +549,37 @@ Stammordner (mit Suche; ein Klick prüft) oder über „Ordner wählen …“. G
 - **überlange Pfade** (mehr als 200 Zeichen ab dem Projektordner – mit Laufwerk und Stammordner droht die
   Windows-Grenze von 260 Zeichen),
 - **Mails** (.msg), die nicht nach dem Schema `<Projektcode> von|an <Name> <JJMMTT> <Thema>.msg` heißen – nur am
-  Namen; „N Mails benennen …“ führt zu [Mails](#mails).
+  Namen; „N Mails benennen“ führt zu [Mails](#mails).
 
 Die Befunde stehen nach Schwere: Fehler, Abweichungen, Hinweise, in Ordnung; die Kopfzeile zählt sie getrennt („2
 Abweichungen · 1 Hinweis“). Lange Pfadlisten (mehr als fünf) sind eingeklappt; Aktionen wie „Fehlende Ordner anlegen“
-und „N Mails benennen …“ stehen am Befund, „← Zur Projektliste“ oben am Bericht. „Als CSV speichern …“ speichert ihn
+und „N Mails benennen“ stehen am Befund; gibt es eine Übersicht aller Projekte, führt „Zur Übersicht aller Projekte“
+zurück. „Als CSV speichern …“ speichert ihn
 mit allen betroffenen Pfaden (für Excel: Semikolon, UTF-8 mit BOM; Text, der mit `=`, `+`, `-` oder `@` beginnt,
 bekommt ein Apostroph vorangestellt, damit Excel ihn nicht als Formel ausführt). Scheitert das Anlegen mittendrin,
 wird neu geprüft und gemeldet, wie viele Ordner schon angelegt sind.
 
 **Alle Projekte prüfen** prüft jeden Projektordner der Stammordner – nur lesend – und zeigt eine Übersicht: Projekt,
 Zahl der Abweichungen (davon Fehler), Projektdatei ja/nein, längster Pfad; Projekte mit Fehlern und den meisten
-Abweichungen zuerst. Ein Klick auf ein Projekt zeigt dessen Einzelbericht; „Als CSV speichern …“ speichert die
-Übersicht.
+Abweichungen zuerst. Ein Klick auf ein Projekt öffnet es (es wird das aktive Projekt) und zeigt seinen Bericht; „Als
+CSV speichern …“ speichert die Übersicht.
 
-Das Tool meldet nur. Von hier aus lassen sich **fehlende Ordner anlegen** und das **Projekt ergänzen** (im
-Assistenten: fehlende Ordner, Vorlagen und die Projektdatei).
+Das Tool meldet nur. Von hier aus lassen sich **fehlende Ordner anlegen**; „Zum Abgleich“ ergänzt fehlende Ordner,
+Vorlagen und die Projektdatei.
 
 ## Mails
 
-Reiter **„Mails“** (auch Rechtsklick auf ein Projekt → „Mails prüfen …“ und aus „Ordner prüfen“): Mails richtig
-ablegen und benennen. Das Schema:
+Ansicht **„Mails“** (auch Rechtsklick auf ein Projekt → „Mails prüfen“ und aus „Ordner prüfen“): Mails des aktiven
+Projekts richtig ablegen und benennen – ohne erneute Projektwahl. Das Schema:
 
 ```
 <Projektcode> von|an <Name> <JJMMTT> <Thema>.msg        z. B.  BSP von Muster 261110 Raumaufteilung.msg
 ```
 
-**Prüfen und umbenennen.** Die App sucht im gewählten Projektordner mit allen Unterordnern nach Outlook-Mails (.msg)
-und zeigt die, deren Name nicht passt – mit Grund: kein Schema, anderer Projektcode, E-Mail-Adresse statt Nachname,
+**Prüfen und umbenennen.** Die App sucht im Projektordner mit allen Unterordnern nach Outlook-Mails (.msg)
+und zeigt die, deren Name nicht passt – **nach Ordnern gruppiert** (zuerst die oberste Ebene, dann die Ordner
+alphabetisch, je Gruppe mit Pfad „04 Schriftverkehr › Bauherr“, Anzahl und „Im Explorer“), damit klar ist, was wo
+liegt; „In Outlook öffnen“ an jeder Mail öffnet sie – mit Grund: kein Schema, anderer Projektcode, E-Mail-Adresse statt Nachname,
 Punkt/Unterstrich im Namen, ungültiges Datum, „AW“/„WG“ am Anfang des Themas, Unterstriche, Dateiendungen im Thema
 („.docx“), doppelte Leerzeichen. Für jede schlägt sie den Namen **aus der Mail selbst** vor (gelesen ohne Outlook, auch
 ältere ANSI-Nachrichten):
@@ -763,7 +825,7 @@ Presets und Bausteine in der Struktur-Datei:
   Prüfbericht als PDF gibt es nicht. Ein von Hand ins Archiv verschobenes Projekt zählt beim Nummernvorschlag mit,
   wenn sein Stammordner eingestellt ist. Keine Obsidian-Projektnotiz.
 - Ob eine Vorlage vorhanden ist, entscheidet ihr Name im Projekt. Wurde eine ergänzte Datei später umbenannt,
-  ergänzt der nächste Lauf sie erneut – die Vorschau im Schritt „Ergänzen“ zeigt es vorher, und sie lässt sich abwählen.
+  ergänzt der nächste Lauf sie erneut – die Übersicht des Abgleichs zeigt es vorher, und sie lässt sich abwählen.
 - Die Planliste ist eine Vorlage, keine Verwaltung – Revisionen und Verteiler führt das Tool nicht.
 - Die Nummernvergabe ist ein Vorschlag aus den vorhandenen Ordnern. Legen zwei Personen gleichzeitig an,
   erkennt das Tool die Kollision erst am vorhandenen Ordner – und überschreibt auch dann nichts.

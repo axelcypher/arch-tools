@@ -337,7 +337,11 @@ describe('Hinweis bei nicht lesbarer Bürostruktur', () => {
     expect(ansichten().every((b) => b.hasAttribute('aria-pressed'))).toBe(true);
     expect(ansichten().filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
     act(() => knopf(host, 'Neues Projekt').click());
-    expect(ansichten().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent?.trim())).toEqual(['Neues Projekt']);
+    expect(
+      ansichten()
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.textContent?.trim()),
+    ).toEqual(['Neues Projekt']);
   });
 });
 
@@ -356,7 +360,7 @@ describe('Assistent: nicht lesbare Projektdatei beim Ergänzen', () => {
     act(() => knopf(host, 'Stammdaten').click());
     expect(host.querySelector('.warning')?.textContent).toContain('wird nicht gespeichert');
     act(() => knopf(host, 'Übersicht').click());
-        expect(host.querySelector('.po-steckbrief summary')?.textContent).toBe('Zusammenfassung – wird nicht gespeichert (die Projektdatei ist nicht lesbar)');
+    expect(host.querySelector('.po-steckbrief summary')?.textContent).toBe('Zusammenfassung – wird nicht gespeichert (die Projektdatei ist nicht lesbar)');
     expect(host.textContent).toContain('Die Projektdatei ist nicht lesbar und bleibt unverändert – die Stammdaten werden nicht gespeichert.');
     expect(host.textContent).not.toContain('gezielt ergänzt');
     expect(host.querySelector('.po-warnungen')?.textContent).toContain('bleibt unverändert – Stammdaten und Presets werden darin nicht gespeichert');

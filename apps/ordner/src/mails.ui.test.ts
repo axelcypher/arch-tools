@@ -258,8 +258,7 @@ function zeigen(fs: SpeicherDateisystem, start?: string) {
 }
 let aktuelleFs: SpeicherDateisystem | null = null;
 /** anderes Projekt in ATLAS öffnen (das aktive wechselt) */
-const projektWechseln = (pfad: string) =>
-  act(() => root!.render(createElement(Fragment, null, createElement(MitProjekt, { fs: aktuelleFs!, pfad }), createElement(RueckfrageHost))));
+const projektWechseln = (pfad: string) => act(() => root!.render(createElement(Fragment, null, createElement(MitProjekt, { fs: aktuelleFs!, pfad }), createElement(RueckfrageHost))));
 const fallenLassen = async (host: Element, dateien: File[]) => {
   const fallen = new Event('drop', { bubbles: true, cancelable: true });
   Object.defineProperty(fallen, 'dataTransfer', { value: { dropEffect: 'copy', files: dateien } });
