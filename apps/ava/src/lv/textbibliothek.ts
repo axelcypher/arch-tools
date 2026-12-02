@@ -108,11 +108,97 @@ export function gruppeUmbenennen(liste: Vorlagetext[], alt: string, neu: string)
   return liste.map((v) => (v.gruppe === alt ? { ...v, gruppe: name, geaendert: jetzt } : v));
 }
 
-/** einer Vorlage eine andere Gruppe geben */
-export function gruppeSetzen(liste: Vorlagetext[], id: string, gruppe: string): Vorlagetext[] {
+/** Vorlagen in eine andere (auch neue) Gruppe verschieben */
+export function vorlagenVerschieben(liste: Vorlagetext[], ids: readonly string[], gruppe: string): Vorlagetext[] {
   const name = gruppe.trim();
   if (!name) return liste;
-  return liste.map((v) => (v.id === id && v.gruppe !== name ? { ...v, gruppe: name, geaendert: new Date().toISOString() } : v));
+  const jetzt = new Date().toISOString();
+  return liste.map((v) => (ids.includes(v.id) && v.gruppe !== name ? { ...v, gruppe: name, geaendert: jetzt } : v));
+}
+
+/** Vorlagen entfernen */
+export const vorlagenEntfernen = (liste: Vorlagetext[], ids: readonly string[]): Vorlagetext[] => liste.filter((v) => !ids.includes(v.id));
+
+/** Felder einer Vorlage ändern (Art „position“ heißt: ohne `art`; Hinweise haben keine Einheit, Kostengruppe, Richtpreis) */
+export function vorlageAendern(liste: Vorlagetext[], id: string, patch: Partial<Omit<Vorlagetext, 'id' | 'geaendert' | 'art'>> & { art?: VorlagenArt }): Vorlagetext[] {
+  return liste.map((v) => {
+    if (v.id !== id) return v;
+    const { art, ...rest } = patch;
+    const neu: Vorlagetext = { ...v, ...rest, geaendert: new Date().toISOString() };
+    if (art !== undefined) {
+      if (art === 'position') delete neu.art;
+      else neu.art = art;
+    }
+    if (neu.art) {
+      delete neu.einheit;
+      delete neu.kostengruppe;
+      delete neu.richtpreis;
+    }
+    // leere Angaben nicht speichern (wie bei vorlageAusPosition)
+    if (!neu.einheit?.trim()) delete neu.einheit;
+    if (!neu.kostengruppe?.trim()) delete neu.kostengruppe;
+    if (neu.richtpreis == null || !Number.isFinite(neu.richtpreis)) delete neu.richtpreis;
+    neu.gruppe = neu.gruppe.trim() || v.gruppe;
+    return neu;
+  });
+}
+
+/** neue, leere Vorlage */
+export function neueVorlage(art: VorlagenArt, gruppe: string): Vorlagetext {
+  return { id: neueId('t'), ...(art !== 'position' ? { art } : {}), gruppe, kurztext: '', langtext: [], geaendert: new Date().toISOString() };
+}
+
+/** Kopie einer Vorlage direkt hinter dem Original („(Kopie)“ am Kurztext); gibt Liste und Kopie zurück */
+export function vorlageDuplizieren(liste: Vorlagetext[], id: string): { liste: Vorlagetext[]; kopie: Vorlagetext | null } {
+  const i = liste.findIndex((v) => v.id === id);
+  if (i < 0) return { liste, kopie: null };
+  const kopie: Vorlagetext = { ...structuredClone(liste[i]), id: neueId('t'), kurztext: `${liste[i].kurztext} (Kopie)`.trim(), geaendert: new Date().toISOString() };
+  return { liste: [...liste.slice(0, i + 1), kopie, ...liste.slice(i + 1)], kopie };
+}
+
+/** Gruppen mit Anzahl der Vorlagen, alphabetisch; `zusaetzlich`: angelegte, noch leere Gruppen */
+export function vorlagenGruppen(liste: Vorlagetext[], zusaetzlich: readonly string[] = []): { name: string; anzahl: number }[] {
+  const n = new Map<string, number>();
+  for (const g of zusaetzlich) if (g.trim()) n.set(g, 0);
+  for (const v of liste) n.set(v.gruppe, (n.get(v.gruppe) ?? 0) + 1);
+  return [...n].map(([name, anzahl]) => ({ name, anzahl })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/** Reihenfolge der Liste: nach Gruppe, dann Kurztext */
+export const vorlagenSortiert = (liste: Vorlagetext[]): Vorlagetext[] =>
+  [...liste].sort((a, b) => a.gruppe.localeCompare(b.gruppe, 'de') || a.kurztext.localeCompare(b.kurztext, 'de', { numeric: true }));
+
+/** schon vorhandene Vorlage derselben Art mit gleichem Kurztext (Groß-/Kleinschreibung egal) – zum Ersetzen beim Speichern */
+export function gleicheVorlage(liste: Vorlagetext[], v: Pick<Vorlagetext, 'art' | 'kurztext'>): Vorlagetext | undefined {
+  const k = v.kurztext.trim().toLowerCase();
+  return liste.find((x) => vorlagenArt(x) === vorlagenArt(v) && x.kurztext.trim().toLowerCase() === k);
+}
+
+/** gespeicherte Vorlage durch eine neue Fassung ersetzen (Kennung bleibt) */
+export const vorlageErsetzen = (liste: Vorlagetext[], id: string, neu: Vorlagetext): Vorlagetext[] => liste.map((v) => (v.id === id ? { ...neu, id } : v));
+
+/** Gruppe beim Speichern vorschlagen: die zum LV passende vorhandene, sonst die zuletzt benutzte, sonst neu nach dem LV */
+export function gruppeVorwahl(gruppen: readonly string[], vorschlag: string, zuletzt: string | null): { gruppe: string; neu: boolean } {
+  const passend = gruppen.find((g) => g.toLowerCase() === vorschlag.toLowerCase());
+  if (passend) return { gruppe: passend, neu: false };
+  if (zuletzt && gruppen.includes(zuletzt)) return { gruppe: zuletzt, neu: false };
+  return { gruppe: vorschlag, neu: true };
+}
+
+const ZULETZT = 'ava:vorlagen:gruppe';
+export function zuletztGruppe(): string | null {
+  try {
+    return localStorage.getItem(ZULETZT);
+  } catch {
+    return null;
+  }
+}
+export function zuletztGruppeMerken(g: string) {
+  try {
+    localStorage.setItem(ZULETZT, g);
+  } catch {
+    /* ohne Speicher: kein Vorschlag beim nächsten Mal */
+  }
 }
 
 /** Suche in Kurztext, Langtext, Gruppe und Kostengruppe (alle Wörter müssen vorkommen) */

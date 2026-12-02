@@ -259,7 +259,7 @@ describe('LV-Kopf: Speichern und Menü (gemeinsame Bausteine)', () => {
     const menue = document.querySelector('[role="menu"]')!;
     expect(knopf.getAttribute('aria-expanded')).toBe('true');
     expect(menue.getAttribute('aria-label')).toBe('LV');
-    expect([...menue.querySelectorAll('[role="menuitem"]')].map((p) => p.textContent?.trim())).toEqual(['Neues leeres LV …', 'Neues LV aus GAEB-Datei (X81–X86) …', 'LV-Eigenschaften …', 'Neu nummerieren …', 'Drucken …', 'GAEB-Export …']);
+    expect([...menue.querySelectorAll('[role="menuitem"]')].map((p) => p.textContent?.trim())).toEqual(['Neues leeres LV …', 'Neues LV aus GAEB-Datei (X81–X86) …', 'Vorlagetexte …', 'LV-Eigenschaften …', 'Neu nummerieren …', 'Drucken …', 'GAEB-Export …']);
     // nur noch ein Menü zum LV
     expect([...host.querySelectorAll('button[aria-haspopup="menu"]')].filter((b) => /^Neues LV/.test(b.textContent?.trim() ?? ''))).toHaveLength(0);
     await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));

@@ -2,7 +2,24 @@ import { describe, expect, it } from 'vitest';
 import type { Hinweis, Lv, Position } from './modell';
 import { leeresLv } from './modell';
 import type { Vorlagetext } from './textbibliothek';
-import { gruppeSetzen, gruppeUmbenennen, gruppeVorschlag, vorlageAusHinweis, vorlagenArt, vorlagenAusLv, vorlagenSuchen } from './textbibliothek';
+import {
+  gleicheVorlage,
+  gruppeUmbenennen,
+  gruppeVorschlag,
+  gruppeVorwahl,
+  neueVorlage,
+  vorlageAendern,
+  vorlageAusHinweis,
+  vorlageDuplizieren,
+  vorlageErsetzen,
+  vorlagenArt,
+  vorlagenAusLv,
+  vorlagenEntfernen,
+  vorlagenGruppen,
+  vorlagenSortiert,
+  vorlagenSuchen,
+  vorlagenVerschieben,
+} from './textbibliothek';
 
 const text = (t: string) => [{ laeufe: [{ text: t }] }];
 const hinweis = (id: string, kurztext: string, langtext: string, vorbemerkung = false): Hinweis => ({
@@ -66,12 +83,76 @@ describe('Gruppen frei benennen', () => {
     expect(gruppeUmbenennen(liste, 'Rohbau', 'Maler').map((x) => x.gruppe)).toEqual(['Maler', 'Maler', 'Maler']);
     expect(gruppeUmbenennen(liste, 'Rohbau', '  ')).toBe(liste);
   });
-  it('gruppeSetzen ändert nur die eine Vorlage', () => {
-    const liste = [v('a', 'Rohbau'), v('b', 'Rohbau')];
-    expect(gruppeSetzen(liste, 'b', 'Dach').map((x) => x.gruppe)).toEqual(['Rohbau', 'Dach']);
+  it('vorlagenVerschieben ändert nur die gewählten Vorlagen; leerer Name ändert nichts', () => {
+    const liste = [v('a', 'Rohbau'), v('b', 'Rohbau'), v('c', 'Rohbau')];
+    expect(vorlagenVerschieben(liste, ['b', 'c'], ' Dach ').map((x) => x.gruppe)).toEqual(['Rohbau', 'Dach', 'Dach']);
+    expect(vorlagenVerschieben(liste, ['a'], ' ')).toBe(liste);
+  });
+  it('vorlagenGruppen: alphabetisch mit Anzahl, leere angelegte Gruppen mit 0', () => {
+    const liste = [v('a', 'Rohbau'), v('b', 'Maler'), v('c', 'Rohbau')];
+    expect(vorlagenGruppen(liste, ['Dach', 'Maler'])).toEqual([
+      { name: 'Dach', anzahl: 0 },
+      { name: 'Maler', anzahl: 1 },
+      { name: 'Rohbau', anzahl: 2 },
+    ]);
+  });
+  it('gruppeVorwahl: passende vorhandene Gruppe, sonst die zuletzt benutzte, sonst neu nach dem LV', () => {
+    expect(gruppeVorwahl(['Maler', 'Rohbau'], 'rohbau', 'Maler')).toEqual({ gruppe: 'Rohbau', neu: false });
+    expect(gruppeVorwahl(['Maler', 'Rohbau'], 'Dach', 'Maler')).toEqual({ gruppe: 'Maler', neu: false });
+    expect(gruppeVorwahl(['Maler'], 'Dach', 'Weg')).toEqual({ gruppe: 'Dach', neu: true });
   });
   it('gruppeVorschlag: Bezeichnung des LV ohne Gewerknummer', () => {
     expect(gruppeVorschlag(leeresLv('G08 Rohbau'))).toBe('Rohbau');
     expect(gruppeVorschlag(leeresLv('G 12'))).toBe('Allgemein');
+  });
+});
+
+describe('Vorlagen bearbeiten', () => {
+  const pos = (id: string, kurztext: string, gruppe = 'Rohbau'): Vorlagetext => ({ id, gruppe, kurztext, langtext: [], einheit: 'm²', kostengruppe: '331', richtpreis: 12.5, geaendert: '' });
+
+  it('vorlageAendern: Felder setzen, leere Angaben weglassen, leere Gruppe behält die alte', () => {
+    const [x] = vorlageAendern([pos('a', 'Wand')], 'a', { kurztext: 'Innenwand', einheit: ' ', richtpreis: undefined, gruppe: '  ' });
+    expect(x).toMatchObject({ kurztext: 'Innenwand', gruppe: 'Rohbau', kostengruppe: '331' });
+    expect(x.einheit).toBeUndefined();
+    expect(x.richtpreis).toBeUndefined();
+    expect(x.geaendert).not.toBe('');
+  });
+
+  it('vorlageAendern: Art wechseln – Hinweise haben keine Einheit, Kostengruppe, Richtpreis; Position heißt ohne Art', () => {
+    const [h] = vorlageAendern([pos('a', 'Wand')], 'a', { art: 'hinweis' });
+    expect(h.art).toBe('hinweis');
+    expect([h.einheit, h.kostengruppe, h.richtpreis]).toEqual([undefined, undefined, undefined]);
+    const [p] = vorlageAendern([h], 'a', { art: 'position' });
+    expect('art' in p).toBe(false);
+    expect(vorlagenArt(p)).toBe('position');
+  });
+
+  it('neueVorlage: leer in der Gruppe, Position ohne Art', () => {
+    expect(neueVorlage('position', 'Dach')).toMatchObject({ gruppe: 'Dach', kurztext: '', langtext: [] });
+    expect('art' in neueVorlage('position', 'Dach')).toBe(false);
+    expect(neueVorlage('vorbemerkung', 'Dach').art).toBe('vorbemerkung');
+  });
+
+  it('vorlageDuplizieren: Kopie mit neuer Kennung direkt hinter dem Original', () => {
+    const { liste, kopie } = vorlageDuplizieren([pos('a', 'Wand'), pos('b', 'Decke')], 'a');
+    expect(liste.map((x) => x.kurztext)).toEqual(['Wand', 'Wand (Kopie)', 'Decke']);
+    expect(kopie!.id).not.toBe('a');
+    expect(kopie).toMatchObject({ einheit: 'm²', kostengruppe: '331', richtpreis: 12.5 });
+    expect(vorlageDuplizieren([pos('a', 'Wand')], 'x').kopie).toBeNull();
+  });
+
+  it('vorlagenEntfernen, vorlagenSortiert (Gruppe, dann Kurztext mit Zahlen)', () => {
+    const liste = [pos('a', 'Wand 10', 'Rohbau'), pos('b', 'Wand 9', 'Rohbau'), pos('c', 'Anstrich', 'Maler')];
+    expect(vorlagenSortiert(liste).map((x) => x.id)).toEqual(['c', 'b', 'a']);
+    expect(vorlagenEntfernen(liste, ['a', 'c']).map((x) => x.id)).toEqual(['b']);
+  });
+
+  it('gleicheVorlage: gleiche Art und gleicher Kurztext (ohne Groß-/Kleinschreibung); vorlageErsetzen behält die Kennung', () => {
+    const liste = [pos('a', 'Innenwand'), { ...pos('h', 'Innenwand'), art: 'hinweis' as const }];
+    expect(gleicheVorlage(liste, { kurztext: ' innenwand ' })?.id).toBe('a');
+    expect(gleicheVorlage(liste, { art: 'hinweis', kurztext: 'Innenwand' })?.id).toBe('h');
+    expect(gleicheVorlage(liste, { art: 'vorbemerkung', kurztext: 'Innenwand' })).toBeUndefined();
+    const neu = vorlageErsetzen(liste, 'a', { ...pos('z', 'Innenwand'), einheit: 'm' });
+    expect(neu[0]).toMatchObject({ id: 'a', einheit: 'm' });
   });
 });
