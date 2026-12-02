@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { meldung } from '@core/ui/Rueckfrage';
+import { frageText, meldung } from '@core/ui/Rueckfrage';
 import type { Abschnitt, Hinweis, LvElement, Position, PositionsArt } from '../../lv/modell';
 import { aendereElement, finde, POSITIONSARTEN } from '../../lv/modell';
 import { summen } from '../../lv/rechnen';
-import { vorlageAusPosition, vorlagenAendern } from '../../lv/textbibliothek';
+import { gruppeVorschlag, vorlageAusHinweis, vorlageAusPosition, vorlagenAendern, vorlagenLaden } from '../../lv/textbibliothek';
 import { euro } from '../../abrechnung/pruefung';
 import { useAva } from '../../store';
 import { Feld, TextEingabe, ZahlEingabe } from '../eingaben';
@@ -69,34 +69,45 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
         <span className="field-label">{el.art === 'position' ? 'Langtext' : 'Text'}</span>
         <Langtext key={el.id} wert={el.langtext} onChange={(langtext) => setze({ langtext })} />
       </div>
-      {el.art === 'position' && (
+      {el.art !== 'abschnitt' && (
         <div className="button-row">
-          <button className="small" onClick={() => setBibliothek(true)} title="Kurz- und Langtext aus den Vorlagetexten übernehmen">
+          <button className="small" onClick={() => setBibliothek(true)} title={el.art === 'position' ? 'Kurz- und Langtext aus den Vorlagetexten übernehmen' : 'Überschrift und Text aus den Vorlagetexten übernehmen'}>
             Text aus Vorlage …
           </button>
           <button
             className="small"
             onClick={async () => {
               try {
-                const gruppe = lv.kopf.bezeichnung.replace(/^G\s*\d+\s*/i, '') || 'Allgemein';
-                await vorlagenAendern((v) => [...v, vorlageAusPosition(el, gruppe)]);
+                const gruppen = [...new Set((await vorlagenLaden()).map((v) => v.gruppe).filter(Boolean))].sort();
+                const gruppe = await frageText(
+                  'Als Vorlage speichern',
+                  gruppeVorschlag(lv),
+                  'Speichern',
+                  `Gruppe in den Vorlagetexten – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`,
+                );
+                if (!gruppe) return;
+                await vorlagenAendern((v) => [...v, el.art === 'position' ? vorlageAusPosition(el, gruppe) : vorlageAusHinweis(el, gruppe)]);
                 await meldung('Als Vorlage gespeichert', `„${el.kurztext}“ steht jetzt in den Vorlagetexten (Gruppe „${gruppe}“).`);
               } catch (e) {
                 await meldung('Vorlage nicht gespeichert', 'Die Vorlagetexte ließen sich nicht schreiben.', e);
               }
             }}
-            title="Diese Position in die Vorlagetexte des Büros aufnehmen"
+            title={`${el.art === 'position' ? 'Diese Position' : el.vorbemerkung ? 'Diese Vorbemerkung' : 'Diesen Hinweis'} in die Vorlagetexte des Büros aufnehmen`}
           >
-            Als Vorlage speichern
+            Als Vorlage speichern …
           </button>
         </div>
       )}
       {bibliothek && el.art === 'position' && (
         <Textbibliothek
           ersetzen
+          arten={['position']}
           onClose={() => setBibliothek(false)}
           onUebernehmen={(v) => setze<Position>({ kurztext: v.kurztext, langtext: v.langtext, ...(v.einheit ? { einheit: v.einheit } : {}), ...(v.kostengruppe ? { kostengruppe: v.kostengruppe } : {}) })}
         />
+      )}
+      {bibliothek && el.art === 'hinweis' && (
+        <Textbibliothek ersetzen arten={['vorbemerkung', 'hinweis']} startArt={el.vorbemerkung ? 'vorbemerkung' : 'hinweis'} onClose={() => setBibliothek(false)} onUebernehmen={(v) => setze<Hinweis>({ kurztext: v.kurztext, langtext: v.langtext })} />
       )}
     </div>
   );
