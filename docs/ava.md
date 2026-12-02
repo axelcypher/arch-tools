@@ -92,22 +92,25 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 **Leistungsverzeichnis**
 
 - Tabelle der Gliederung: Abschnitte (mit Summe des Kostenansatzes), Positionen, Hinweise und Vorbemerkungen;
-  volle OZ nach der OZ-Maske („02.0010“). Kurztext (bei Abschnitten die Bezeichnung), Menge, Einheit (Vorschläge;
-  „h“ macht die Position zur Stundenlohnarbeit) und Einheitspreis des Kostenansatzes lassen sich direkt in der
-  Tabelle ändern (deutsche Schreibweise, ungültige Eingaben bleiben rot stehen; übernommen beim Verlassen bzw. mit
-  Enter, Esc verwirft, beide führen zurück in die Tabelle). Die OZ-Spalte ist so breit wie die längste OZ der Maske
+  volle OZ nach der OZ-Maske („02.0010“). Menge, Einheit (Vorschläge; „h“ macht die Position zur
+  Stundenlohnarbeit) und Einheitspreis des Kostenansatzes lassen sich direkt in der Tabelle ändern (deutsche
+  Schreibweise, ungültige Eingaben bleiben rot stehen; übernommen beim Verlassen bzw. mit Enter, Esc verwirft, beide
+  führen zurück in die Tabelle). Kurztext bzw. Bezeichnung eines Abschnitts stehen als Text in der Zeile (ein Klick
+  wählt nur); F2, Doppelklick oder „Kurztext bearbeiten“ im Kontextmenü machen daraus ein Feld in der Zeile. Die OZ-Spalte ist so breit wie die längste OZ der Maske
   und springt beim Ein- und Ausrücken nicht.
 - Positionen liegen nie neben Abschnitten derselben Ebene (GAEB trennt Ebenen mit Abschnitten von Ebenen mit
   Positionen): Eine neue oder eingefügte Position, die hinter einem Abschnitt läge – etwa ohne Wahl am Ende des
   LV –, kommt ans Ende dieses Abschnitts (bzw. seines letzten Unterabschnitts). Ausrücken holt sie ausdrücklich
-  heraus.
+  heraus. Ein neuer oder eingefügter Abschnitt bei gewählter Position kommt hinter den umgebenden Abschnitt.
 - **Kontextmenü** (Rechtsklick auf eine Zeile wählt sie, Kontextmenütaste in der Tabelle): Position hinzufügen
   (Einfg), Hinzufügen (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, Aus Vorlage …), Kurztext bzw.
   Bezeichnung bearbeiten (F2, direkt in der Zeile), Eigenschaften (Enter), Art der Position, Ausschneiden,
   Kopieren, Einfügen (Strg+X/C/V; die Ablage bleibt beim Wechsel des LV erhalten, eingefügt wird mit der nächsten
-  freien OZ und von den Preisen nur der Kostenansatz), Duplizieren, Nach oben/unten, Aus-/Einrücken, „LV“
+  freien OZ, der Inhalt eines Abschnitts nach der OZ-Maske dieses LV neu nummeriert, von den Preisen nur der
+  Kostenansatz, ohne Nachtrag), Duplizieren, Nach oben/unten, Aus-/Einrücken, „LV“
   (Eigenschaften, Neu nummerieren, Drucken, GAEB-Export) und zuletzt Entfernen. In einem Feld bleibt das
-  Kontextmenü des Systems. „Unterabschnitt“ legt im gewählten Abschnitt einen Abschnitt eine Ebene tiefer an,
+  Kontextmenü des Systems; gesperrte Punkte nennen den Grund. Mit der Kontextmenütaste erscheint das Menü an der
+  gewählten Zeile. „Unterabschnitt“ legt im gewählten Abschnitt einen Abschnitt eine Ebene tiefer an,
   sofern die OZ-Maske diese Ebene hat.
 - Werkzeugleiste in einer Zeile (design.md „Kopf- und Werkzeugleisten“): Position mit Plus-Symbol (im gewählten
   Abschnitt bzw. hinter der gewählten Position), „Hinzufügen ▾“ (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, „Aus

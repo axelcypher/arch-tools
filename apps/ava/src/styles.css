@@ -1493,12 +1493,25 @@
   gap: var(--s1);
 }
 
-/* Titel (Kurztext, Bezeichnung) direkt in der LV-Liste bearbeiten: Feld füllt die Zelle, daneben ggf. die Nachtrags-Marke;
-   in Abschnittszeilen halbfett wie die Zeile */
+/* Titel (Kurztext, Bezeichnung) in der LV-Liste: Text (bricht um), mit F2 bzw. Doppelklick ein Feld, das die Zelle füllt;
+   daneben ggf. die Nachtrags-Marke; in Abschnittszeilen halbfett wie die Zeile */
 .ava-titel-zelle {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
+}
+
+.ava-titel-zelle .ava-chip {
+  margin-left: 0;
+}
+
+.ava-titel-text {
+  min-width: 0;
+}
+
+/* OZ-Spalte so breit wie die längste OZ der Maske (in der Schrift der Zellen) – springt beim Ein-/Ausrücken nicht */
+.ava-lv-zeilen td.ava-oz {
+  min-width: var(--ava-oz-breite);
 }
 
 .ava-lv-zeilen input.ava-titel-feld {

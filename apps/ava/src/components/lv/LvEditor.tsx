@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { bestaetigen } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
 import type { Abschnitt, Hinweis, Lv, LvElement, Position } from '../../lv/modell';
-import { aendereElement, elementKopie, entferneElement, finde, fuegeEin, naechsteOz, neueId, ozFormat, POSITIONSARTEN, positionsOrt, zaehltInSumme } from '../../lv/modell';
+import { aendereElement, elementKopie, entferneElement, finde, fuegeEin, naechsteOz, neueId, neuNummerieren, ozFormat, POSITIONSARTEN, positionsOrt, zaehltInSumme } from '../../lv/modell';
 import { useLvAblage } from '../../lv/ablage';
 import { summen } from '../../lv/rechnen';
 import { euro } from '../../abrechnung/pruefung';
@@ -46,11 +46,11 @@ export function zeilenVon(lv: Lv): Zeile[] {
 export const ART_KURZ: Record<string, string> = { normal: '', bedarf: 'Bedarf', wahl: 'Wahl', grund: 'Grund', zulage: 'Zulage' };
 
 /** Element für das Einfügen aus der Ablage: neue Kennungen, von den Preisen nur der Kostenansatz (Bieterpreise gehören
- *  zur ursprünglichen Position, im anderen LV auch zu anderen Bietern) */
+ *  zur ursprünglichen Position, im anderen LV auch zu anderen Bietern), ohne Nachtrag (die Kopie ist eine neue Position) */
 export function fuerEinfuegen(el: LvElement): LvElement {
   const kopie = elementKopie(el);
   const saeubern = (e: LvElement): LvElement =>
-    e.art === 'position' ? { ...e, preise: e.preise['0'] ? { '0': e.preise['0'] } : {} } : e.art === 'abschnitt' ? { ...e, kinder: e.kinder.map(saeubern) } : e;
+    e.art === 'position' ? { ...e, preise: e.preise['0'] ? { '0': e.preise['0'] } : {}, nachtrag: undefined } : e.art === 'abschnitt' ? { ...e, kinder: e.kinder.map(saeubern) } : e;
   return saeubern(kopie);
 }
 
@@ -68,6 +68,9 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   const s = useMemo(() => summen(lv), [lv]);
   const [bibliothek, setBibliothek] = useState<'einfuegen' | null>(null);
   const [suche, setSuche] = useState('');
+  /** Zeile, deren Titel gerade in der Liste bearbeitet wird (F2, Doppelklick, Kontextmenü) – sonst ist der Titel Text,
+   *  damit ein Klick nur wählt und die Tastatur der Tabelle bleibt */
+  const [bearbeitet, setBearbeitet] = useState<string | null>(null);
   const tabelle = useRef<HTMLDivElement>(null);
   const aendern = useAva.getState().lvAendern;
   const ablage = useLvAblage((a) => a.element);
@@ -93,6 +96,13 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
   };
 
   useEffect(() => {
+    if (!bearbeitet) return;
+    const feld = tabelle.current?.querySelector<HTMLInputElement>(`[data-id="${bearbeitet}"] input.ava-titel-feld`);
+    feld?.focus();
+    feld?.select();
+  }, [bearbeitet]);
+
+  useEffect(() => {
     if (!auswahl) return;
     tabelle.current?.querySelector(`[data-id="${auswahl}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [auswahl]);
@@ -102,7 +112,13 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     let o: { in: string | null; index?: number; geschwister: LvElement[]; tiefe: number };
     if (!gewaehlt) o = { in: null, geschwister: lv.elemente, tiefe: 0 };
     else if (gewaehlt.el.art === 'abschnitt' && art !== 'abschnitt') o = { in: gewaehlt.el.id, geschwister: gewaehlt.el.kinder, tiefe: gewaehlt.pfad.length + 1 };
-    else o = { in: gewaehlt.pfad[gewaehlt.pfad.length - 1]?.id ?? null, index: gewaehlt.index + 1, geschwister: gewaehlt.eltern, tiefe: gewaehlt.pfad.length };
+    else if (art === 'abschnitt' && gewaehlt.el.art !== 'abschnitt' && gewaehlt.pfad.length) {
+      // Abschnitt bei gewählter Position bzw. gewähltem Hinweis: hinter den umgebenden Abschnitt (nicht neben die Positionen)
+      const umgebend = gewaehlt.pfad[gewaehlt.pfad.length - 1];
+      const ueber = gewaehlt.pfad[gewaehlt.pfad.length - 2];
+      const geschwister = ueber ? ueber.kinder : lv.elemente;
+      o = { in: ueber?.id ?? null, index: geschwister.findIndex((e) => e.id === umgebend.id) + 1, geschwister, tiefe: gewaehlt.pfad.length - 1 };
+    } else o = { in: gewaehlt.pfad[gewaehlt.pfad.length - 1]?.id ?? null, index: gewaehlt.index + 1, geschwister: gewaehlt.eltern, tiefe: gewaehlt.pfad.length };
     // eine Position nie neben Abschnitte derselben Ebene, sondern in den Abschnitt davor
     return art === 'position' ? positionsOrt(lv.elemente, o.in, o.index) : o;
   };
@@ -211,25 +227,31 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     const kopie = fuerEinfuegen(quelle);
     const o = ort(kopie.art);
     if (kopie.art === 'position') kopie.oz = naechsteOz(o.geschwister, 'position', lv.ozMaske.position.stellen, lv.ozMaske.position.schritt);
-    else if (kopie.art === 'abschnitt') kopie.oz = naechsteOz(o.geschwister, 'abschnitt', aktiveEbenen[o.tiefe]?.stellen ?? 2, aktiveEbenen[o.tiefe]?.schritt ?? 1);
+    else if (kopie.art === 'abschnitt') {
+      kopie.oz = naechsteOz(o.geschwister, 'abschnitt', aktiveEbenen[o.tiefe]?.stellen ?? 2, aktiveEbenen[o.tiefe]?.schritt ?? 1);
+      // der Inhalt nach der OZ-Maske dieses LV (die Ablage kann aus einem anderen LV stammen)
+      kopie.kinder = neuNummerieren(kopie.kinder, lv.ozMaske, o.tiefe + 1);
+    }
     aendern((l) => ({ ...l, elemente: fuegeEin(l.elemente, kopie, o.in, o.index) }));
     useAva.getState().setAuswahl(kopie.id);
   };
 
   /** Kurztext bzw. Bezeichnung der gewählten Zeile direkt in der Liste bearbeiten (F2); Hinweise im Seitenpanel */
   const titelBearbeiten = () => {
-    const feld = auswahl ? tabelle.current?.querySelector<HTMLInputElement>(`[data-id="${auswahl}"] input.ava-titel-feld`) : null;
-    if (feld) {
-      feld.focus();
-      feld.select();
-    } else document.querySelector<HTMLElement>('.ava-panel [data-feld="kurztext"]')?.focus();
+    if (gewaehlt && gewaehlt.el.art !== 'hinweis') setBearbeitet(gewaehlt.el.id);
+    else document.querySelector<HTMLElement>('.ava-panel [data-feld="kurztext"]')?.focus();
   };
 
   const tasten = (e: React.KeyboardEvent) => {
     const ziel = e.target as HTMLElement;
     // Enter bzw. Esc in einem Feld der Liste übernimmt bzw. verwirft (das Feld selbst) und führt zurück in die Tabelle
-    if ((e.key === 'Enter' || e.key === 'Escape') && ziel.matches('input.zelle') && tabelle.current?.contains(ziel)) {
-      tabelle.current.focus();
+    if ((e.key === 'Enter' || e.key === 'Escape') && ziel.matches('input.zelle') && tabelle.current) {
+      // erst nach dem Neuzeichnen: das Feld kennt dann den übernommenen Wert, sein Verlassen übernimmt nicht noch einmal
+      // (sonst zwei Schritte im Verlauf)
+      const t = tabelle.current;
+      requestAnimationFrame(() => {
+        if (document.activeElement === ziel || !t.contains(document.activeElement)) t.focus();
+      });
       return;
     }
     if (ziel.closest('input, textarea, [contenteditable="true"], select')) return;
@@ -312,7 +334,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
               titel: a.text,
               gewaehlt: a.id === el.positionsart,
               deaktiviert: gesperrt,
-              hinweis: gesperrt ? 'nicht in .aslv' : undefined,
+              hinweis: gesperrt ? 'Nicht in .aslv' : undefined,
               aktion: () => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), positionsart: a.id })) })),
             };
           }),
@@ -329,10 +351,10 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
       punkte.push(
         { text: 'Duplizieren', tasten: 'Strg+D', aktion: duplizieren },
         { trenner: true },
-        { text: 'Nach oben', symbol: 'nachOben', deaktiviert: !kannHoch, aktion: () => verschieben(-1) },
-        { text: 'Nach unten', symbol: 'nachUnten', deaktiviert: !kannRunter, aktion: () => verschieben(1) },
-        { text: 'Ausrücken', titel: 'Aus dem Abschnitt heraus (eine Ebene höher)', symbol: 'ausruecken', deaktiviert: !kannAus, aktion: () => einruecken(false) },
-        { text: 'Einrücken', titel: 'In den Abschnitt davor (eine Ebene tiefer)', symbol: 'einruecken', deaktiviert: !kannEin, aktion: () => einruecken(true) },
+        { text: 'Nach oben', symbol: 'nachOben', deaktiviert: !kannHoch, hinweis: kannHoch ? undefined : 'Schon oben', aktion: () => verschieben(-1) },
+        { text: 'Nach unten', symbol: 'nachUnten', deaktiviert: !kannRunter, hinweis: kannRunter ? undefined : 'Schon unten', aktion: () => verschieben(1) },
+        { text: 'Ausrücken', titel: 'Aus dem Abschnitt heraus (eine Ebene höher)', symbol: 'ausruecken', deaktiviert: !kannAus, hinweis: kannAus ? undefined : 'Oberste Ebene', aktion: () => einruecken(false) },
+        { text: 'Einrücken', titel: 'In den Abschnitt davor (eine Ebene tiefer)', symbol: 'einruecken', deaktiviert: !kannEin, hinweis: kannEin ? undefined : 'Kein Abschnitt davor', aktion: () => einruecken(true) },
       );
     }
     const lvPunkte = lvBefehle?.() ?? [];
@@ -349,12 +371,41 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
       e.stopPropagation();
       return;
     }
-    if (!tabelle.current?.contains(document.activeElement)) tabelle.current?.focus();
+    // Fokus in die Tabelle (auch aus einem Feld): dorthin kehrt er nach dem Menü zurück
+    if (document.activeElement !== tabelle.current) tabelle.current?.focus();
     flushSync(() => useAva.getState().setAuswahl(z.el.id));
     zeigeMenue(e, kontext.current(), z.oz ? `${z.oz} ${z.el.kurztext}` : z.el.kurztext);
   };
   /** Titel (Kurztext bzw. Bezeichnung) direkt in der Zeile ändern */
   const titelSetzen = (id: string, kurztext: string) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, id, (x) => ({ ...x, kurztext })) }));
+  /** Titelzelle: Text (Doppelklick bearbeitet) bzw. während der Bearbeitung das Feld; Verlassen übernimmt und beendet */
+  const titelInhalt = (el: Position | Abschnitt, label: string, marke?: React.ReactNode) =>
+    bearbeitet === el.id ? (
+      <div className="ava-titel-zelle" onBlur={() => setBearbeitet(null)}>
+        <TextEingabe className="zelle ava-titel-feld" label={label} wert={el.kurztext} onChange={(t) => titelSetzen(el.id, t)} />
+        {marke}
+      </div>
+    ) : (
+      <div className="ava-titel-zelle" onDoubleClick={() => setBearbeitet(el.id)}>
+        <span className="ava-titel-text">{el.kurztext}</span>
+        {marke}
+      </div>
+    );
+  /** Kontextmenütaste in der Tabelle: Menü an der gewählten Zeile (der Fokus kehrt danach in die Tabelle zurück) */
+  const tabellenMenue = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('input, textarea')) return;
+    const z = sichtbar.find((x) => x.el.id === auswahl);
+    const tr = z ? e.currentTarget.querySelector(`[data-id="${z.el.id}"]`) : null;
+    if (tr && e.clientX === 0 && e.clientY === 0) {
+      const r = tr.getBoundingClientRect();
+      const tabellenRand = e.currentTarget.getBoundingClientRect();
+      zeigeMenue(
+        { preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation(), currentTarget: e.currentTarget, clientX: tabellenRand.left + 24, clientY: r.bottom } as unknown as MouseEvent,
+        kontextPunkte(),
+        z!.oz ? `${z!.oz} ${z!.el.kurztext}` : z!.el.kurztext,
+      );
+    } else zeigeMenue(e, kontextPunkte(), 'Leistungsverzeichnis');
+  };
 
   const werkzeuge = (
     <Werkzeugleiste
@@ -486,10 +537,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
           ref={tabelle}
           tabIndex={0}
           onKeyDown={tasten}
-          onContextMenu={(e) => {
-            if ((e.target as HTMLElement).closest('input, textarea')) return;
-            zeigeMenue(e, kontextPunkte(), 'Leistungsverzeichnis');
-          }}
+          onContextMenu={tabellenMenue}
           aria-label="Leistungsverzeichnis – ↑/↓ wählen, F2 Kurztext ändern, Enter bearbeiten, Einfg neue Position, Entf entfernen, Kontextmenütaste für weitere Befehle"
         >
           <datalist id="ava-lv-einheiten">
@@ -497,10 +545,10 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
               <option key={x} value={x} />
             ))}
           </datalist>
-          <table className="summary-table text felder fest waehlbar ava-lv-zeilen">
+          <table className="summary-table text felder fest waehlbar ava-lv-zeilen" style={{ '--ava-oz-breite': `${ozBreite(lv)}ch` } as React.CSSProperties}>
             <thead>
               <tr>
-                <th className="ava-oz" title="Ordnungszahl" style={{ minWidth: `${ozBreite(lv)}ch` }}>
+                <th className="ava-oz" title="Ordnungszahl">
                   OZ
                 </th>
                 <th>Kurztext</th>
@@ -532,11 +580,8 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                       onContextMenu={(e) => zeilenMenue(e, z)}
                     >
                       <td className="ava-oz">{z.oz}</td>
-                      <td style={einzugFeld} className="ava-kurztext" title={el.kurztext}>
-                        <div className="ava-titel-zelle">
-                          <TextEingabe className="zelle ava-titel-feld" label={`Kurztext ${z.oz}`} wert={el.kurztext} onChange={(t) => titelSetzen(el.id, t)} />
-                          {el.nachtrag ? <span className="ava-chip">NT {el.nachtrag}</span> : null}
-                        </div>
+                      <td style={bearbeitet === el.id ? einzugFeld : einzug} className="ava-kurztext" title={el.kurztext}>
+                        {titelInhalt(el, `Kurztext ${z.oz}`, el.nachtrag ? <span className="ava-chip">NT {el.nachtrag}</span> : null)}
                       </td>
                       <td className="num">
                         <ZahlEingabe className="zelle" label={`Menge ${z.oz}`} wert={el.menge} onChange={(n) => aendern((l) => ({ ...l, elemente: aendereElement(l.elemente, el.id, (p) => ({ ...(p as Position), menge: n })) }))} />
@@ -570,10 +615,8 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
                   return (
                     <tr key={el.id} data-id={el.id} className={kl} aria-selected={aktiv} onClick={() => useAva.getState().setAuswahl(el.id)} onContextMenu={(e) => zeilenMenue(e, z)}>
                       <td className="ava-oz">{z.oz}</td>
-                      <td style={einzugFeld} colSpan={4} title={el.kurztext}>
-                        <div className="ava-titel-zelle">
-                          <TextEingabe className="zelle ava-titel-feld" label={`Bezeichnung ${z.oz}`} wert={el.kurztext} onChange={(t) => titelSetzen(el.id, t)} />
-                        </div>
+                      <td style={bearbeitet === el.id ? einzugFeld : einzug} colSpan={4} title={el.kurztext}>
+                        {titelInhalt(el, `Bezeichnung ${z.oz}`)}
                       </td>
                       <td className="num">{summe ? zahlDE(summe, 2) : ''}</td>
                       <td colSpan={2} />

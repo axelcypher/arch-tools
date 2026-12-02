@@ -130,7 +130,45 @@ describe('Abschnitte anlegen und Positionen darin', () => {
   });
 });
 
+describe('Abschnitt hinter einer Position', () => {
+  it('Abschnitt, Position, Abschnitt: der zweite Abschnitt kommt hinter den ersten, nicht neben die Position', async () => {
+    await leeren();
+    await hinzufuegen('Abschnitt');
+    await act(async () => knopf('Position').click());
+    await hinzufuegen('Abschnitt');
+    const el = lv().elemente as Abschnitt[];
+    expect(el.map((e) => [e.art, e.oz, e.kinder.map((k) => k.art)])).toEqual([
+      ['abschnitt', '01', ['position']],
+      ['abschnitt', '02', []],
+    ]);
+    // und eine Position darauf kommt in den neuen Abschnitt
+    await act(async () => knopf('Position').click());
+    expect((lv().elemente[1] as Abschnitt).kinder.map((k) => k.art)).toEqual(['position']);
+  });
+});
+
 describe('Kontextmenü der LV-Liste', () => {
+  it('Abschnitt mit Inhalt ausschneiden ohne Rückfrage, Strg+Z stellt ihn wieder her; Einfügen bringt ihn mit nächster OZ zurück', async () => {
+    const a = lv().elemente.find((e) => e.art === 'abschnitt' && e.kinder.length > 0) as Abschnitt;
+    const vorher = lv().elemente.length;
+    act(() => {
+      useAva.getState().setAuswahl(a.id);
+      tabelle().focus();
+    });
+    await taste('x', { ctrlKey: true });
+    expect(lv().elemente).toHaveLength(vorher - 1);
+    expect(document.querySelector('.modal.rf')).toBeNull();
+    act(() => useAva.getState().lvRueckgaengig());
+    expect(finde(lv().elemente, a.id)).not.toBeNull();
+    act(() => useAva.getState().setAuswahl(a.id));
+    await taste('v', { ctrlKey: true });
+    const neu = finde(lv().elemente, useAva.getState().auswahl!)!.el as Abschnitt;
+    expect(neu.art).toBe('abschnitt');
+    expect(neu.id).not.toBe(a.id);
+    expect(neu.kinder).toHaveLength(a.kinder.length);
+    expect(lv().elemente.filter((e) => e.art === 'abschnitt' && e.oz === neu.oz)).toHaveLength(1);
+  });
+
   it('Rechtsklick wählt die Zeile und zeigt die Befehle, Entfernen zuletzt hinter einem Trenner; „LV“ mit den Befehlen des LV', async () => {
     const z = host.querySelectorAll<HTMLElement>('tr[data-id]')[3];
     await rechtsklick(z);
@@ -187,8 +225,21 @@ describe('Kontextmenü der LV-Liste', () => {
     expect((finde(lv().elemente, p.id)!.el as Position).positionsart).toBe('bedarf');
   });
 
+  it('Kontextmenütaste: das Menü heißt nach der gewählten Zeile; gesperrte Punkte nennen den Grund', async () => {
+    const a = lv().elemente.find((e) => e.art === 'abschnitt') as Abschnitt;
+    act(() => {
+      useAva.getState().setAuswahl(a.id);
+      tabelle().focus();
+    });
+    await act(async () => void tabelle().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await warte(() => menuePunkte().length);
+    expect(document.querySelector('[role="menu"]')!.getAttribute('aria-label')).toBe(`01 ${a.kurztext}`);
+    expect(punkt('Ausrücken')!.textContent).toContain('Oberste Ebene');
+    await act(async () => punkt('Eigenschaften')!.click());
+  });
+
   it('im Feld bleibt das Kontextmenü des Systems', async () => {
-    const feld = host.querySelector<HTMLInputElement>('input.ava-titel-feld')!;
+    const feld = host.querySelector<HTMLInputElement>('input.ava-einheit-feld')!;
     const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     await act(async () => void feld.dispatchEvent(e));
     expect(e.defaultPrevented).toBe(false);
@@ -197,38 +248,44 @@ describe('Kontextmenü der LV-Liste', () => {
 });
 
 describe('Kurztext und Einheit direkt in der Liste', () => {
-  it('Kurztext ändern: übernimmt beim Verlassen, Enter führt zurück in die Tabelle', async () => {
+  it('Kurztext: ein Klick wählt nur (Text, kein Feld); Doppelklick bearbeitet, Enter übernimmt und führt zurück in die Tabelle', async () => {
     const a = lv().elemente.find((e) => e.art === 'abschnitt' && e.kinder.some((k) => k.art === 'position')) as Abschnitt;
     const p = a.kinder.find((k) => k.art === 'position') as Position;
+    expect(zeile(p.id).querySelector('input.ava-titel-feld')).toBeNull();
+    const text = zeile(p.id).querySelector<HTMLElement>('.ava-titel-text')!;
+    await act(async () => void text.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
     const feld = zeile(p.id).querySelector<HTMLInputElement>('input.ava-titel-feld')!;
     expect(feld.value).toBe(p.kurztext);
-    act(() => {
-      feld.focus();
-      tippe(feld, 'Mauerwerk geändert');
-    });
+    expect(document.activeElement).toBe(feld);
+    act(() => tippe(feld, 'Mauerwerk geändert'));
     act(() => void feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
     expect((finde(lv().elemente, p.id)!.el as Position).kurztext).toBe('Mauerwerk geändert');
+    await warte(() => document.activeElement === tabelle());
     expect(document.activeElement).toBe(tabelle());
+    expect(zeile(p.id).querySelector('input.ava-titel-feld')).toBeNull();
   });
 
-  it('Bezeichnung eines Abschnitts ebenso; Esc verwirft', async () => {
+  it('Bezeichnung eines Abschnitts über das Kontextmenü; Esc verwirft, Verlassen übernimmt', async () => {
     const a = lv().elemente.find((e) => e.art === 'abschnitt') as Abschnitt;
-    const feld = zeile(a.id).querySelector<HTMLInputElement>('input.ava-titel-feld')!;
-    act(() => {
-      feld.focus();
-      tippe(feld, 'Verworfen');
-    });
+    const bearbeiten = async () => {
+      await rechtsklick(zeile(a.id));
+      await act(async () => punkt('Bezeichnung bearbeiten')!.click());
+      await warte(() => zeile(a.id).querySelector('input.ava-titel-feld'));
+      return zeile(a.id).querySelector<HTMLInputElement>('input.ava-titel-feld')!;
+    };
+    let feld = await bearbeiten();
+    act(() => tippe(feld, 'Verworfen'));
     act(() => void feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     expect((finde(lv().elemente, a.id)!.el as Abschnitt).kurztext).toBe(a.kurztext);
+    feld = await bearbeiten();
     act(() => {
-      feld.focus();
       tippe(feld, 'Rohbau');
       feld.blur();
     });
     expect((finde(lv().elemente, a.id)!.el as Abschnitt).kurztext).toBe('Rohbau');
   });
 
-  it('F2 setzt den Fokus in den Kurztext der gewählten Zeile', async () => {
+  it('F2 öffnet den Kurztext der gewählten Zeile als Feld (Fokus darin)', async () => {
     const a = lv().elemente.find((e) => e.art === 'abschnitt' && e.kinder.some((k) => k.art === 'position')) as Abschnitt;
     const p = a.kinder.find((k) => k.art === 'position') as Position;
     act(() => {
@@ -237,6 +294,24 @@ describe('Kurztext und Einheit direkt in der Liste', () => {
     });
     await taste('F2');
     expect(document.activeElement).toBe(zeile(p.id).querySelector('input.ava-titel-feld'));
+  });
+
+  it('Enter in der Menge: genau ein Schritt im Verlauf, danach zurück in die Tabelle', async () => {
+    const a = lv().elemente.find((e) => e.art === 'abschnitt' && e.kinder.some((k) => k.art === 'position')) as Abschnitt;
+    const p = a.kinder.find((k) => k.art === 'position') as Position;
+    const feld = zeile(p.id).querySelector<HTMLInputElement>(`input[aria-label^="Menge"]`)!;
+    const schritte = useAva.getState().lv!.verlauf.length;
+    act(() => {
+      feld.focus();
+      tippe(feld, '77');
+    });
+    act(() => void feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await warte(() => document.activeElement === tabelle());
+    expect(document.activeElement).toBe(tabelle());
+    expect((finde(lv().elemente, p.id)!.el as Position).menge).toBe(77);
+    expect(useAva.getState().lv!.verlauf.length).toBe(schritte + 1);
+    act(() => useAva.getState().lvRueckgaengig());
+    expect((finde(lv().elemente, p.id)!.el as Position).menge).toBe(p.menge);
   });
 
   it('Einheit ändern; „h“ macht die Position zur Stundenlohnarbeit', async () => {
