@@ -395,6 +395,7 @@ describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)',
       'Neu nummerieren …',
       'Drucken …',
       'GAEB-Export …',
+      'Excel-Export …',
     ]);
     // nur noch ein Menü zum LV
     expect([...host.querySelectorAll('button[aria-haspopup="menu"]')].filter((b) => /^Neues LV/.test(b.textContent?.trim() ?? ''))).toHaveLength(0);

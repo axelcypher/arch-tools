@@ -19,6 +19,7 @@ import { Dateiliste } from './Dateiliste';
 import { gaebWaehlen, useGaebExport } from './lv/Gaeb';
 import { LvKopfDialog } from './lv/LvKopfDialog';
 import { LvDruck } from './lv/LvDruck';
+import { useExcelExport } from './lv/ExcelExport';
 import { Textbibliothek } from './lv/Textbibliothek';
 import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
 import { AnsichtKarte, GewerkRahmenKontext, type GewerkRahmen } from './AnsichtKarte';
@@ -112,6 +113,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void lvNeuNummerieren() },
           { text: 'Drucken …', symbol: 'drucken', titel: 'Leistungsbeschreibung mit Leistungsverzeichnis drucken bzw. als PDF', aktion: () => setDialog('druck') },
           { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
+          { text: 'Excel-Export …', symbol: 'export', titel: 'LV mit Preisen und Preisspiegel als Excel-Mappe (.xlsx)', aktion: () => useExcelExport.getState().oeffnen() },
         ]
       : [];
 
@@ -156,7 +158,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </span>
         )}
         <MenueKnopf
-          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, drucken, GAEB-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
+          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, drucken, GAEB- und Excel-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
           punkte={() => [
             { text: 'Neues leeres LV …', titel: 'Neues, leeres LV in diesem Gewerk anlegen', aktion: () => void neu() },
             { text: 'Neues LV aus GAEB-Datei (X81–X86) …', titel: 'LV aus einer GAEB-Datei als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },

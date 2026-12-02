@@ -128,6 +128,16 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 Nachträge (Nummer, Bezeichnung, Datum, Status, Betrag) einer .aslv stehen in der Projektdatei (`ava.nachtraege`)
 und kommen beim Öffnen wieder ins LV; ihre Positionen stehen in der LV-Datei.
 
+**Zwischenspeicher nach Absturz:** Hat ein LV ungespeicherte Änderungen, sichert FABRIO drei Sekunden nach der
+letzten Änderung den Stand im Speicher des Programms auf diesem Rechner (IndexedDB, je LV-Datei ein Eintrag; nicht in
+der Konfiguration, nicht im gemeinsamen Ordner, nicht im Projekt, `zwischenspeicher.ts`). Lässt er sich nicht
+schreiben (z. B. Speicher voll), wird ein älterer Stand derselben Datei gelöscht statt später veraltet angeboten. Öffnet man die Datei
+wieder und der Zwischenstand weicht von ihr ab, steht über dem LV „Ungespeicherte Änderungen vom … gefunden“ mit
+„Wiederherstellen“ (ungespeichert, Rückgängig führt zum Stand der Datei; wurde die Datei inzwischen anders
+gespeichert, sagt der Hinweis das) und „Verwerfen“ (mit Rückfrage). Speichern, Zurücknehmen bis zum Stand der Datei
+sowie Schließen, Wechseln des LV oder des Projekts ohne Speichern löschen den Zwischenstand. Wird das Fenster ohne
+Speichern geschlossen, bietet FABRIO ihn beim nächsten Öffnen noch einmal an.
+
 **Leistungsverzeichnis**
 
 - Tabelle der Gliederung: Abschnitte (mit Summe des Kostenansatzes), Positionen, Hinweise und Vorbemerkungen;
@@ -616,6 +626,16 @@ der App (`lv/modell.ts`): Kopf, OZ-Maske, Preisanteile, Bieter (Nachlass, Skonto
 formatierten Texten, Positionsarten, Preisen je Bieter, Nachtragsnummern, Einbehalte, Auftrag, Nachträge.
 Unbekannte Felder späterer Versionen bleiben beim Speichern erhalten.
 
+### Excel-Export (`.xlsx`)
+
+„LV ▾ → Excel-Export …“ (auch „Datei → Exportieren → Excel …“) schreibt eine neue Mappe (`format/excel.ts`, `format/xlsxSchreiben.ts`): Blatt „LV“ mit OZ,
+Kurztext, wahlweise Langtext, Menge, Einheit, Einheitspreis, Gesamtbetrag und Art (Bedarfs-, Wahl-, Grundposition,
+Zulage, Nachtrag, Stundenlohn) mit den Preisen eines Bieters bzw. des Kostenansatzes, darunter Summe, Nachlass, netto,
+Umsatzsteuer, brutto; wahlweise Blatt „Preisspiegel“ mit Einheitspreis und Gesamtbetrag aller gewerteten Bieter und
+des Kostenansatzes je Position und Abschnitt sowie den Summen. Gesamtbeträge der Positionen stehen als Formel
+`ROUND(Menge*EP,2)` (im deutschen Excel `RUNDEN(Menge*EP;2)`) mit dem gerechneten Wert (Pauschalen und abweichende Bietermengen als Wert), Summen als Werte wie in
+FABRIO gerechnet. Kopfzeile fest, A4 auf Seitenbreite, Fußzeile mit Blattname und Seitenzahl.
+
 ### GAEB DA XML 3.3
 
 Export X81, X83 (ohne Preise), X84, X86 (mit den Preisen eines Bieters bzw. des Auftragnehmers); Import aller
@@ -723,7 +743,9 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 - **Steuern in der Prüfung:** Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG) und Bauabzugsteuer
   (§ 48 EStG, Freistellungsbescheinigung) sind nicht abgebildet – bei Bedarf USt 0 % eintragen und in der
   Anmerkung vermerken.
-- **Zwischenspeicher** (wie in den anderen Apps) für ungespeicherte LV-Änderungen nach einem Absturz.
+- **GAEB X31 (Mengenermittlung), X89 (Rechnung) und GAEB 90 (D8x):** noch nicht gebaut – dafür fehlen Musterdateien
+  bzw. die Schemadateien, gegen die geprüft werden kann. Bis dahin gehen Aufmaß und Rechnung über die Projektdatei
+  und den Excel-Export.
 
 ## Zentrale Einstellungen
 

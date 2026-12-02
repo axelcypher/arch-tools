@@ -29,6 +29,7 @@ import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva, type Ge
 import { useEntwurf } from './components/eingaben';
 import type { LvDatei } from './projekt';
 import { GaebExportHost } from './components/lv/Gaeb';
+import { ExcelExportHost } from './components/lv/ExcelExport';
 
 const log = logger('app');
 
@@ -267,6 +268,7 @@ export function App() {
       )}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
       <GaebExportHost />
+      <ExcelExportHost />
     </div>
   );
 }

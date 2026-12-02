@@ -641,9 +641,14 @@
   flex-wrap: wrap;
 }
 
-.ava-vertrag-hinweis > span {
+.ava-vertrag-hinweis > span:first-child {
   flex: 1 1 20em;
   min-width: 0;
+}
+
+.ava-hinweis-knoepfe {
+  display: flex;
+  gap: var(--s1);
 }
 
 .ava-panel-fest {

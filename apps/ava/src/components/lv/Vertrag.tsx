@@ -45,3 +45,36 @@ export function VertragHinweis() {
     </div>
   );
 }
+
+/** Zwischenstand nach einem Absturz gefunden: wiederherstellen oder verwerfen (über dem LV) */
+export function ZwischenstandHinweis() {
+  const z = useAva((s) => s.zwischenstand);
+  const stand = useAva((s) => s.lv?.stand);
+  if (!z) return null;
+  const d = new Date(z.zeit);
+  const zeit = Number.isNaN(d.getTime()) ? '' : ` vom ${d.toLocaleDateString('de-DE')}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+  const neuer = !!stand && (stand.geaendert !== z.dateiStand.geaendert || stand.groesse !== z.dateiStand.groesse);
+  return (
+    <div className={`meldung ${neuer ? 'warnung ' : ''}ava-vertrag-hinweis`} role="status">
+      <span>
+        Ungespeicherte Änderungen{zeit} gefunden – FABRIO wurde vermutlich nicht regulär beendet.
+        {neuer
+          ? ' Die Datei wurde seitdem gespeichert. Wiederherstellen ersetzt den geöffneten Stand; gespeichert wird erst mit „Speichern“.'
+          : ' Wiederhergestellt sind sie ungespeichert, bis Sie speichern.'}
+      </span>
+      <span className="ava-hinweis-knoepfe">
+        <button className="small primary" onClick={() => useAva.getState().zwischenstandUebernehmen()}>
+          Wiederherstellen
+        </button>
+        <button
+          className="small"
+          onClick={async () => {
+            if (await bestaetigen('Zwischenstand verwerfen?', `Die ungespeicherten Änderungen${zeit} gehen verloren.`, 'Verwerfen', true)) useAva.getState().zwischenstandVerwerfen();
+          }}
+        >
+          Verwerfen
+        </button>
+      </span>
+    </div>
+  );
+}

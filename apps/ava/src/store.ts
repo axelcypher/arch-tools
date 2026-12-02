@@ -25,6 +25,8 @@ import type { Lv } from './lv/modell';
 import { leeresLv, xmlIdsUebernehmen } from './lv/modell';
 import { nachtraegeSetzen, nachtraegeVon, VERTRAG_HINWEIS, vertragsAenderung } from './lv/vertrag';
 import { meldung } from '@core/ui/Rueckfrage';
+import type { Zwischenstand } from './zwischenspeicher';
+import { schluessel, ZWISCHENSPEICHER_MS, zwischenstandLesen, zwischenstandLoeschen, zwischenstandSchreiben } from './zwischenspeicher';
 import type { Gewerk, LvDatei, LvFormat, Projektstruktur } from './projekt';
 import { neuesLvPfad, projektLesen } from './projekt';
 import { gewerkZweistellig } from './abrechnung/gewerk';
@@ -90,6 +92,8 @@ interface AvaZustand {
   busy: string | null;
   /** Festschreibung des Auftrags-LV für diese Sitzung aufgehoben (Korrektur); gilt bis zum nächsten Öffnen eines LV */
   vertragFrei: boolean;
+  /** beim Öffnen gefundener Zwischenstand (ungespeicherte Änderungen nach einem Absturz), zum Wiederherstellen angeboten */
+  zwischenstand: Zwischenstand | null;
 
   einstellungenLaden(): Promise<void>;
   einstellungenSetzen(e: AvaEinstellungen): Promise<void>;
@@ -111,6 +115,9 @@ interface AvaZustand {
   /** Änderung am LV; was das festgeschriebene Auftrags-LV verletzt, wird mit einer Meldung abgewiesen (false) */
   lvAendern(f: (lv: Lv) => Lv): boolean;
   setVertragFrei(frei: boolean): void;
+  /** angebotenen Zwischenstand ins LV übernehmen (ungespeichert, Rückgängig führt zum Stand der Datei) bzw. verwerfen */
+  zwischenstandUebernehmen(): void;
+  zwischenstandVerwerfen(): void;
   lvRueckgaengig(): void;
   lvWiederholen(): void;
   lvSpeichern(): Promise<boolean>;
@@ -133,6 +140,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
   markierung: [],
   busy: null,
   vertragFrei: false,
+  zwischenstand: null,
 
   async einstellungenLaden() {
     try {
@@ -159,7 +167,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
 
   async projektOeffnen(o) {
     const { fs } = get();
-    set({ busy: 'Projekt wird gelesen …', lv: null, auswahl: null, markierung: [] });
+    set({ busy: 'Projekt wird gelesen …', lv: null, auswahl: null, markierung: [], zwischenstand: null });
     try {
       let ava = leeresAvaProjekt();
       let namensschema: unknown;
@@ -175,7 +183,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
       set({ busy: null });
     }
   },
-  projektSchliessen: () => set({ projekt: null, lv: null, auswahl: null, markierung: [], ansicht: { art: 'uebersicht' } }),
+  projektSchliessen: () => set({ projekt: null, lv: null, auswahl: null, markierung: [], zwischenstand: null, ansicht: { art: 'uebersicht' } }),
 
   async neuLaden() {
     const { fs, projekt, einstellungen } = get();
@@ -245,7 +253,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
   async lvOeffnen(gewerk, datei) {
     const { fs, projekt } = get();
     if (!projekt) return;
-    set({ busy: `${datei.name} wird gelesen …` });
+    set({ busy: `${datei.name} wird gelesen …`, zwischenstand: null });
     try {
       const r = await fs.lies(projekt.ordner, datei.pfad);
       if (!r) throw new Error(`${datei.pfad}: nicht gefunden`);
@@ -259,11 +267,34 @@ export const useAva = create<AvaZustand>((set, get) => ({
         const g = eigenLesen(r.daten);
         set({ vertragFrei: false, lv: { gewerk, datei, format: 'oalv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], roh: g.roh }, auswahl: null, markierung: [] });
       }
+      // Zwischenstand nach einem Absturz? Nur anbieten, wenn er vom Stand der Datei abweicht
+      void zwischenstandLesen(projekt.ordner, datei.pfad).then((z) => {
+        const o = get().lv;
+        if (!z || !o || o.datei.pfad !== datei.pfad || get().projekt?.ordner !== projekt.ordner) return;
+        if (JSON.stringify(z.lv) === JSON.stringify(o.basis)) void zwischenstandLoeschen(projekt.ordner, datei.pfad);
+        else set({ zwischenstand: z });
+      });
     } finally {
       set({ busy: null });
     }
   },
-  lvSchliessen: () => set({ lv: null, auswahl: null, markierung: [] }),
+  lvSchliessen: () => {
+    // Schließen ohne Speichern verwirft die Änderungen – und damit den Zwischenstand
+    const { lv, projekt } = get();
+    if (lv && projekt) void zwischenstandLoeschen(projekt.ordner, lv.datei.pfad);
+    set({ lv: null, auswahl: null, markierung: [], zwischenstand: null });
+  },
+  zwischenstandUebernehmen() {
+    const { lv: o, zwischenstand: z } = get();
+    const p = get().projekt;
+    if (!o || !z || !p || schluessel(z.ordner, z.pfad) !== schluessel(p.ordner, o.datei.pfad)) return;
+    set({ lv: { ...o, lv: z.lv, verlauf: [...o.verlauf, o.lv], zukunft: [] }, zwischenstand: null, auswahl: null, markierung: [] });
+  },
+  zwischenstandVerwerfen() {
+    const { zwischenstand: z } = get();
+    if (z) void zwischenstandLoeschen(z.ordner, z.pfad);
+    set({ zwischenstand: null });
+  },
   lvAendern(f) {
     const o = get().lv;
     if (!o) return false;
@@ -349,5 +380,30 @@ export const gewerkOrdner = (p: OffenesProjekt | null, kennung: string) => p?.st
 // Speicherort der Einstellungen gewechselt (auch in einem anderen Fenster) bzw. Netzlaufwerk weg oder wieder da: neu
 // lesen – sonst schriebe das nächste Speichern den alten Stand über die Einstellungen am neuen Ort
 konfigNeuLesen(() => void useAva.getState().einstellungenLaden());
+
+// Zwischenspeicher: ungespeicherte Änderungen wenige Sekunden nach der letzten Änderung lokal sichern; gespeichert
+// (oder zurück auf den Stand der Datei), wird der Zwischenstand gelöscht
+let zwischenTimer: ReturnType<typeof setTimeout> | null = null;
+useAva.subscribe((s, vorher) => {
+  if (s.lv === vorher.lv) return;
+  if (zwischenTimer) clearTimeout(zwischenTimer);
+  zwischenTimer = null;
+  const o = s.lv;
+  const ordner = s.projekt?.ordner;
+  // ein geändertes LV wird ohne Speichern ersetzt oder geschlossen (Wechsel, Verwerfen, anderes Projekt): sein
+  // Zwischenstand ist verworfen. Ein echter Absturz kommt hier nicht vorbei.
+  const alt = vorher.lv;
+  const altOrdner = vorher.projekt?.ordner;
+  if (alt && altOrdner && lvGeaendert(alt) && (!o || o.datei.pfad !== alt.datei.pfad || ordner !== altOrdner)) void zwischenstandLoeschen(altOrdner, alt.datei.pfad);
+  if (!o || !ordner) return;
+  if (lvGeaendert(o)) {
+    zwischenTimer = setTimeout(() => {
+      zwischenTimer = null;
+      const jetzt = useAva.getState();
+      if (!jetzt.lv || jetzt.lv.datei.pfad !== o.datei.pfad || !lvGeaendert(jetzt.lv) || jetzt.projekt?.ordner !== ordner) return;
+      void zwischenstandSchreiben({ ordner, pfad: o.datei.pfad, zeit: new Date().toISOString(), dateiStand: jetzt.lv.stand, lv: jetzt.lv.lv });
+    }, ZWISCHENSPEICHER_MS);
+  } else if (vorher.lv && vorher.lv.datei.pfad === o.datei.pfad && lvGeaendert(vorher.lv)) void zwischenstandLoeschen(ordner, o.datei.pfad);
+});
 // Ablage, Rechnungsmuster und LV-Namen stellen die zentralen Einstellungen ein – nach einer Änderung neu lesen
 konfigBeobachten('ava', () => void useAva.getState().einstellungenLaden());

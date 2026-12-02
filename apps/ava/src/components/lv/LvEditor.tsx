@@ -29,7 +29,7 @@ import { summen } from '../../lv/rechnen';
 import { euro } from '../../abrechnung/pruefung';
 import { useAva } from '../../store';
 import { TextEingabe, zahlDE, ZahlEingabe } from '../eingaben';
-import { useVertragGesperrt, VertragHinweis } from './Vertrag';
+import { useVertragGesperrt, VertragHinweis, ZwischenstandHinweis } from './Vertrag';
 import { vertragsPositionen } from '../../lv/vertrag';
 import { MenueKnopf, zeigeMenue, zeigeMenueAn, type MenuePunkt } from '@core/ui/Menue';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
@@ -926,6 +926,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         leiste={
           <>
             {werkzeuge}
+            <ZwischenstandHinweis />
             <VertragHinweis />
           </>
         }

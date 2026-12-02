@@ -9,6 +9,7 @@ import { gewerkOrdner, useAva } from '../store';
 import { lvSpeichernMitMeldung, lvWechseln, useLvUngespeichert } from '../App';
 import type { LvDatei } from '../projekt';
 import { useGaebExport } from './lv/Gaeb';
+import { useExcelExport } from './lv/ExcelExport';
 
 /**
  * Werkzeugleiste der App unter der Titelleiste – wie in allen Apps (docs/design.md „Kopf- und Werkzeugleisten“): links
@@ -92,6 +93,12 @@ export function AppLeiste({ onProjekte, projektwahlOffen = false }: { onProjekte
           symbol: 'export',
           titel: 'Das offene LV als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)',
           aktion: () => useGaebExport.getState().oeffnen(),
+        },
+        {
+          text: 'Excel …',
+          symbol: 'export',
+          titel: 'Das offene LV mit Preisen und Preisspiegel als Excel-Mappe (.xlsx)',
+          aktion: () => useExcelExport.getState().oeffnen(),
         },
       ],
     },
