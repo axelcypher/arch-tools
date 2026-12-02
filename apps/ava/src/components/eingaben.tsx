@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { alsZahl } from '@core/dokumente/xlsx';
+import { istRechnung, rechenausdruck } from '../lv/ausdruck';
 
 /**
  * Begonnene, noch nicht übernommene Eingabe (Felder übernehmen erst beim Verlassen oder mit Enter). Bei offenem LV
@@ -26,7 +27,8 @@ export const zahlDE = (n: number | null | undefined, stellen?: number) =>
 
 /**
  * Zahlenfeld mit deutscher Schreibweise („1.234,5“). Übernommen wird beim Verlassen oder mit Enter; eine
- * ungültige Eingabe bleibt rot stehen, statt still verworfen zu werden.
+ * ungültige Eingabe bleibt rot stehen, statt still verworfen zu werden. Ein Rechenausdruck („3,5*2,4+1,2“, „2 x 4,5“)
+ * wird ausgerechnet – gerundet auf die angezeigten Stellen (ohne Angabe auf drei).
  */
 export function ZahlEingabe({
   wert,
@@ -75,7 +77,8 @@ export function ZahlEingabe({
       } else setFehler(true);
       return;
     }
-    const n = alsZahl(t);
+    const ergebnis = istRechnung(t) ? rechenausdruck(t) : null;
+    const n = alsZahl(t) ?? (ergebnis === null ? null : Number(ergebnis.toFixed(stellen ?? 3)));
     if (n === null) {
       setFehler(true);
       return;
@@ -88,7 +91,7 @@ export function ZahlEingabe({
     <input
       className={`num ${className}${fehler ? ' feld-fehler' : ''}`}
       value={text}
-      title={fehler ? 'Keine gültige Zahl – z. B. „1.234,56“' : title}
+      title={fehler ? 'Keine gültige Zahl – z. B. „1.234,56“ oder eine Rechnung wie „3,5*2,4+1,2“' : title}
       placeholder={placeholder}
       autoFocus={autoFocus}
       aria-label={label}
