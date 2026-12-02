@@ -26,6 +26,7 @@ import { Beteiligte } from './components/bauleitung/Beteiligte';
 import { Mailverlauf } from './components/bauleitung/Mailverlauf';
 import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva } from './store';
 import { useEntwurf } from './components/eingaben';
+import type { LvDatei } from './projekt';
 import { GaebExportHost } from './components/lv/Gaeb';
 
 const log = logger('app');
@@ -46,6 +47,33 @@ export async function lvWeiter(): Promise<boolean> {
   const { lv } = useAva.getState();
   if (!lvGeaendert(lv)) return true;
   return aenderungenSpeichern(lv!.datei.name, () => lvSpeichernMitMeldung(), LV_UNGESPEICHERT);
+}
+
+/**
+ * LV-Datei eines Gewerks öffnen und das LV zeigen – aus „Datei → LV öffnen“ und der Auswahl im LV-Kopf. Fragt bei
+ * ungespeicherten Änderungen nach. Rückgabe: Fehlertext, wenn die Datei nicht lesbar war, sonst null.
+ */
+export async function lvWechseln(gewerk: string, d: LvDatei): Promise<string | null> {
+  const zeigen = () => useAva.getState().setAnsicht({ art: 'gewerk', gewerk, tab: 'lv' });
+  if (d.pfad === useAva.getState().lv?.datei.pfad) {
+    zeigen();
+    return null;
+  }
+  if (!(await lvWeiter())) return null;
+  zeigen();
+  try {
+    await useAva.getState().lvOeffnen(gewerk, d);
+    return null;
+  } catch (e) {
+    return `${d.name}: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+/** ungespeicherte LV-Änderungen – auch eine begonnene Eingabe im Feld zählt bei offenem LV mit (Titelleiste, Speichern) */
+export function useLvUngespeichert(): boolean {
+  const lv = useAva((s) => s.lv);
+  const entwurfOffen = useEntwurf((s) => s.offen);
+  return lvGeaendert(lv) || (!!lv && entwurfOffen);
 }
 
 export async function lvSpeichernMitMeldung(): Promise<boolean> {
@@ -78,13 +106,11 @@ export function App() {
   const projekt = useAva((s) => s.projekt);
   const lv = useAva((s) => s.lv);
   const ansicht = useAva((s) => s.ansicht);
-  const busy = useAva((s) => s.busy);
   const [logOffen, setLogOffen] = useState(false);
   const [projekteOffen, setProjekteOffen] = useState(() => isTauri());
   // begonnene Eingabe im Feld zählt bei offenem LV mit – sonst fragte Arkly beim Schließen nicht, solange der Cursor im
   // Feld steht, und die Eingabe ginge verloren (vorDemSchliessen übernimmt sie nur in den Speicher)
-  const entwurfOffen = useEntwurf((s) => s.offen);
-  const dirty = lvGeaendert(lv) || (!!lv && entwurfOffen);
+  const dirty = useLvUngespeichert();
   const name = projekt ? `${projekt.meta.projektcode ? `${projekt.meta.projektcode} ` : ''}${projekt.name}${lv ? ` – ${lv.datei.name}` : ''}` : 'Kein Projekt';
 
   // Seite „FABRIO“ im zentralen Einstellungsdialog
@@ -119,6 +145,10 @@ export function App() {
       if (k === 's') {
         e.preventDefault();
         if (useAva.getState().lv) void lvSpeichernMitMeldung();
+      } else if (k === 'o' && !e.shiftKey && !e.altKey) {
+        // Strg+O: Projekt öffnen (wie „Öffnen …“ in den anderen Apps)
+        e.preventDefault();
+        if (!dialogOffen() && !useAva.getState().busy) setProjekteOffen(true);
       } else if ((istEingabeZiel(e.target) || dialogOffen()) && (k === 'z' || k === 'y')) {
         // in Eingabefeldern: Rückgängig des Felds
       } else if (k === 'z' && !e.shiftKey) {
@@ -187,6 +217,7 @@ export function App() {
         zeichenflaeche={false}
         onSpeichern={() => lvSpeichernMitMeldung()}
       />
+      <AppLeiste onProjekte={() => setProjekteOffen(true)} />
       {projekteOffen || !projekt ? (
         isTauri() ? (
           <ProjektWahl
@@ -212,27 +243,23 @@ export function App() {
           />
         )
       ) : (
-        <>
-          <AppLeiste onProjekte={() => setProjekteOffen(true)} />
-          <Flaeche className="ava-flaeche">
-            <Navigation
-              onStammdaten={async (meta, neuerName) => {
-                try {
-                  await schreibend(projektdateiSchreiben(useAva.getState().fs.projektordner, projekt.ordner, projekt.oap, (roh) => ({ ...roh, name: neuerName, meta })));
-                  useAva.getState().setMeta(meta, neuerName);
-                } catch (e) {
-                  await meldung('Stammdaten nicht gespeichert', 'Die Projektdatei ließ sich nicht schreiben.', e);
-                }
-              }}
-            />
-            {/* die Ansicht steht als Karte(n) auf der Fläche (docs/design.md „Fläche und Karten“) */}
-            {inhalt()}
-          </Flaeche>
-        </>
+        <Flaeche className="ava-flaeche">
+          <Navigation
+            onStammdaten={async (meta, neuerName) => {
+              try {
+                await schreibend(projektdateiSchreiben(useAva.getState().fs.projektordner, projekt.ordner, projekt.oap, (roh) => ({ ...roh, name: neuerName, meta })));
+                useAva.getState().setMeta(meta, neuerName);
+              } catch (e) {
+                await meldung('Stammdaten nicht gespeichert', 'Die Projektdatei ließ sich nicht schreiben.', e);
+              }
+            }}
+          />
+          {/* die Ansicht steht als Karte(n) auf der Fläche (docs/design.md „Fläche und Karten“) */}
+          {inhalt()}
+        </Flaeche>
       )}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
       <GaebExportHost />
-      {busy && <div className="ava-busy">{busy}</div>}
     </div>
   );
 }

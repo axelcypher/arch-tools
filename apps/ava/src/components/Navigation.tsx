@@ -100,7 +100,7 @@ export function Navigation({ onStammdaten }: { onStammdaten: (meta: ProjectMeta,
             {eintrag({ art: 'bautagebuch' }, 'Bautagebuch', 'Tagesberichte: Wetter, Firmen, Leistungen, Behinderungen, Fotos', projekt.ava.bautagebuch.length || null)}
             {eintrag({ art: 'protokolle' }, 'Protokolle', 'Baubesprechungen mit Tagesordnungspunkten, Zuständigkeit und Fristen', projekt.ava.protokolle.length || null)}
             {eintrag({ art: 'maengel' }, 'Mängel', 'Mängelliste je Gewerk mit Frist und Status', offeneMaengel ? `${offeneMaengel} offen` : null)}
-            {eintrag({ art: 'notizen' }, 'Notizen & Aufgaben', 'Notizen und Aufgaben mit Frist', offeneAufgaben ? `${offeneAufgaben} offen` : null)}
+            {eintrag({ art: 'notizen' }, 'Notizen und Aufgaben', 'Notizen und Aufgaben mit Frist', offeneAufgaben ? `${offeneAufgaben} offen` : null)}
             {eintrag({ art: 'beteiligte' }, 'Beteiligte', 'Firmen, Planer, Bauherr – mit Kontakt')}
             {eintrag({ art: 'mails' }, 'Mailverlauf', 'Mails aus den Korrespondenzordnern')}
           </ul>

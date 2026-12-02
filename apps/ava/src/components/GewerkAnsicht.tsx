@@ -9,7 +9,7 @@ import type { LvDatei } from '../projekt';
 import { aktuelleLvs } from '../projekt';
 import type { GewerkTab } from '../store';
 import { gewerkOrdner, useAva } from '../store';
-import { lvWeiter } from '../App';
+import { lvWechseln, lvWeiter } from '../App';
 import { LvEditor, lvNeuNummerieren } from './lv/LvEditor';
 import { Angebote } from './lv/Angebote';
 import { AuftragAnsicht } from './lv/Auftrag';
@@ -53,15 +53,10 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
   }, [gewerk, aktuelle.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wechsle = async (d: LvDatei) => {
-    if (d.pfad === lv?.datei.pfad) return;
-    if (!(await lvWeiter())) return;
-    try {
-      await useAva.getState().lvOeffnen(gewerk, d);
-      setFehler(null);
-    } catch (e) {
-      setFehler(`${d.name}: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    const f = await lvWechseln(gewerk, d);
+    if (f || d.pfad === useAva.getState().lv?.datei.pfad) setFehler(f);
   };
+
 
   const neu = async () => {
     if (!(await lvWeiter())) return;
@@ -142,7 +137,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
             title={offenesLv ? `${offenesLv.datei.pfad} – ${offenesLv.format === 'aslv' ? 'LV-Datei (.aslv)' : 'eigene LV-Datei (.oalv)'}` : 'LV-Datei dieses Gewerks'}
             aria-label="LV-Datei"
           >
-            {!offenesLv && <option value="">LV wählen …</option>}
+            {!offenesLv && <option value="">LV öffnen …</option>}
             {lvs.map((l) => (
               <option key={l.pfad} value={l.pfad}>
                 {l.name}
@@ -211,7 +206,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
       {t.lv && !offenesLv ? (
         <AnsichtKarte>
           <div className="ava-leer-hinweis">
-            {lvs.length ? 'LV wählen …' : 'In diesem Gewerk gibt es noch kein Leistungsverzeichnis.'}
+            {lvs.length ? 'LV öffnen …' : 'In diesem Gewerk gibt es noch kein Leistungsverzeichnis.'}
             <div className="button-row">
               <button className="primary" onClick={() => void neu()}>
                 Neues LV anlegen …

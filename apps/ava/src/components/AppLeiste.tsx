@@ -3,54 +3,67 @@ import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
 import { meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
+import { alleGewerke } from '../abrechnung/aggregat';
 import { gewerkZweistellig } from '../abrechnung/gewerk';
-import { lvGeaendert, useAva } from '../store';
-import { lvSpeichernMitMeldung, lvWeiter } from '../App';
-import { useEntwurf } from './eingaben';
+import { gewerkOrdner, useAva } from '../store';
+import { lvSpeichernMitMeldung, lvWechseln, useLvUngespeichert } from '../App';
+import type { LvDatei } from '../projekt';
 import { useGaebExport } from './lv/Gaeb';
 
 /**
  * Werkzeugleiste der App unter der Titelleiste – wie in allen Apps (docs/design.md „Kopf- und Werkzeugleisten“): links
- * „Datei“ (Projekt öffnen, LV öffnen, Aktualisieren, Exportieren, Einstellungen) und „Speichern“ für das offene LV.
+ * „Datei“ (Projekt öffnen, LV öffnen, Aktualisieren, Exportieren, Einstellungen) und „Speichern“ für das offene LV,
+ * dahinter die Laufanzeige. Steht auch während der Projektwahl (Punkte ohne Projekt gesperrt, mit Grund).
  */
 export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
   const lv = useAva((s) => s.lv);
   const ansicht = useAva((s) => s.ansicht);
   const projekt = useAva((s) => s.projekt);
-  const entwurf = useEntwurf((s) => s.offen);
-  const geaendert = lvGeaendert(lv) || (!!lv && entwurf);
+  const busy = useAva((s) => s.busy);
+  const geaendert = useLvUngespeichert();
   const gewerk = ansicht.art === 'gewerk' ? ansicht.gewerk : null;
-  const g = gewerk ? projekt?.struktur?.gewerke.find((x) => x.kennung === gewerk) : undefined;
+  const g = gewerk ? gewerkOrdner(projekt, gewerk) : null;
 
-  /** LV-Datei des gewählten Gewerks öffnen – wie die Auswahl im LV-Kopf (fragt bei ungespeicherten Änderungen) */
-  const lvOeffnen = async (pfad: string) => {
-    const d = g?.lvs.find((l) => l.pfad === pfad);
-    if (!gewerk || !d || d.pfad === lv?.datei.pfad || !(await lvWeiter())) return;
-    useAva.getState().setAnsicht({ art: 'gewerk', gewerk, tab: 'lv' });
-    try {
-      await useAva.getState().lvOeffnen(gewerk, d);
-    } catch (e) {
-      await meldung('LV ließ sich nicht öffnen', d.name, e);
-    }
+  /** LV-Datei öffnen – derselbe Ablauf wie die Auswahl im LV-Kopf (fragt bei ungespeicherten Änderungen) */
+  const lvOeffnen = async (kennung: string, d: LvDatei) => {
+    const fehler = await lvWechseln(kennung, d);
+    if (fehler) await meldung('LV ließ sich nicht öffnen', fehler);
   };
+  const dateiPunkt = (kennung: string, l: LvDatei): MenuePunkt => ({
+    text: `${l.name}${l.archiv ? ' (Archiv)' : ''}`,
+    symbol: 'datei',
+    titel: l.pfad,
+    gewaehlt: l.pfad === lv?.datei.pfad,
+    aktion: () => void lvOeffnen(kennung, l),
+  });
+  /** im Gewerk dessen LV-Dateien, sonst je Gewerk ein Untermenü */
+  const lvPunkte = (): MenuePunkt[] => {
+    if (!projekt) return [];
+    if (gewerk) return (g?.lvs ?? []).map((l) => dateiPunkt(gewerk, l));
+    return alleGewerke(projekt.kk?.kk ?? null, projekt.struktur?.gewerke ?? [], projekt.ava.rechnungen)
+      .map((k) => gewerkOrdner(projekt, k))
+      .filter((x): x is NonNullable<typeof x> => !!x?.lvs.length)
+      .map((x) => ({ text: `${gewerkZweistellig(x.kennung)} ${x.name}`.trim(), unter: x.lvs.map((l) => dateiPunkt(x.kennung, l)) }));
+  };
+  const ohneProjekt = projekt ? undefined : 'Erst ein Projekt öffnen';
 
   const dateiPunkte = (): MenuePunkt[] => [
-    { text: 'Projekt öffnen …', symbol: 'ordnerOffen', titel: 'Anderes Projekt wählen (fragt bei ungespeicherten Änderungen nach)', aktion: onProjekte },
-    {
-      text: 'LV öffnen',
-      symbol: 'datei',
-      deaktiviert: !g?.lvs.length,
-      hinweis: !gewerk ? 'Erst ein Gewerk wählen' : !g?.lvs.length ? 'Kein LV im Gewerk' : undefined,
-      titel: gewerk ? `LV-Dateien von ${gewerkZweistellig(gewerk)}` : undefined,
-      unter: (g?.lvs ?? []).map((l) => ({
-        text: `${l.name}${l.archiv ? ' (Archiv)' : ''}`,
-        titel: l.pfad,
-        gewaehlt: l.pfad === lv?.datei.pfad,
-        aktion: () => void lvOeffnen(l.pfad),
-      })),
-    },
+    { text: 'Projekt öffnen …', symbol: 'ordnerOffen', tasten: 'Strg+O', titel: 'Anderes Projekt wählen (fragt bei ungespeicherten Änderungen nach)', aktion: onProjekte },
+    (() => {
+      const unter = lvPunkte();
+      return {
+        text: 'LV öffnen',
+        symbol: 'datei',
+        deaktiviert: !unter.length,
+        hinweis: ohneProjekt ?? (unter.length ? undefined : gewerk ? 'Kein LV im Gewerk' : 'Keine LV-Dateien'),
+        titel: gewerk ? `LV-Dateien von ${gewerkZweistellig(gewerk)}` : 'LV-Dateien je Gewerk',
+        unter,
+      } satisfies MenuePunkt;
+    })(),
     {
       text: 'Aktualisieren',
+      deaktiviert: !projekt,
+      hinweis: ohneProjekt,
       symbol: 'neuLaden',
       titel: 'Ordner, Kostenkontrolle und Projektdatei neu einlesen (geschieht auch automatisch, wenn das Fenster wieder in den Vordergrund kommt)',
       aktion: () => void useAva.getState().neuLaden(),
@@ -62,7 +75,7 @@ export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
       symbol: 'export',
       // wie ATLAS und RECTIO: gesperrt ist der Punkt selbst, der Grund steht gleich daneben
       deaktiviert: !lv,
-      hinweis: lv ? undefined : 'Erst ein LV öffnen',
+      hinweis: ohneProjekt ?? (lv ? undefined : 'Erst ein LV öffnen'),
       unter: [
         {
           text: 'GAEB DA XML …',
@@ -91,12 +104,25 @@ export function AppLeiste({ onProjekte }: { onProjekte: () => void }) {
               aria-label={geaendert ? 'Speichern – ungespeicherte Änderungen' : 'Speichern'}
               onClick={() => void lvSpeichernMitMeldung()}
               disabled={!lv}
-              title={!lv ? 'Erst ein LV öffnen – alles andere speichert FABRIO beim Verlassen des Felds' : `LV speichern (Strg+S)${geaendert ? ' – ungespeicherte Änderungen' : ' – keine Änderungen'}`}
+              title={!lv ? 'Erst ein LV öffnen – alles andere speichert FABRIO beim Verlassen des Felds' : `LV speichern (Strg+S)${geaendert ? ' – ungespeicherte Änderungen' : ''}`}
             >
               <Symbol name="speichern" /> Speichern
             </button>
           ),
         },
+        ...(busy
+          ? [
+              {
+                id: 'busy',
+                kuerzbar: true,
+                inhalt: (
+                  <span className="busy" title={busy}>
+                    {busy}
+                  </span>
+                ),
+              },
+            ]
+          : []),
       ]}
     />
   );
