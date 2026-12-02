@@ -1254,13 +1254,6 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.po-mail-ordner {
-  margin-left: auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 40%;
-}
 .po-mail-gruende {
   margin: var(--s1) 0 var(--s1) var(--s5);
   padding-left: var(--s4);
@@ -1496,4 +1489,254 @@
 }
 .po-einst-gruppe > .po-namensschema {
   margin: 0;
+}
+
+/* ---------- Abgleich: Reiter statt Schrittfolge ---------- */
+.po-reiter {
+  flex-wrap: wrap;
+}
+
+/* ---------- Mails nach Ordnern gruppiert ---------- */
+.po-mail-gruppe + .po-mail-gruppe {
+  margin-top: var(--s4);
+}
+.po-mail-gruppe-kopf {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  margin-bottom: var(--s2);
+  border-bottom: 1px solid var(--line-soft);
+}
+.po-mail-gruppe-kopf h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.po-mail-gruppe-kopf h3 .symbol {
+  flex: none;
+  color: var(--muted);
+}
+.po-mail-gruppe-kopf > button {
+  margin-left: auto;
+  flex: none;
+}
+
+/* ---------- Projektbrowser ---------- */
+.po-baum {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.po-baum .po-baum {
+  padding-left: var(--s3);
+}
+.po-baum-zeile {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-xs);
+}
+.po-baum-zeile:hover {
+  background: var(--hover);
+}
+.po-baum-zeile.aktiv {
+  background: var(--accent-soft);
+}
+.po-baum-zeile.aktiv .po-baum-name {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.po-baum-pfeil {
+  flex: none;
+  width: var(--ctl-h-s);
+}
+.po-baum-pfeil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ctl-h-s);
+  color: var(--muted);
+}
+.po-baum-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--ctl-h-s);
+  padding: 2px var(--s1);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.po-baum-zeile {
+  cursor: pointer;
+}
+.po-baum [role='treeitem'] {
+  outline: none;
+}
+.po-baum [role='treeitem']:focus-visible > .po-baum-zeile {
+  outline: 2px solid var(--fokus);
+  outline-offset: -2px;
+}
+.po-baum-name .symbol {
+  flex: none;
+  color: var(--muted);
+}
+.po-baum-wurzel .po-baum-name {
+  font-weight: 600;
+}
+.po-browser-suche {
+  width: min(22em, 40vw);
+}
+.po-browser-leiste {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.po-browser-nav {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.po-pfad {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-m);
+}
+.po-pfad ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.po-pfad li + li::before {
+  content: '›';
+  margin-right: var(--s1);
+  color: var(--muted);
+}
+.po-pfad [aria-current='location'] {
+  font-weight: 600;
+}
+.po-browser-fuss {
+  min-width: 0;
+  font-size: var(--fs-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.po-browser-hinweis {
+  margin: var(--s2) var(--karte-pad);
+}
+.po-browser-tabelle {
+  width: 100%;
+}
+.po-browser-tabelle th {
+  padding: 0;
+}
+.po-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  min-height: var(--ctl-h-s);
+  /* waagerecht wie die Zellen darunter – Kopf und Inhalt fluchten */
+  padding: var(--s1) 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  cursor: pointer;
+}
+.po-sort:hover {
+  background: var(--hover);
+}
+.po-browser-tabelle tbody tr {
+  cursor: default;
+  user-select: none;
+}
+.po-browser-namezelle {
+  max-width: 0;
+  width: 55%;
+}
+.po-browser-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.po-browser-name .symbol {
+  flex: none;
+  color: var(--muted);
+}
+.po-browser-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.po-browser-ort {
+  display: block;
+  padding-left: calc(16px + var(--s2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.po-browser-datum,
+.po-browser-typ {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.po-pfad-teil {
+  min-height: var(--ctl-h-s);
+  padding: 0 var(--s1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.po-pfad-teil:hover {
+  background: var(--hover);
+}
+.po-pfad-teil:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
+}
+.po-pfad [aria-current='location'] {
+  padding: 0 var(--s1);
+}
+/* bündige Tabelle: erste und letzte Spalte auf dem Innenabstand der Karte wie Kopf, Leiste und Fuß */
+.po-browser-tabelle td:first-child {
+  padding-left: var(--karte-pad);
+}
+.po-browser-tabelle td:last-child {
+  padding-right: var(--karte-pad);
+}
+.po-browser-tabelle th:first-child .po-sort {
+  padding-left: var(--karte-pad);
+}
+.po-browser-tabelle th:last-child .po-sort {
+  padding-right: var(--karte-pad);
+  justify-content: flex-end;
 }

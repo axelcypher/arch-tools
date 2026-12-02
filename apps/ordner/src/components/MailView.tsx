@@ -2,15 +2,14 @@ import { PfadeVerweis } from '@core/ui/Einstellungen';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MsgKopf } from '@core/mail/msg';
 import { msgKopf } from '@core/mail/msg';
-import type { ProjektordnerEintrag } from '@core/platform/projektordner';
-import { projekteAuflisten } from '@core/platform/projektordner';
+import { dateiOeffnen } from '@core/platform/projektordner';
 import { logger } from '@core/platform/log';
-import { bestaetigen } from '@core/ui/Rueckfrage';
+import { bestaetigen, meldung as fehlerMelden } from '@core/ui/Rueckfrage';
 import { Flaeche, Karte } from '@core/ui/Karte';
 import { BreitenLeiste } from '@core/ui/Leiste';
 import { Symbol } from '@core/ui/Symbol';
 import type { Dateisystem } from '../dateisystem';
-import { hatDateisystem, oeffneOrdner, tauriDateisystem, verbinde, waehleOrdner, waehleOrdnerImBrowser } from '../dateisystem';
+import { hatDateisystem, oeffneOrdner, tauriDateisystem, verbinde } from '../dateisystem';
 import type { MailTeile, MailVorschlag, NamensBefund, Richtung } from '../mail/mailname';
 import { datumGueltig, domainVon, MAIL_SCHEMA, mailName, mailNamePruefen, mailVorschlag, nachname, weiterleitungText } from '../mail/mailname';
 import { eigeneDomainRaten, useMails } from '../mail/mailStore';
@@ -270,16 +269,23 @@ const herkunftText = (v: MailVorschlag) => (mitAuswahl(v.ursprung) ? weiterleitu
  * Unterordnern), zeigt die, die nicht nach dem Schema `<Projektcode> von|an <Name> <JJMMTT> <Thema>.msg` heißen, und
  * schlägt aus der Nachricht selbst den richtigen Namen vor – Datum aus Empfang bzw. Versand, Name des Gegenübers (auch
  * aus einer Weiterleitung), Thema aus dem Betreff. Der Vorschlag lässt sich ändern; umbenannt wird nur auf Klick, im
- * selben Ordner, nie überschreibend.
+ * selben Ordner, nie überschreibend. Die Mails stehen nach Ordnern gruppiert – so ist klar, was wo liegt. Es gilt das
+ * aktive Projekt von ATLAS (`projekt`, schon eingelesen).
  */
-export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: string | null }) {
+export function MailView({
+  fs: fsVorgabe,
+  projekt: aktiv,
+  onGeaendert,
+}: {
+  fs?: Dateisystem;
+  projekt: GeladenerOrdner;
+  /** nach Umbenennen bzw. Ablegen: ATLAS liest das aktive Projekt neu ein (die Ansicht hier behält ihren Stand) */
+  onGeaendert?: () => void;
+}) {
   const desktop = hatDateisystem();
   const fs = fsVorgabe ?? (desktop ? tauriDateisystem : null);
   const struktur = useOrdner((s) => s.struktur);
-  const roots = useOrdner((s) => s.allgemein.projekte);
   const { eigene, geladen: einstellungenGeladen, fehler: einstellungenFehler, setEigene } = useMails();
-  const [projekte, setProjekte] = useState<ProjektordnerEintrag[]>([]);
-  const [suche, setSuche] = useState('');
   const [projekt, setProjekt] = useState<(GeladenerOrdner & { code: string }) | null>(null);
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const [nurFalsche, setNurFalsche] = useState(true);
@@ -290,7 +296,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
   /** Ergebnis von „Absender neu bestimmen“ */
   const [absenderMeldung, setAbsenderMeldung] = useState<string | null>(null);
   const dateiWahl = useRef<HTMLInputElement>(null);
-  const projektListe = useRef<HTMLUListElement>(null);
   /** Kennung des Einlesens: nach einem Projektwechsel verwirft ein noch laufender alter Lauf seine Ergebnisse */
   const lauf = useRef(0);
   const zeilenRef = useRef<Zeile[]>([]);
@@ -302,19 +307,17 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
     if (!einstellungenGeladen) void useMails.getState().laden();
   }, [einstellungenGeladen]);
 
-  const rootsSchluessel = roots.join('|');
+  // das aktive Projekt gleich prüfen – es ist schon eingelesen. Nur bei einem anderen Projekt von vorn: liest ATLAS
+  // dasselbe neu ein (etwa nach dem Umbenennen hier), bleiben Zeilen, Eingaben und Rückmeldungen stehen
   useEffect(() => {
-    if (!fs || !roots.length) return setProjekte([]);
-    let aktuell = true;
-    void projekteAuflisten(fs, roots).then((r) => aktuell && setProjekte(r.projekte));
-    return () => {
-      aktuell = false;
-    };
-  }, [fs, rootsSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (start) void ladenPfad(start);
-  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+    const kennung = ++lauf.current;
+    setFehler(null);
+    auswerten(aktiv, kennung).catch((e) => {
+      if (kennung !== lauf.current) return;
+      setFehler(e instanceof Error ? e.message : String(e));
+      setLaeuft(null);
+    });
+  }, [aktiv.pfad, aktiv.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Einlesen ---------- */
 
@@ -419,17 +422,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
     }
   };
 
-  const ordnerWaehlen = async () => {
-    setFehler(null);
-    if (desktop) {
-      const p = await waehleOrdner('Projektordner wählen');
-      if (p) await ladenPfad(p);
-      return;
-    }
-    const o = await waehleOrdnerImBrowser();
-    if (o) await auswerten({ pfad: '', name: o.name, eintraege: o.eintraege, lies: o.lies });
-  };
-
   /* ---------- Bearbeiten und Umbenennen ---------- */
 
   const aendern = (pfad: string, patch: Partial<MailTeile>) =>
@@ -507,7 +499,10 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
       }
     }
     setLaeuft(null);
-    if (erfolgreich) log.info(`${erfolgreich} Mails umbenannt in ${projekt.name}`);
+    if (erfolgreich) {
+      log.info(`${erfolgreich} Mails umbenannt in ${projekt.name}`);
+      onGeaendert?.();
+    }
   };
 
   /** Projektcode geändert: Namen neu prüfen, Vorschläge nachführen */
@@ -722,6 +717,7 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
   const ablegen = async (liste: NeueMail[]) => {
     if (!projekt || !fs) return;
     const kennung = lauf.current;
+    let abgelegt = 0;
     for (const m of liste) {
       const t = neuZiel(m);
       if (!t || t.problem || m.status?.art === 'ok') continue;
@@ -752,10 +748,12 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
         setZeilen((alt) => [...alt, zeile]);
         setProjekt((p) => (p ? { ...p, eintraege: [...p.eintraege, { pfad: t.pfad, ordner: false, groesse: m.daten.length, geaendert: Date.now() }] } : p));
         setNeue((alt) => alt.filter((x) => x.id !== m.id));
+        abgelegt++;
       } catch (e) {
         setNeue((alt) => alt.map((x) => (x.id === m.id ? { ...x, status: { art: 'fehler', text: e instanceof Error ? e.message : String(e) } } : x)));
       }
     }
+    if (abgelegt && kennung === lauf.current) onGeaendert?.();
   };
   /** alle bereiten Mails verwerfen – ab zwei mit Rückfrage (in Outlook bleiben sie, aber die Namen von Hand wären weg) */
   const alleVerwerfen = async () => {
@@ -781,20 +779,14 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
   );
   // Themen, die im Projekt schon vorkommen – als Vorschläge für einheitliche Namen
   const themen = useMemo(() => [...new Set(zeilen.filter((z) => z.befund.ok && z.befund.teile).map((z) => z.befund.teile!.thema))].sort((a, b) => a.localeCompare(b, 'de')), [zeilen]);
-  const projektKnoepfe = () => [...(projektListe.current?.querySelectorAll<HTMLButtonElement>('button.po-projekt-knopf') ?? [])];
-  /** Pfeil hoch/runter in der Projektliste; oben angekommen zurück in die Suche */
-  const listeTaste = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const knoepfe = projektKnoepfe();
-    const i = knoepfe.indexOf(document.activeElement as HTMLButtonElement);
-    if (i < 0) return;
-    e.preventDefault();
-    if (e.key === 'ArrowDown') knoepfe[Math.min(i + 1, knoepfe.length - 1)].focus();
-    else if (i === 0) projektListe.current?.parentElement?.querySelector<HTMLInputElement>('input.po-suche')?.focus();
-    else knoepfe[i - 1].focus();
-  };
   const ohneDomain = !eigene.length && zeilen.some((z) => z.vorschlag);
-  const gefiltert = suche.trim() ? projekte.filter((p) => `${p.gruppe ?? ''} ${p.name}`.toLowerCase().includes(suche.trim().toLowerCase())) : projekte;
+  const gruppeId = useId();
+  // nach Ordnern gruppiert (so ist klar, was wo liegt) – der Projektordner selbst zuerst, dann alphabetisch
+  const gruppen = useMemo(() => {
+    const m = new Map<string, Zeile[]>();
+    for (const z of sichtbar) m.set(z.ordner, [...(m.get(z.ordner) ?? []), z]);
+    return [...m.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'de', { numeric: true, sensitivity: 'base' })));
+  }, [sichtbar]);
 
   return (
     <Flaeche className="po-mails-view">
@@ -805,39 +797,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
             selbst: Datum aus Empfang bzw. Versand (nicht das Dateidatum), Name des Gegenübers (bei Weiterleitungen aus dem Büro der ursprüngliche Absender – aus der angehängten Mail bzw. dem Kopf der
             weitergeleiteten; ist er unklar, wird nicht geraten), Thema aus dem Betreff. Umbenannt wird erst auf Klick, im selben Ordner und nie überschreibend.
           </p>
-          {fs && roots.length > 0 && (
-            <>
-              <input
-                className="po-suche"
-                value={suche}
-                placeholder="Projekt suchen …"
-                aria-label="Projekt suchen"
-                onChange={(e) => setSuche(e.target.value)}
-                onKeyDown={(e) => {
-                  // Enter lädt den ersten Treffer, Pfeil runter springt in die Liste
-                  if (e.key === 'Enter' && gefiltert[0]) void ladenPfad(gefiltert[0].pfad);
-                  else if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    projektKnoepfe()[0]?.focus();
-                  }
-                }}
-              />
-              <ul className="list po-projektliste" ref={projektListe} onKeyDown={listeTaste}>
-                {gefiltert.slice(0, 300).map((p) => (
-                  <li key={p.pfad} className={projekt?.pfad === p.pfad ? 'active' : ''} title={p.pfad}>
-                    <button className="po-projekt-knopf" aria-current={projekt?.pfad === p.pfad ? 'true' : undefined} onClick={() => void ladenPfad(p.pfad)}>
-                      {p.gruppe && <span className="muted small-text">{p.gruppe} › </span>}
-                      {p.name}
-                    </button>
-                  </li>
-                ))}
-                {!gefiltert.length && <li className="muted">Kein Projekt passt zur Suche.</li>}
-              </ul>
-            </>
-          )}
-          <div className="button-row">
-            <button onClick={() => void ordnerWaehlen()}>{!desktop ? 'Projektordner einlesen …' : projekt ? 'Anderen Ordner wählen …' : 'Projektordner wählen …'}</button>
-          </div>
           {!fs && <p className="muted small-text">Im Browser lassen sich die Mails nur prüfen; umbenennen kann die Desktop-App.</p>}
 
           <h3>Eigene Domains</h3>
@@ -886,7 +845,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
           </p>
         )}
         {laeuft && <p className="busy">{laeuft}</p>}
-        {!projekt && !laeuft && <p className="muted">Ein Projekt wählen – die Mails darin werden geprüft.</p>}
         {projekt && (
           <>
             <p className="small-text">
@@ -1056,125 +1014,154 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
               </p>
             )}
             {!sichtbar.length && <p className="meldung ok">{zeilen.length ? 'Alle Mails sind nach dem Schema benannt.' : 'In diesem Projektordner gibt es keine Mails (.msg).'}</p>}
-            <ul className="po-mailliste">
-              {sichtbar.map((z) => {
-                const t = ziel(z);
-                const mail = z.kopf;
-                return (
-                  <li key={z.pfad} className={`po-mail${istFalsch(z) ? ' falsch' : ''}${z.status?.art === 'ok' ? ' erledigt' : ''}`}>
-                    <div className="po-mail-kopf">
-                      <input type="checkbox" aria-label={`${z.datei} umbenennen`} checked={z.gewaehlt} disabled={!z.teile} onChange={() => umschalten(z.pfad, { gewaehlt: !z.gewaehlt })} />
-                      <span className="po-mail-name" title={z.pfad}>
-                        {z.datei}
-                      </span>
-                      <span className="muted small-text po-mail-ordner">{z.ordner || 'Stamm des Projektordners'}</span>
-                    </div>
-                    {/* „Absender unklar“ steht ausführlich an der Auswahl darunter */}
-                    {(z.befund.gruende.length > 0 || z.inhalt.some((g) => g.art !== 'unklar')) && (
-                      <ul className="po-mail-gruende">
-                        {[...z.befund.gruende, ...z.inhalt.filter((g) => g.art !== 'unklar').map((g) => g.text)].map((g) => (
-                          <li key={g}>{g}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {z.lesefehler && (
-                      <p className="warning small-text" title={z.lesefehler}>
-                        {LESEFEHLER}
-                      </p>
-                    )}
-                    {!z.teile && !z.lesefehler && !z.befund.ok && <p className="muted small-text">wird gelesen …</p>}
-                    {z.teile && (
-                      <>
-                        <div className="po-mail-teile" role="group" aria-label={`Neuer Name für ${z.datei}`}>
-                          <code>{projekt.code}</code>
-                          <select value={z.teile.richtung} aria-label="von oder an" onChange={(e) => aendern(z.pfad, { richtung: e.target.value as Richtung })}>
-                            <option value="von">von</option>
-                            <option value="an">an</option>
-                          </select>
-                          <input className="po-mail-gegenueber" value={z.teile.name} aria-label="Name" placeholder="Nachname" onChange={(e) => aendern(z.pfad, { name: e.target.value })} />
-                          <input
-                            className="po-mail-datum"
-                            value={z.teile.datum}
-                            aria-label="Datum (JJMMTT)"
-                            placeholder="JJMMTT"
-                            maxLength={6}
-                            onChange={(e) => aendern(z.pfad, { datum: e.target.value.trim() })}
-                          />
-                          <span className="po-mail-thema-knopf">
-                            <input
-                              className="po-mail-thema"
-                              value={z.teile.thema}
-                              aria-label="Thema"
-                              placeholder="Thema"
-                              list="po-mail-themen"
-                              onChange={(e) => aendern(z.pfad, { thema: e.target.value })}
-                            />
-                            <button className="small" disabled={!!t?.problem || !!laeuft || !fs?.umbenennen} title={t?.problem ?? `→ ${t?.name}`} onClick={() => void umbenennen([z])}>
-                              Umbenennen
-                            </button>
+            {gruppen.map(([ordner, liste], gi) => (
+              <section key={ordner} className="po-mail-gruppe" aria-labelledby={`${gruppeId}-${gi}`}>
+                <div className="po-mail-gruppe-kopf">
+                  <h3 id={`${gruppeId}-${gi}`} title={ordner ? verbinde(projekt.pfad || projekt.name, ordner) : projekt.pfad || projekt.name}>
+                    <Symbol name="ordner" /> {ordner ? ordner.split('/').join(' › ') : 'Projektordner (oberste Ebene)'}
+                    <span className="muted small-text">
+                      {' '}
+                      – {liste.length} {liste.length === 1 ? 'Mail' : 'Mails'}
+                    </span>
+                  </h3>
+                  {desktop && !fsVorgabe && projekt.pfad && (
+                    <button
+                      className="small"
+                      title="Diesen Ordner im Dateimanager öffnen"
+                      onClick={() =>
+                        void oeffneOrdner(ordner ? verbinde(projekt.pfad, ordner) : projekt.pfad).catch(
+                          (e) => void fehlerMelden('Ordner ließ sich nicht öffnen', e instanceof Error ? e.message : String(e)),
+                        )
+                      }
+                    >
+                      <Symbol name="ordnerOffen" /> Ordner öffnen
+                    </button>
+                  )}
+                </div>
+                <ul className="po-mailliste">
+                  {liste.map((z) => {
+                    const t = ziel(z);
+                    const mail = z.kopf;
+                    return (
+                      <li key={z.pfad} className={`po-mail${istFalsch(z) ? ' falsch' : ''}${z.status?.art === 'ok' ? ' erledigt' : ''}`}>
+                        <div className="po-mail-kopf">
+                          <input type="checkbox" aria-label={`${z.datei} umbenennen`} checked={z.gewaehlt} disabled={!z.teile} onChange={() => umschalten(z.pfad, { gewaehlt: !z.gewaehlt })} />
+                          <span className="po-mail-name" title={z.pfad}>
+                            {z.datei}
                           </span>
                         </div>
-                        <p className="small-text po-mail-neu">
-                          → <strong>{t?.name}</strong>
-                          {t?.problem && t.problem !== 'unverändert' && <span className="po-mail-problem"> · {t.problem}</span>}
-                          {z.vorschlag && herkunftText(z.vorschlag) && <span className="muted"> · {herkunftText(z.vorschlag)}</span>}
-                        </p>
-                        {mitAuswahl(z.vorschlag?.ursprung) && <UrsprungAuswahl u={z.vorschlag.ursprung} mail={z.datei} onWahl={(k) => void korrekturSetzen(z.vorschlag!.ursprung.schluessel, k)} />}
-                      </>
-                    )}
-                    {z.status && <p className={z.status.art === 'ok' ? 'meldung ok' : 'meldung fehler'}>{z.status.text}</p>}
-                    {mail && (
-                      <details className="po-mail-vorschau" open={z.offen} onToggle={(e) => umschalten(z.pfad, { offen: (e.target as HTMLDetailsElement).open })}>
-                        <summary>Mail ansehen</summary>
-                        <dl>
-                          <dt>Betreff</dt>
-                          <dd>{mail.betreff || '–'}</dd>
-                          <UrsprungAngaben u={z.vorschlag?.ursprung} />
-                          <dt>Von</dt>
-                          <dd>{[mail.vonName, mail.vonMail && `<${mail.vonMail}>`].filter(Boolean).join(' ')}</dd>
-                          <dt>An</dt>
-                          <dd>
-                            {mail.empfaenger
-                              .filter((e) => e.art === 'an')
-                              .map((e) => e.name || e.mail)
-                              .join('; ') ||
-                              mail.anText ||
-                              '–'}
-                          </dd>
-                          {mail.empfaenger.some((e) => e.art === 'cc') && (
-                            <>
-                              <dt>Cc</dt>
+                        {/* „Absender unklar“ steht ausführlich an der Auswahl darunter */}
+                        {(z.befund.gruende.length > 0 || z.inhalt.some((g) => g.art !== 'unklar')) && (
+                          <ul className="po-mail-gruende">
+                            {[...z.befund.gruende, ...z.inhalt.filter((g) => g.art !== 'unklar').map((g) => g.text)].map((g) => (
+                              <li key={g}>{g}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {z.lesefehler && (
+                          <p className="warning small-text" title={z.lesefehler}>
+                            {LESEFEHLER}
+                          </p>
+                        )}
+                        {!z.teile && !z.lesefehler && !z.befund.ok && <p className="muted small-text">wird gelesen …</p>}
+                        {z.teile && (
+                          <>
+                            <div className="po-mail-teile" role="group" aria-label={`Neuer Name für ${z.datei}`}>
+                              <code>{projekt.code}</code>
+                              <select value={z.teile.richtung} aria-label="von oder an" onChange={(e) => aendern(z.pfad, { richtung: e.target.value as Richtung })}>
+                                <option value="von">von</option>
+                                <option value="an">an</option>
+                              </select>
+                              <input className="po-mail-gegenueber" value={z.teile.name} aria-label="Name" placeholder="Nachname" onChange={(e) => aendern(z.pfad, { name: e.target.value })} />
+                              <input
+                                className="po-mail-datum"
+                                value={z.teile.datum}
+                                aria-label="Datum (JJMMTT)"
+                                placeholder="JJMMTT"
+                                maxLength={6}
+                                onChange={(e) => aendern(z.pfad, { datum: e.target.value.trim() })}
+                              />
+                              <span className="po-mail-thema-knopf">
+                                <input
+                                  className="po-mail-thema"
+                                  value={z.teile.thema}
+                                  aria-label="Thema"
+                                  placeholder="Thema"
+                                  list="po-mail-themen"
+                                  onChange={(e) => aendern(z.pfad, { thema: e.target.value })}
+                                />
+                                <button className="small" disabled={!!t?.problem || !!laeuft || !fs?.umbenennen} title={t?.problem ?? `→ ${t?.name}`} onClick={() => void umbenennen([z])}>
+                                  Umbenennen
+                                </button>
+                              </span>
+                            </div>
+                            <p className="small-text po-mail-neu">
+                              → <strong>{t?.name}</strong>
+                              {t?.problem && t.problem !== 'unverändert' && <span className="po-mail-problem"> · {t.problem}</span>}
+                              {z.vorschlag && herkunftText(z.vorschlag) && <span className="muted"> · {herkunftText(z.vorschlag)}</span>}
+                            </p>
+                            {mitAuswahl(z.vorschlag?.ursprung) && <UrsprungAuswahl u={z.vorschlag.ursprung} mail={z.datei} onWahl={(k) => void korrekturSetzen(z.vorschlag!.ursprung.schluessel, k)} />}
+                          </>
+                        )}
+                        {z.status && <p className={z.status.art === 'ok' ? 'meldung ok' : 'meldung fehler'}>{z.status.text}</p>}
+                        {mail && (
+                          <details className="po-mail-vorschau" open={z.offen} onToggle={(e) => umschalten(z.pfad, { offen: (e.target as HTMLDetailsElement).open })}>
+                            <summary>Mail ansehen</summary>
+                            <dl>
+                              <dt>Betreff</dt>
+                              <dd>{mail.betreff || '–'}</dd>
+                              <UrsprungAngaben u={z.vorschlag?.ursprung} />
+                              <dt>Von</dt>
+                              <dd>{[mail.vonName, mail.vonMail && `<${mail.vonMail}>`].filter(Boolean).join(' ')}</dd>
+                              <dt>An</dt>
                               <dd>
                                 {mail.empfaenger
-                                  .filter((e) => e.art === 'cc')
+                                  .filter((e) => e.art === 'an')
                                   .map((e) => e.name || e.mail)
-                                  .join('; ')}
+                                  .join('; ') ||
+                                  mail.anText ||
+                                  '–'}
                               </dd>
-                            </>
-                          )}
-                          <dt>Gesendet</dt>
-                          <dd>{tag(mail.gesendet)}</dd>
-                          <dt>Empfangen</dt>
-                          <dd>{tag(mail.empfangen)}</dd>
-                          {mail.anhaenge.length > 0 && (
-                            <>
-                              <dt>Anhänge</dt>
-                              <dd>{mail.anhaenge.join(', ')}</dd>
-                            </>
-                          )}
-                        </dl>
-                        {mail.text && <pre className="po-mail-text">{mail.text.trim().slice(0, 3000)}</pre>}
-                        {desktop && !fsVorgabe && projekt.pfad && (
-                          <button className="small" onClick={() => void oeffneOrdner(z.ordner ? verbinde(projekt.pfad, z.ordner) : projekt.pfad).catch(() => undefined)}>
-                            <Symbol name="ordnerOffen" /> Ordner öffnen
-                          </button>
+                              {mail.empfaenger.some((e) => e.art === 'cc') && (
+                                <>
+                                  <dt>Cc</dt>
+                                  <dd>
+                                    {mail.empfaenger
+                                      .filter((e) => e.art === 'cc')
+                                      .map((e) => e.name || e.mail)
+                                      .join('; ')}
+                                  </dd>
+                                </>
+                              )}
+                              <dt>Gesendet</dt>
+                              <dd>{tag(mail.gesendet)}</dd>
+                              <dt>Empfangen</dt>
+                              <dd>{tag(mail.empfangen)}</dd>
+                              {mail.anhaenge.length > 0 && (
+                                <>
+                                  <dt>Anhänge</dt>
+                                  <dd>{mail.anhaenge.join(', ')}</dd>
+                                </>
+                              )}
+                            </dl>
+                            {mail.text && <pre className="po-mail-text">{mail.text.trim().slice(0, 3000)}</pre>}
+                            {desktop && !fsVorgabe && projekt.pfad && (
+                              <button
+                                className="small"
+                                title="Die Mail mit dem Standardprogramm öffnen"
+                                onClick={() => void dateiOeffnen(projekt.pfad, z.pfad).catch((e) => setFehler(e instanceof Error ? e.message : String(e)))}
+                              >
+                                <Symbol name="extern" /> Mail öffnen
+                              </button>
+                            )}
+                          </details>
                         )}
-                      </details>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
             <datalist id="po-mail-themen">
               {themen.map((x) => (
                 <option key={x} value={x} />

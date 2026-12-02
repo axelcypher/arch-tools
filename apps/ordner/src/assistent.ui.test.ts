@@ -111,14 +111,28 @@ const warten = () =>
   });
 /** Nummer des Schritts bzw. „✓“ für das gezeichnete Häkchen (Symbol statt Schriftzeichen) */
 const schrittNr = (host: Element) => [...host.querySelectorAll('.po-schritte .po-schritt-nr')].map((s) => (s.querySelector('svg.symbol') ? '✓' : s.textContent));
-const assistent = (host: Element) => host.querySelector('.po-assistent-huelle') as HTMLElement;
+const assistent = (host: Element) => host.querySelector('[data-ansicht="neu"]') as HTMLElement;
+const abgleich = (host: Element) => host.querySelector('[data-ansicht="abgleich"]') as HTMLElement;
 
-/** Desktop mit Stammordner (ohne gemeinsame Projektübersicht, also mit der Projektliste des Assistenten) */
+/** Desktop mit Stammordner und gemeinsamer Projektübersicht auf der Startseite */
 async function desktopMitProjekt() {
   mock.desktop = true;
   await ausfuehren(mock.fs, 'P:/Projekte', planen({ ...leereStammdaten(), nummer: '2025-007', kurzname: 'Kita', leistungsphasen: [1, 2] }, STANDARD, [], [], new Date(2025, 4, 1)));
   await mock.fs.ordnerAnlegen('P:/Projekte', '2024-001 Altbau');
-  useOrdner.setState({ stammordner: 'P:/Projekte' });
+  useOrdner.setState({ stammordner: 'P:/Projekte', allgemein: { ...VORGABE_ALLGEMEIN, projekte: ['P:/Projekte'] } });
+}
+/** Projekt auf der Startseite öffnen (Karte anklicken) – es wird das aktive Projekt */
+async function projektKarte(host: Element, text: string) {
+  for (let i = 0; i < 10 && !karte(host, text); i++) await warten();
+  await act(async () => karte(host, text)!.click());
+  for (let i = 0; i < 5; i++) await warten();
+}
+const karte = (host: Element, text: string) => [...host.querySelectorAll<HTMLElement>('.pa-karte')].find((k) => k.textContent?.includes(text));
+/** aktives Projekt öffnen und in den Abgleich wechseln */
+async function zumAbgleich(host: Element, text = 'Kita') {
+  await projektKarte(host, text);
+  act(() => knopf(host, 'Abgleich').click());
+  await warten();
 }
 
 describe('Assistent: Ansichtswechsel', () => {
@@ -133,37 +147,100 @@ describe('Assistent: Ansichtswechsel', () => {
     einrichtung(host, 'Struktur');
     // ausgeblendet, nicht abgebaut
     expect(assistent(host).hidden).toBe(true);
-    act(() => knopf(host, 'Assistent').click());
+    act(() => knopf(host, 'Neues Projekt').click());
     expect(assistent(host).hidden).toBe(false);
     expect(host.querySelector('.po-assistent h2')?.textContent).toBe('Bauherr');
     expect(host.querySelector('.po-kontext')?.textContent).toContain('2026-014 EFH Musterweg');
   });
 
-  it('Ergänzen: Eingaben bleiben beim Wechsel zu „Vorlagen“ erhalten, nichts wird doppelt gelesen oder fokussiert', async () => {
+  it('Abgleich: Eingaben bleiben beim Wechsel zu „Vorlagen“ erhalten, nichts wird doppelt gelesen oder fokussiert', async () => {
     await desktopMitProjekt();
     const liste = vi.spyOn(mock.fs, 'liste');
     const host = render();
-    await warten();
-    // Projektliste per Tastatur: Einträge sind Knöpfe, das Suchfeld hat einen Namen, Enter öffnet den ersten Treffer (Pflicht 6)
-    expect([...host.querySelectorAll('.po-projektliste li button')].map((b) => b.textContent)).toEqual(['2025-007 Kita', '2024-001 Altbau']);
-    const suche = host.querySelector<HTMLInputElement>('input[aria-label="Projekt suchen"]')!;
-    eingabe(suche, 'kita');
-    await act(async () => void suche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-    await warten();
-    expect(host.querySelector('.po-kontext')?.textContent).toContain('Ergänzen: 2025-007 Kita');
-    eingabe(feld(host, 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    await zumAbgleich(host);
+    const kontext = () => abgleich(host).querySelector('.po-kontext')?.textContent;
+    expect(kontext()).toContain('Abgleich: 2025-007 Kita');
+    // Reiter statt Schrittfolge; der erste ist die Übersicht
+    expect([...abgleich(host).querySelectorAll('.po-reiter button')].map((b) => b.textContent)).toEqual(['Übersicht', 'Stammdaten', 'Grundstück', 'Bauherr', 'Umfang', 'Beteiligte', 'Vorlagen']);
+    act(() => knopf(abgleich(host), 'Stammdaten').click());
+    eingabe(feld(abgleich(host), 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
     const aufrufe = liste.mock.calls.length;
 
     einrichtung(host, 'Vorlagen');
     await warten();
-    // ausgeblendet: der Fokus geht nicht in den versteckten Assistenten
-    expect(assistent(host).contains(document.activeElement)).toBe(false);
-    act(() => knopf(host, 'Assistent').click());
+    // ausgeblendet: der Fokus geht nicht in den versteckten Abgleich
+    expect(abgleich(host).hidden).toBe(true);
+    expect(abgleich(host).contains(document.activeElement)).toBe(false);
+    act(() => knopf(host, 'Abgleich').click());
     await warten();
-    expect(feld(host, 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
-    expect(host.querySelector('.po-kontext')?.textContent).toContain('Ergänzen: 2025-007 Kita');
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
+    expect(kontext()).toContain('Abgleich: 2025-007 Kita');
     // weder der Stammordner noch der Projektordner wurden beim Wechsel neu gelesen
     expect(liste.mock.calls.slice(aufrufe).filter(([p]) => String(p).startsWith('P:/Projekte'))).toEqual([]);
+  });
+});
+
+describe('Aktives Projekt und Abgleich', () => {
+  it('Öffnen liest den Projektordner genau einmal (der Projektbrowser nicht gleich noch einmal); Projektname im Kopf', async () => {
+    await desktopMitProjekt();
+    const liste = vi.spyOn(mock.fs, 'liste');
+    // vollständiges Einlesen des Projektordners (die Übersicht sieht nur flach hinein)
+    const eingelesen = () => liste.mock.calls.filter(([p, tiefe]) => p === 'P:/Projekte/2025-007 Kita' && tiefe > 4).length;
+    const host = render();
+    await projektKarte(host, 'Kita');
+    expect(eingelesen()).toBe(1);
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2025-007 Kita');
+    expect(knopf(host, 'Projektbrowser').getAttribute('aria-pressed')).toBe('true');
+    // erst ein späterer Wechsel in den Browser liest frisch ein
+    act(() => knopf(host, 'Abgleich').click());
+    act(() => knopf(host, 'Projektbrowser').click());
+    await warten();
+    expect(eingelesen()).toBe(2);
+  });
+
+  it('zwei Projekte schnell nacheinander: es gilt das zuletzt gewählte, nicht das zuletzt fertig gelesene', async () => {
+    await desktopMitProjekt();
+    const host = render();
+    for (let i = 0; i < 10 && !karte(host, '2024-001'); i++) await warten();
+    const echt = mock.fs.liste.bind(mock.fs);
+    let freigeben!: () => void;
+    mock.fs.liste = async (wurzel, tiefe) => {
+      if (wurzel === 'P:/Projekte/2025-007 Kita') await new Promise<void>((r) => (freigeben = r));
+      return echt(wurzel, tiefe);
+    };
+    await act(async () => karte(host, 'Kita')!.click());
+    await act(async () => karte(host, '2024-001')!.click());
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2024-001 Altbau');
+    freigeben();
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2024-001 Altbau');
+  });
+
+  it('Abgleich: Registerleiste mit ←/→, Pos1/Ende; Eingaben bleiben, wenn ATLAS den Projektordner neu einliest', async () => {
+    await desktopMitProjekt();
+    const host = render();
+    await zumAbgleich(host);
+    const reiter = () => [...abgleich(host).querySelectorAll<HTMLButtonElement>('[role="tablist"] [role="tab"]')];
+    expect(reiter().map((r) => r.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1]);
+    expect(abgleich(host).querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(reiter()[0].id);
+    act(() => reiter()[0].focus());
+    act(() => void reiter()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    expect(reiter()[1].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(reiter()[1]);
+    act(() => void reiter()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
+    expect(document.activeElement?.textContent).toBe('Vorlagen');
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })));
+    expect(document.activeElement?.textContent).toBe('Übersicht');
+    act(() => knopf(abgleich(host), 'Stammdaten').click());
+    eingabe(feld(abgleich(host), 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    // inzwischen legt jemand einen Ordner an; der Wechsel in den Browser liest neu ein
+    await mock.fs.ordnerAnlegen('P:/Projekte/2025-007 Kita', '99 Neu von Hand');
+    act(() => knopf(host, 'Projektbrowser').click());
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.po-browser-tabelle')?.textContent).toContain('99 Neu von Hand');
+    act(() => knopf(host, 'Abgleich').click());
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
   });
 });
 
@@ -209,8 +286,8 @@ describe('Assistent: Fokus, Schrittleiste, Meldungen', () => {
     eingabe(feld(host, 'Projektnummer'), '2026-014');
     eingabe(feld(host, 'Kurzname'), 'EFH');
     // direkt zum letzten Schritt: die übersprungenen Schritte gelten nicht als erledigt
-    act(() => knopf(host, '8Anlegen').click());
-    expect(schrittNr(host)).toEqual(['✓', '✓', '3', '4', '5', '6', '7', '8']);
+    act(() => knopf(host, '7Anlegen').click());
+    expect(schrittNr(host)).toEqual(['✓', '2', '3', '4', '5', '6', '7']);
     expect(li('Stammdaten').querySelector('button')!.getAttribute('aria-label')).toBe('Stammdaten (erledigt)');
     expect(li('Grundstück').title).toBe('');
   });
@@ -219,7 +296,7 @@ describe('Assistent: Fokus, Schrittleiste, Meldungen', () => {
     useOrdner.setState({ stamm: { ...leereStammdaten(), nummer: '2026-014', kurzname: 'EFH' } });
     const host = render();
     act(() => knopf(host, 'Weiter mit').click());
-    act(() => knopf(host, '7Vorlagen').click());
+    act(() => knopf(host, '6Vorlagen').click());
     expect(host.querySelector('fieldset.po-vorlagenwahl legend')?.textContent).toBe('Welche Vorlagen?');
     expect(host.querySelector('fieldset.po-vorlagenwahl .po-presetwahl')).not.toBeNull();
     expect(host.textContent).not.toContain('Zuordnung');
@@ -236,7 +313,7 @@ describe('Assistent: Anlegen', () => {
     useOrdner.setState({ stamm: { ...leereStammdaten(), nummer: '2026-014', kurzname: 'EFH' } });
     let offen: string | null = null;
     const host = render(createElement(AssistentView, { auftrag: { von: null }, onOffen: (was: string | null) => (offen = was) }));
-    act(() => knopf(host, '8Anlegen').click());
+    act(() => knopf(host, '7Anlegen').click());
     const anlegen = knopf(host, 'Projektordner anlegen');
     expect(anlegen.closest('.po-navigation')).not.toBeNull();
     // ohne Stammordner gesperrt – der Grund steht daneben und im Tooltip
@@ -273,7 +350,7 @@ describe('Assistent: Anlegen', () => {
     await mock.fs.ordnerAnlegen('P:/Projekte', '2025-001 Anderes');
     const host = render(createElement(AssistentView, { auftrag: { von: null } }));
     await warten();
-    act(() => knopf(host, '8Anlegen').click());
+    act(() => knopf(host, '7Anlegen').click());
     // der Kollege ist schneller – mit anders benannter Projektdatei
     await mock.fs.ordnerAnlegen('P:/Projekte', '2026-014 EFH');
     mock.fs.setze('P:/Projekte/2026-014 EFH/Projekt Kollege.oap', strToU8('x'));
@@ -287,7 +364,7 @@ describe('Assistent: Anlegen', () => {
     // gesperrt mit Grund, Weg zum Ergänzen
     expect(knopf(host, 'Projektordner anlegen').disabled).toBe(true);
     expect(host.querySelector('.po-sperr-grund')?.textContent).toContain('Den Projektordner gibt es schon');
-    expect(knopf(host, 'Dieses Projekt ergänzen')).toBeTruthy();
+    expect(knopf(host, 'Dieses Projekt abgleichen')).toBeTruthy();
   });
 
   it('Gegenprobe: ohne Kollegen wird angelegt; Abschlussseite ohne Navigation, Fokus auf der Überschrift (Pflicht 7)', async () => {
@@ -295,7 +372,7 @@ describe('Assistent: Anlegen', () => {
     useOrdner.setState({ stammordner: 'P:/Projekte', stamm: { ...leereStammdaten(), nummer: '2026-014', kurzname: 'EFH' } });
     const host = render(createElement(AssistentView, { auftrag: { von: null } }));
     await warten();
-    act(() => knopf(host, '8Anlegen').click());
+    act(() => knopf(host, '7Anlegen').click());
     await act(async () => knopf(host, 'Projektordner anlegen').click());
     await warten();
     expect(mock.fs.eintraege.has('P:/Projekte/2026-014 EFH/03 Berechnungen/Flächen/2026-014 EFH.oap')).toBe(true);
@@ -318,11 +395,17 @@ describe('Hinweis bei nicht lesbarer Bürostruktur', () => {
     // Gegenprobe
     act(() => useOrdner.setState({ strukturFehler: null }));
     expect(host.textContent).not.toContain('Bürostruktur ist nicht lesbar');
-    // die Ansichten in der Werkzeugleiste sind Umschalter: genau einer ist gedrückt
-    // (ohne Menüknöpfe wie „Datei“)
-    const ansichten = [...host.querySelectorAll('.toolbar .tb-group button:not([aria-haspopup])')];
-    expect(ansichten.filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
-    expect(ansichten.every((b) => b.hasAttribute('aria-pressed'))).toBe(true);
+    // die Ansichten in der Werkzeugleiste sind Umschalter (ohne Menüknöpfe wie „Datei“): auf der Startseite ist keiner
+    // gedrückt, danach genau einer
+    const ansichten = () => [...host.querySelectorAll('.toolbar button:not([aria-haspopup])')];
+    expect(ansichten().every((b) => b.hasAttribute('aria-pressed'))).toBe(true);
+    expect(ansichten().filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+    act(() => knopf(host, 'Neues Projekt').click());
+    expect(
+      ansichten()
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.textContent?.trim()),
+    ).toEqual(['Neues Projekt']);
   });
 });
 
@@ -333,13 +416,14 @@ describe('Assistent: nicht lesbare Projektdatei beim Ergänzen', () => {
     mock.fs.setze('P:/Projekte/2019-003 Altbau/03 Berechnungen/Flächen/2019-003 Altbau.oap', strToU8('kaputt'));
     const basis = 'P:/Projekte/2019-003 Altbau';
     const ordner = { pfad: basis, name: '2019-003 Altbau', eintraege: await mock.fs.liste(basis, 12), lies: (p: string) => mock.fs.lies(basis, p) };
-    const host = render(createElement(AssistentView, { start: ordner }));
+    const host = render(createElement(AssistentView, { abgleich: ordner }));
     await warten();
     expect(host.querySelector('.po-kontext')?.textContent).toContain('Projektdatei nicht lesbar – sie bleibt unverändert');
     expect(host.textContent).not.toContain('noch ohne Projektdatei');
     expect(host.textContent).not.toContain('In diesem Ordner liegt noch keine Projektdatei');
+    act(() => knopf(host, 'Stammdaten').click());
     expect(host.querySelector('.warning')?.textContent).toContain('wird nicht gespeichert');
-    act(() => knopf(host, '8Ergänzen').click());
+    act(() => knopf(host, 'Übersicht').click());
     expect(host.querySelector('.po-steckbrief summary')?.textContent).toBe('Zusammenfassung – wird nicht gespeichert (die Projektdatei ist nicht lesbar)');
     expect(host.textContent).toContain('Die Projektdatei ist nicht lesbar und bleibt unverändert – die Stammdaten werden nicht gespeichert.');
     expect(host.textContent).not.toContain('gezielt ergänzt');
@@ -351,11 +435,12 @@ describe('Assistent: nicht lesbare Projektdatei beim Ergänzen', () => {
     await ausfuehren(mock.fs, 'P:/Projekte', planen({ ...leereStammdaten(), nummer: '2019-003', kurzname: 'Altbau' }, STANDARD, [], [], new Date(2019, 4, 1)));
     const basis = 'P:/Projekte/2019-003 Altbau';
     const ordner = { pfad: basis, name: '2019-003 Altbau', eintraege: await mock.fs.liste(basis, 12), lies: (p: string) => mock.fs.lies(basis, p) };
-    const host = render(createElement(AssistentView, { start: ordner }));
+    const host = render(createElement(AssistentView, { abgleich: ordner }));
     await warten();
     expect(host.querySelector('.po-kontext')?.textContent).toContain('Projektdatei vorhanden');
+    act(() => knopf(host, 'Stammdaten').click());
     eingabe(feld(host, 'Bezeichnung des Vorhabens'), 'Umbau');
-    act(() => knopf(host, '8Ergänzen').click());
+    act(() => knopf(host, 'Übersicht').click());
     expect(host.textContent).toContain('Die Projektdatei wird gezielt ergänzt');
     expect(host.querySelector('.po-steckbrief summary')?.textContent).toBe('Zusammenfassung – so steht es in der Projektdatei');
   });
@@ -378,41 +463,46 @@ describe('Namensschema-Feld', () => {
 });
 
 describe('Folgerunde: Neubeginn des Assistenten fragt bei offenen Eingaben', () => {
-  it('„Projekte“ in der Titelleiste: geänderte Stammdaten beim Ergänzen – erst Rückfrage (Abbrechen behält sie, Verwerfen beginnt neu)', async () => {
+  it('„Projekte“ in der Titelleiste führt ohne Rückfrage zur Startseite; ein anderes Projekt fragt bei geänderten Angaben im Abgleich (Abbrechen behält sie)', async () => {
     await desktopMitProjekt();
     const host = render();
-    await warten();
-    act(() => knopf(host, '2025-007 Kita').click());
-    await warten();
-    await warten();
-    expect(host.querySelector('.po-kontext')?.textContent).toContain('Ergänzen: 2025-007 Kita');
+    await zumAbgleich(host);
     const projekte = () => host.querySelector<HTMLButtonElement>('.titlebar-projekte')!;
-    // Gegenprobe zuerst: ohne Änderung keine Rückfrage – wieder öffnen
+    act(() => knopf(abgleich(host), 'Stammdaten').click());
+    eingabe(feld(abgleich(host), 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    // zur Startseite: das aktive Projekt bleibt, nichts geht verloren – keine Rückfrage
     act(() => projekte().click());
     await warten();
     expect(document.querySelector('.modal.rf')).toBeNull();
-    expect(host.querySelector('.po-kontext')).toBeNull();
-    act(() => knopf(host, '2025-007 Kita').click());
-    await warten();
-    await warten();
-    eingabe(feld(host, 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    expect(host.querySelector<HTMLElement>('[data-ansicht="start"]')!.hidden).toBe(false);
+    // dasselbe Projekt wieder öffnen: ebenfalls ohne Rückfrage, die Eingabe steht noch da
+    await projektKarte(host, 'Kita');
+    expect(document.querySelector('.modal.rf')).toBeNull();
+    act(() => knopf(host, 'Abgleich').click());
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
+    // ein anderes Projekt: erst die Rückfrage
     act(() => projekte().click());
     await warten();
+    await act(async () => karte(host, '2024-001')!.click());
+    await warten();
     const frage = () => document.querySelector('.modal.rf')!;
-    expect(frage().querySelector('h3')?.textContent).toBe('Assistent neu beginnen?');
-    expect(frage().textContent).toContain('Noch nicht übernommen: die geänderten Angaben zu „2025-007 Kita“.');
+    expect(frage().querySelector('h3')?.textContent).toBe('Abgleich verwerfen?');
+    expect(frage().textContent).toContain('die geänderten Angaben zu „2025-007 Kita“');
     // Gefahr-Knopf: rot, Erstfokus nicht auf ihm (Enter verwirft nichts)
-    expect(knopf(frage(), 'Verwerfen und neu beginnen').className).toContain('danger');
+    expect(knopf(frage(), 'Verwerfen').className).toContain('danger');
     expect(document.activeElement?.textContent).toBe('Abbrechen');
     act(() => knopf(frage(), 'Abbrechen').click());
     await warten();
-    expect(feld(host, 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
+    act(() => knopf(host, 'Abgleich').click());
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
     act(() => projekte().click());
     await warten();
-    act(() => knopf(frage(), 'Verwerfen und neu beginnen').click());
+    await act(async () => karte(host, '2024-001')!.click());
     await warten();
-    expect(host.querySelector('.po-kontext')).toBeNull();
-    expect(host.textContent).toContain('Bestehendes Projekt ergänzen');
+    await act(async () => knopf(frage(), 'Verwerfen').click());
+    for (let i = 0; i < 5; i++) await warten();
+    act(() => knopf(host, 'Abgleich').click());
+    expect(abgleich(host).querySelector('.po-kontext')?.textContent).toContain('Abgleich: 2024-001 Altbau');
   });
 
   it('neues Projekt: der Entwurf übersteht den Neubeginn (liegt im Store) – keine Rückfrage', () => {
@@ -623,7 +713,7 @@ describe('Rahmen-App Arkly: ungespeicherte Änderungen melden und auf Anfrage sp
     expect(dirty()).toBe(false);
   });
 
-  it('Assistent: geänderte Stammdaten beim Ergänzen melden „ungespeichert“, Speichern legt nichts an – der Entwurf eines neuen Projekts nicht', async () => {
+  it('Abgleich: geänderte Stammdaten melden „ungespeichert“, Speichern legt nichts an – der Entwurf eines neuen Projekts nicht', async () => {
     await desktopMitProjekt();
     const host = render();
     await warten();
@@ -634,26 +724,25 @@ describe('Rahmen-App Arkly: ungespeicherte Änderungen melden und auf Anfrage sp
     expect(dirty()).toBe(false);
     act(() => host.querySelector<HTMLButtonElement>('.titlebar-projekte')!.click());
     await warten();
-    act(() => knopf(host, '2025-007 Kita').click());
-    await warten();
-    await warten();
+    await zumAbgleich(host);
     expect(dirty()).toBe(false);
     const inhalt = () => JSON.stringify([...mock.fs.eintraege].map(([k, v]) => [k, v ? [...v] : null]));
     const vorher = inhalt();
-    eingabe(feld(host, 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    act(() => knopf(abgleich(host), 'Stammdaten').click());
+    eingabe(feld(abgleich(host), 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
     expect(dirty()).toBe(true);
-    expect(satz()).toBe('Die Angaben im Assistenten haben ungespeicherte Änderungen.');
+    expect(satz()).toBe('Die Angaben im Abgleich haben ungespeicherte Änderungen.');
     // dazu noch die Ordnerstruktur: beide Gegenstände in einem Satz
     act(() => useOrdner.setState({ konflikt: { roh: { struktur: STANDARD } } }));
-    expect(satz()).toBe('Die Ordnerstruktur und die Angaben im Assistenten haben ungespeicherte Änderungen.');
+    expect(satz()).toBe('Die Ordnerstruktur und die Angaben im Abgleich haben ungespeicherte Änderungen.');
     act(() => useOrdner.setState({ konflikt: null }));
-    expect(satz()).toBe('Die Angaben im Assistenten haben ungespeicherte Änderungen.');
+    expect(satz()).toBe('Die Angaben im Abgleich haben ungespeicherte Änderungen.');
     expect(await speichernAnfragen()).toBe(false);
     // nichts angelegt bzw. geschrieben, die Eingabe steht noch da
     expect(inhalt()).toBe(vorher);
-    expect(feld(host, 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
     expect(meldungText()).toContain('die geänderten Angaben zu „2025-007 Kita“');
-    expect(meldungText()).toContain('Projektordner anzulegen');
+    expect(meldungText()).toContain('im Abgleich');
   });
 });
 
@@ -670,6 +759,10 @@ describe('Datei → Exportieren', () => {
     expect(gesperrt.getAttribute('aria-disabled')).toBe('true');
     expect(gesperrt.textContent).toContain('Erst einen Ordner prüfen');
     schliessen();
+    // ohne aktives Projekt ist „Ordner prüfen“ gesperrt – mit Grund
+    expect(knopf(host, 'Ordner prüfen').getAttribute('aria-disabled')).toBe('true');
+    expect(knopf(host, 'Ordner prüfen').title).toBe('Ordner prüfen: erst ein Projekt öffnen');
+    await projektKarte(host, 'Kita');
     act(() => knopf(host, 'Ordner prüfen').click());
     await warten();
     await act(async () => knopf(host, 'Alle Projekte prüfen').click());

@@ -12,6 +12,7 @@ import {
   BEREIT,
   EINSTELLUNGEN_OEFFNEN,
   PROJEKT_ANGELEGT,
+  DATEI_OEFFNEN,
   PROJEKT_ANLEGEN,
   PROJEKT_APP,
   speichernImFenster,
@@ -267,6 +268,11 @@ export function App() {
     else if (n.typ === ZUR_APP && n.an && appInfo(n.an)) {
       void oeffnenOderZeigen(n.an);
       if (n.ordner) zustellen(n.an, { typ: PROJEKT_ANGELEGT, ordner: n.ordner });
+    }
+    // Projektbrowser von ATLAS: Datei in der zuständigen App öffnen (die App fragt selbst nach ungespeicherten Änderungen)
+    else if (n.typ === DATEI_OEFFNEN && n.an && n.an !== id && appInfo(n.an) && n.ordner && n.datei) {
+      void oeffnenOderZeigen(n.an);
+      zustellen(n.an, { typ: DATEI_OEFFNEN, ordner: n.ordner, datei: n.datei });
     }
   };
 

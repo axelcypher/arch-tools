@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { APP_NAMEN } from '@core/appNamen';
 import type { Beteiligter, ProjektStatus } from '@core/model';
 import { anschriftEinzeilig, bebauungsplanText, flurText, LEISTUNGSPHASEN } from '@core/model';
@@ -12,7 +12,7 @@ import { StammdatenFelder } from '@core/ui/Stammdaten';
 import { Flaeche, Karte } from '@core/ui/Karte';
 import { Symbol } from '@core/ui/Symbol';
 import type { Dateisystem } from '../dateisystem';
-import { hatDateisystem, SpeicherDateisystem, tauriDateisystem, verbinde, waehleOrdner, waehleOrdnerImBrowser } from '../dateisystem';
+import { hatDateisystem, SpeicherDateisystem, tauriDateisystem, verbinde, waehleOrdner } from '../dateisystem';
 import { ausOrdnername, naechsteNummer, nummerPasst } from '../nummer';
 import type { Ergebnis, Plan } from '../plan';
 import { ausfuehren, nichtVorausgewaehlt, ohne, planen, tutEtwas, zielordnerVorhanden } from '../plan';
@@ -23,23 +23,24 @@ import { bereinigt, formularMeta, leereStammdaten, stammAusMeta } from '../stamm
 import { useOrdner } from '../store';
 import { aktivePresets } from '../struktur';
 import { ErgebnisAnzeige, PlanMeldungen, PlanTabelle, PresetAuswahl, VorlagenordnerZeile } from './gemeinsam';
-import { ProjektStart } from './ProjektStart';
 
 const log = logger('assistent');
 
 type Modus = 'neu' | 'ergaenzen';
-type SchrittId = 'start' | 'stammdaten' | 'grundstueck' | 'bauherr' | 'umfang' | 'beteiligte' | 'vorlagen' | 'ausfuehren';
+type SchrittId = 'stammdaten' | 'grundstueck' | 'bauherr' | 'umfang' | 'beteiligte' | 'vorlagen' | 'ausfuehren';
 
-const SCHRITTE: { id: SchrittId; label: string }[] = [
-  { id: 'start', label: 'Projekt' },
+const ANGABEN: { id: SchrittId; label: string }[] = [
   { id: 'stammdaten', label: 'Stammdaten' },
   { id: 'grundstueck', label: 'Grundstück' },
   { id: 'bauherr', label: 'Bauherr' },
   { id: 'umfang', label: 'Umfang' },
   { id: 'beteiligte', label: 'Beteiligte' },
   { id: 'vorlagen', label: 'Vorlagen' },
-  { id: 'ausfuehren', label: 'Anlegen' },
 ];
+/** Assistent (nur für ein neues Projekt): Schritt für Schritt, zum Schluss „Anlegen“ */
+const SCHRITTE: { id: SchrittId; label: string }[] = [...ANGABEN, { id: 'ausfuehren', label: 'Anlegen' }];
+/** Abgleich eines bestehenden Projekts: Reiter, vorne die Übersicht (was fehlt, was sich ändert) – alle frei wählbar */
+const REITER: { id: SchrittId; label: string }[] = [{ id: 'ausfuehren', label: 'Übersicht' }, ...ANGABEN];
 
 /** Desktop: Projektordner einlesen (`fs` ersetzt das Dateisystem des Desktops, etwa in Tests) */
 export async function ladeProjektordner(pfad: string, fs: Dateisystem = tauriDateisystem): Promise<GeladenerOrdner> {
@@ -89,31 +90,30 @@ const offenKurz = (f: string) => AM_FELD[f]?.kurz ?? (f.endsWith('…') ? f : 'O
 const nurWasEtwasTut = (plan: Plan): Plan => ({ ...plan, schritte: plan.schritte.filter(tutEtwas) });
 
 /**
- * Projekt-Assistent: ein neues Projekt anlegen oder ein bestehendes ergänzen – Schritt für Schritt Stammdaten,
- * Umfang (Leistungsphasen, Beteiligte) und Vorlagen, zum Schluss die Vorschau („Anlegen“ bzw. „Ergänzen“). Alles landet in der
- * Projektdatei (.oap) des Projektordners; fehlt sie, wird sie angelegt. Gelöscht wird nichts.
+ * Assistent und Abgleich: Ein **neues** Projekt legt der Assistent Schritt für Schritt an – Stammdaten, Umfang
+ * (Leistungsphasen, Beteiligte) und Vorlagen, zum Schluss die Vorschau „Anlegen“. Ein **bestehendes** Projekt
+ * (`abgleich`) gleicht dieselbe Ansicht mit Reitern ab: vorne die Übersicht, was im Projektordner fehlt und was sich in
+ * der Projektdatei ändert, daneben die Angaben zum Nachtragen. Alles landet in der Projektdatei (.oap) des
+ * Projektordners; fehlt sie, wird sie angelegt. Gelöscht wird nichts.
  */
 export function AssistentView({
   sichtbar = true,
-  start,
+  abgleich,
   auftrag,
-  onEinstellungen,
-  onPruefen,
-  onKatasterEinstellungen,
-  onMails,
+  onProjektOeffnen,
+  onAbgeglichen,
   onOffen,
 }: {
   /** ausgeblendet (andere Ansicht der App): bleibt eingehängt, damit Schritt und Eingaben erhalten bleiben – setzt aber keinen Fokus */
   sichtbar?: boolean;
-  start?: GeladenerOrdner | null;
-  /** neues Projekt im Auftrag einer anderen App: gleich mit den Stammdaten beginnen, danach zurück */
+  /** bestehendes Projekt abgleichen (statt ein neues anzulegen) */
+  abgleich?: GeladenerOrdner | null;
+  /** neues Projekt im Auftrag einer anderen App: danach zurück */
   auftrag?: Auftrag | null;
-  onEinstellungen?: () => void;
-  onPruefen?: (pfad: string) => void;
-  /** Einstellungen der Katasterpläne zeigen */
-  onKatasterEinstellungen?: () => void;
-  /** Mails eines Projekts prüfen und benennen */
-  onMails?: (pfad: string) => void;
+  /** ein Projekt in ATLAS öffnen (vollständiger Pfad) – das eben angelegte bzw. ein schon vorhandenes; `abgleichen`: gleich im Abgleich */
+  onProjektOeffnen?: (pfad: string, abgleichen?: boolean) => void;
+  /** das Projekt wurde abgeglichen (Ordner, Vorlagen, Projektdatei) – der Projektordner hat sich geändert */
+  onAbgeglichen?: () => void;
   /**
    * meldet, was im Assistenten noch nicht angelegt ist und bei einem Neustart verloren ginge (z. B. „die geänderten
    * Angaben zu ‚X‘“), sonst null – damit „Projekte“ in der Titelleiste vorher fragen kann
@@ -122,18 +122,18 @@ export function AssistentView({
 }) {
   const desktop = hatDateisystem();
   const { stamm: entwurf, struktur, stammordner, vorlagen, allgemein, setStamm, setStammordner, neuesProjekt } = useOrdner();
-  const [modus, setModus] = useState<Modus | null>(start ? 'ergaenzen' : auftrag ? 'neu' : null);
-  const [schritt, setSchritt] = useState<SchrittId>(start || auftrag ? 'stammdaten' : 'start');
+  const modus: Modus = abgleich ? 'ergaenzen' : 'neu';
+  const schritte = abgleich ? REITER : SCHRITTE;
+  const [schritt, setSchritt] = useState<SchrittId>(abgleich ? 'ausfuehren' : 'stammdaten');
   /** zurück zur App, aus der der Auftrag kam */
   const zurueckZu = auftrag?.von && auftrag.vonName ? { id: auftrag.von, name: auftrag.vonName, oeffnen: !!auftrag.kannOeffnen } : null;
   const zurueck = (ordner?: string) => zurueckZu && anRahmen({ typ: ZUR_APP, an: zurueckZu.id, ...(ordner ? { ordner } : {}) });
-  const [ordner, setOrdner] = useState<GeladenerOrdner | null>(start ?? null);
+  const [ordner, setOrdner] = useState<GeladenerOrdner | null>(abgleich ?? null);
   const [geladen, setGeladen] = useState<GeladenesProjekt | null>(null);
   const [stammE, setStammE] = useState<Stammdaten | null>(null);
   /** Stammdaten beim Ergänzen so, wie sie gelesen wurden – zum Erkennen eigener, noch nicht angelegter Änderungen */
   const [stammEBasis, setStammEBasis] = useState<Stammdaten | null>(null);
   const [projekte, setProjekte] = useState<string[]>([]);
-  const [suche, setSuche] = useState('');
   const [abgewaehlt, setAbgewaehlt] = useState<Set<string>>(new Set());
   const [nurNeu, setNurNeu] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -151,12 +151,12 @@ export function AssistentView({
   const [beteiligtVorschlaege, setBeteiligtVorschlaege] = useState<Beteiligter[] | null>(null);
   const weiterKnopf = useRef<HTMLButtonElement>(null);
   /** besuchte Schritte – nur sie gelten in der Schrittleiste als erledigt */
-  const [besucht, setBesucht] = useState<Set<SchrittId>>(() => new Set(start || auftrag ? ['start', 'stammdaten'] : ['start']));
+  const [besucht, setBesucht] = useState<Set<SchrittId>>(() => new Set(abgleich ? REITER.map((r) => r.id) : ['stammdaten']));
   const bereich = useRef<HTMLDivElement>(null);
   /** Schritt, für den der Fokus schon gesetzt ist (nur einmal je Schrittwechsel) */
   const fokusBei = useRef<string | null>(null);
 
-  // Projektordner im Stammordner: Auswahl zum Ergänzen und Nummernvorschlag
+  // Projektordner im Stammordner: gibt es den Ordner des neuen Projekts schon?
   useEffect(() => {
     if (!desktop || !stammordner) return setProjekte([]);
     let aktuell = true;
@@ -204,6 +204,12 @@ export function AssistentView({
     };
   }, [schritt, desktop, stammordnerSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Abgleich: ATLAS hat den Projektordner neu gelesen (Projektbrowser, „fehlende Ordner anlegen“ unter „Ordner prüfen“) –
+  // die Übersicht zeigt den neuen Stand; eingegebene Angaben bleiben (die Projektdatei wird nur beim Wechsel des Ordners neu gelesen)
+  useEffect(() => {
+    if (abgleich) setOrdner((alt) => (alt && alt.pfad === abgleich.pfad && alt.name === abgleich.name ? { ...alt, eintraege: abgleich.eintraege } : abgleich));
+  }, [abgleich]);
+
   // bestehendes Projekt: Projektdatei (oder alte projekt.json) lesen
   const ordnerSchluessel = ordner ? `${ordner.pfad}|${ordner.name}` : '';
   useEffect(() => {
@@ -240,10 +246,10 @@ export function AssistentView({
   // wohl aber geänderte Angaben beim Ergänzen und im letzten Schritt („Anlegen“ bzw. „Ergänzen“) abgewählte Einträge –
   // benannt wie in der Oberfläche
   const nichtAngelegt = useMemo(() => {
-    if (!modus || abschluss) return null;
+    if (abschluss) return null;
     const teile: string[] = [];
     if (modus === 'ergaenzen' && stammE && stammEBasis && JSON.stringify(stammE) !== JSON.stringify(stammEBasis)) teile.push(`die geänderten Angaben zu „${ordner?.name ?? ''}“`);
-    if (abgewaehlt.size) teile.push(`${abgewaehlt.size} unter „${modus === 'ergaenzen' ? 'Ergänzen' : 'Anlegen'}“ ${abgewaehlt.size === 1 ? 'abgewählter Eintrag' : 'abgewählte Einträge'}`);
+    if (abgewaehlt.size) teile.push(`${abgewaehlt.size} unter „${modus === 'ergaenzen' ? 'Übersicht' : 'Anlegen'}“ ${abgewaehlt.size === 1 ? 'abgewählter Eintrag' : 'abgewählte Einträge'}`);
     return teile.length ? teile.join(' und ') : null;
   }, [modus, abschluss, stammE, stammEBasis, abgewaehlt, ordner?.name]);
   const onOffenRef = useRef(onOffen);
@@ -264,7 +270,7 @@ export function AssistentView({
 
   const jahr = geladen?.angaben && /^\d{4}/.test(geladen.angaben.angelegt) ? Number(geladen.angaben.angelegt.slice(0, 4)) : undefined;
   const plan = useMemo(() => {
-    if (!stamm || !modus) return null;
+    if (!stamm) return null;
     if (modus === 'ergaenzen') {
       if (!ordner || !geladen) return null;
       return planen(stamm, struktur, vorlagen, ordner.eintraege, new Date(), {
@@ -292,53 +298,15 @@ export function AssistentView({
 
   /* ---------- Aktionen ---------- */
 
+  /** neues Projekt: von vorn bei den Stammdaten (der Entwurf bleibt, „Leer beginnen“ auf der Startseite verwirft ihn) */
   const neuBeginnen = () => {
-    setModus('neu');
-    setBesucht(new Set(['start', 'stammdaten']));
+    setBesucht(new Set(['stammdaten']));
     setVorbelegt(false);
     setVersucht(false);
-    setOrdner(null);
     setErgebnis(null);
     setFehler(null);
     setAbgewaehlt(new Set());
     setSchritt('stammdaten');
-  };
-  const ergaenzenMit = (o: GeladenerOrdner) => {
-    setModus('ergaenzen');
-    setBesucht(new Set(['start', 'stammdaten']));
-    setVersucht(false);
-    setOrdner(o);
-    setErgebnis(null);
-    setFehler(null);
-    setSchritt('stammdaten');
-  };
-  const ordnerLaden = async (pfad: string) => {
-    setFehler(null);
-    setLaeuft('Projektordner wird gelesen …');
-    try {
-      ergaenzenMit(await ladeProjektordner(pfad));
-      setLesung((n) => n + 1);
-      // „Zuletzt geöffnet“ – je Benutzer, gemeinsam für alle Apps
-      void zuletztMerken(pfad, APP_NAMEN.ordner.name).catch(() => undefined);
-    } catch (e) {
-      setFehler(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLaeuft(null);
-    }
-  };
-  const ordnerWaehlen = async () => {
-    setFehler(null);
-    if (desktop) {
-      const p = await waehleOrdner('Projektordner wählen');
-      if (p) await ordnerLaden(p);
-      return;
-    }
-    const o = await waehleOrdnerImBrowser();
-    if (o) {
-      ergaenzenMit({ pfad: '', name: o.name, eintraege: o.eintraege, lies: o.lies });
-      // auch ein gleichnamiger Ordner wird neu gelesen
-      setLesung((n) => n + 1);
-    }
   };
   const stammWaehlen = async () => {
     const p = await waehleOrdner('Stammordner für Projekte wählen');
@@ -366,14 +334,11 @@ export function AssistentView({
   };
   const naechstesProjekt = () => {
     setAbschluss(null);
-    setErgebnis(null);
-    setModus(null);
-    setBesucht(new Set(['start']));
-    setSchritt('start');
+    neuBeginnen();
   };
 
   const ausfuehrenJetzt = async () => {
-    if (!auszufuehren || !modus) return;
+    if (!auszufuehren) return;
     setFehler(null);
     setErgebnis(null);
     try {
@@ -385,7 +350,7 @@ export function AssistentView({
           if (schonDa) {
             setProjekte((l) => (l.some((p) => p.toLowerCase() === schonDa.toLowerCase()) ? l : [schonDa, ...l]));
             setFehler(
-              `Den Ordner „${schonDa}“ gibt es inzwischen im Stammordner – vermutlich hat ihn gerade jemand anderes angelegt. Es wurde nichts angelegt. Bitte die Projektnummer prüfen oder das vorhandene Projekt ergänzen.`,
+              `Den Ordner „${schonDa}“ gibt es inzwischen im Stammordner – vermutlich hat ihn gerade jemand anderes angelegt. Es wurde nichts angelegt. Bitte die Projektnummer prüfen oder das vorhandene Projekt abgleichen.`,
             );
             return;
           }
@@ -418,6 +383,7 @@ export function AssistentView({
           // neu einlesen, damit die Vorschau den neuen Stand zeigt
           setOrdner({ ...ordner, eintraege: await tauriDateisystem.liste(ordner.pfad, 12) });
           setLesung((n) => n + 1);
+          onAbgeglichen?.();
         } else {
           // Browser: nur Neues als ZIP – die vorhandene Projektdatei lässt sich hier nicht ändern
           setLaeuft('ZIP wird erstellt …');
@@ -439,28 +405,38 @@ export function AssistentView({
   /* ---------- Prüfen je Schritt ---------- */
 
   const stammFehler = !stamm ? ['Die Stammdaten werden gelesen …'] : modus === 'neu' ? (plan?.fehler ?? []) : stamm.nummer.trim() ? [] : ['Die Projektnummer fehlt.'];
-  const kannWeiter = (id: SchrittId) => (id === 'start' ? !!modus && (modus === 'neu' || !!stamm) : id === 'stammdaten' ? !stammFehler.length : true);
-  const index = SCHRITTE.findIndex((s) => s.id === schritt);
-  const naechster = SCHRITTE[index + 1];
-  const voriger = SCHRITTE[index - 1];
-  // ein Schritt ist erreichbar, wenn alle davor taugen – nach dem Anlegen (Abschlussseite) keiner mehr
-  const erreichbar = (i: number) => !!modus && !abschluss && SCHRITTE.slice(0, i).every((s) => kannWeiter(s.id));
+  const kannWeiter = (id: SchrittId) => (id === 'stammdaten' ? !stammFehler.length : true);
+  const index = schritte.findIndex((s) => s.id === schritt);
+  // nur im Assistenten: Zurück und Weiter – im Abgleich sind die Reiter frei wählbar
+  const naechster = abgleich ? undefined : schritte[index + 1];
+  const voriger = abgleich ? undefined : schritte[index - 1];
+  // ein Schritt ist erreichbar, wenn alle davor taugen – nach dem Anlegen (Abschlussseite) keiner mehr; im Abgleich jeder, sobald gelesen
+  const erreichbar = (i: number) => !abschluss && (abgleich ? !!stamm : schritte.slice(0, i).every((s) => kannWeiter(s.id)));
   // warum ein Schritt gesperrt ist (als Hinweis an der Schrittleiste)
-  const gesperrtGrund = !modus
-    ? 'Erst ein Projekt wählen'
-    : abschluss
-      ? 'Das Projekt ist angelegt – „Nächstes Projekt“ beginnt von vorn'
-      : !stamm
-        ? 'Die Stammdaten werden gelesen …'
-        : modus === 'neu'
-          ? 'Erst Projektnummer und Kurzname eintragen'
-          : 'Erst die Projektnummer eintragen';
+  const gesperrtGrund = abschluss ? 'Das Projekt ist angelegt – „Nächstes Projekt“ beginnt von vorn' : !stamm ? 'Die Stammdaten werden gelesen …' : 'Erst Projektnummer und Kurzname eintragen';
 
   /** ein Feld der Stammdaten fokussieren (0 = Projektnummer, 1 = Kurzname) */
   const feldFokussieren = (i: number) => bereich.current?.querySelectorAll<HTMLInputElement>('.sd-felder input')[i]?.focus();
   const geheZu = (id: SchrittId) => {
     setSchritt(id);
     setBesucht((b) => (b.has(id) ? b : new Set(b).add(id)));
+  };
+  /** Registerleiste des Abgleichs: ←/→ (ringsum), Pos1/Ende – wählt den Reiter sofort; ein gesperrter bekommt nur den
+   *  Fokus (sein Grund steht im Namen), gewechselt wird nicht */
+  const reiterTasten = (ev: React.KeyboardEvent<HTMLDivElement>) => {
+    const knoepfe = [...ev.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const jetzt = knoepfe.indexOf(document.activeElement as HTMLButtonElement);
+    const von = jetzt >= 0 ? jetzt : index;
+    const n = schritte.length;
+    let ziel: number | null = null;
+    if (ev.key === 'ArrowRight') ziel = (von + 1) % n;
+    else if (ev.key === 'ArrowLeft') ziel = (von - 1 + n) % n;
+    else if (ev.key === 'Home') ziel = 0;
+    else if (ev.key === 'End') ziel = n - 1;
+    if (ziel === null) return;
+    ev.preventDefault();
+    if (erreichbar(ziel)) geheZu(schritte[ziel].id);
+    knoepfe[ziel]?.focus();
   };
   const weiterGehen = () => {
     if (!naechster) return;
@@ -477,13 +453,19 @@ export function AssistentView({
 
   // Fokus nach jedem Schrittwechsel: in den Stammdaten das erste offene Feld, sonst die Überschrift des Schritts
   // (nicht, solange der Assistent ausgeblendet ist – dann beim nächsten Wechsel)
-  const fokusZiel = schritt === 'start' ? null : `${schritt}${abschluss ? ':fertig' : ''}`;
+  const idBasis = useId();
+  const fokusZiel = `${schritt}${abschluss ? ':fertig' : ''}`;
   useEffect(() => {
     if (!fokusZiel) {
       fokusBei.current = null;
       return;
     }
     if (!sichtbar || fokusBei.current === fokusZiel || !bereich.current) return;
+    // Abgleich: Registerleiste – der Fokus bleibt auf dem Reiter
+    if (abgleich) {
+      fokusBei.current = fokusZiel;
+      return;
+    }
     let ziel: HTMLElement | null | undefined;
     if (schritt === 'stammdaten' && !abschluss) {
       const felder = bereich.current.querySelectorAll<HTMLInputElement>('.sd-felder input');
@@ -497,7 +479,7 @@ export function AssistentView({
   });
   // Strg+Enter = „Weiter“ – nach dem Übernehmen des Feldes, in dem der Fokus steht (Enter verlässt das Feld)
   const tasten = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || schritt === 'start') return;
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || abgleich) return;
     e.preventDefault();
     setTimeout(() => weiterKnopf.current?.click(), 0);
   };
@@ -510,7 +492,7 @@ export function AssistentView({
       : modus === 'neu' && desktop && !stammordner
         ? 'Erst den Stammordner für Projekte wählen.'
         : modus === 'neu' && gibtEsSchon
-          ? 'Den Projektordner gibt es schon – das Projekt ergänzen oder Nummer bzw. Kurzname ändern.'
+          ? 'Den Projektordner gibt es schon – das Projekt abgleichen oder Nummer bzw. Kurzname ändern.'
           : !offen.length
             ? abgewaehlt.size
               ? 'Nichts anzulegen – alle neuen Einträge sind abgewählt.'
@@ -525,45 +507,17 @@ export function AssistentView({
 
   /* ---------- Darstellung ---------- */
 
-  const gefiltert = suche.trim() ? projekte.filter((p) => p.toLowerCase().includes(suche.trim().toLowerCase())) : projekte;
-  const entwurfText = [entwurf.nummer, entwurf.kurzname].filter((x) => x.trim()).join(' ');
-
-  // Desktop mit Stammordnern: die gemeinsame Projektübersicht als Startseite
-  if (schritt === 'start' && desktop && allgemein.projekte.length > 0) {
-    return (
-      <Flaeche>
-        <ProjektStart
-          hinweis={fehler || laeuft ? { text: fehler ?? laeuft ?? '', fehler: !!fehler } : undefined}
-          fs={tauriDateisystem}
-          sichtbar={sichtbar}
-          entwurf={entwurfText}
-          onNeu={neuBeginnen}
-          onLeerNeu={() => {
-            neuesProjekt();
-            neuBeginnen();
-          }}
-          onOeffnen={(pfad) => void ordnerLaden(pfad)}
-          onAndererOrdner={() => void ordnerWaehlen()}
-          onEinstellungen={onEinstellungen}
-          onPruefen={onPruefen}
-          onKatasterEinstellungen={onKatasterEinstellungen}
-          onMails={onMails}
-        />
-      </Flaeche>
-    );
-  }
-
-  // Überschrift der Karte: der Schritt – sie bekommt beim Schrittwechsel den Fokus (Hilfsmittel lesen sie vor)
+  // Überschrift der Karte: der Schritt bzw. Reiter – sie bekommt beim Wechsel den Fokus (Hilfsmittel lesen sie vor)
   const schrittTitel =
     schritt === 'ausfuehren'
-      ? modus === 'neu' && abschluss
-        ? desktop
-          ? 'Projekt angelegt'
-          : 'Projekt als ZIP heruntergeladen'
-        : modus === 'ergaenzen'
-          ? 'Ergänzen'
+      ? abgleich
+        ? 'Abgleich'
+        : abschluss
+          ? desktop
+            ? 'Projekt angelegt'
+            : 'Projekt als ZIP heruntergeladen'
           : 'Anlegen'
-      : (SCHRITTE.find((x) => x.id === schritt)?.label ?? 'Projekt');
+      : (schritte.find((x) => x.id === schritt)?.label ?? 'Stammdaten');
 
   return (
     <Flaeche className="po-assistent">
@@ -577,29 +531,53 @@ export function AssistentView({
               {schrittTitel}
             </span>
           }
+          leiste={
+            abgleich ? (
+              // Abgleich: Reiter statt Schritte – frei wählbar, ohne Nummern und Häkchen; Registerleiste mit Pfeiltasten
+              <div className="po-reiter segment" role="tablist" aria-label="Abgleich" onKeyDown={reiterTasten}>
+                {schritte.map((s, i) => (
+                  <button
+                    key={s.id}
+                    id={`${idBasis}-reiter-${s.id}`}
+                    role="tab"
+                    aria-selected={s.id === schritt}
+                    aria-controls={`${idBasis}-inhalt`}
+                    aria-disabled={!erreichbar(i) || undefined}
+                    tabIndex={s.id === schritt ? 0 : -1}
+                    title={!erreichbar(i) ? gesperrtGrund : undefined}
+                    aria-description={!erreichbar(i) ? gesperrtGrund : undefined}
+                    onClick={() => erreichbar(i) && geheZu(s.id)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            ) : undefined
+          }
         >
-          <div className="po-assistent-inhalt" ref={bereich}>
-            <ol className="po-schritte" aria-label="Schritte">
-              {SCHRITTE.map((s, i) => {
-                const aktiv = s.id === schritt;
-                // nach dem Anlegen ist die Schrittleiste nur noch Rückblick
-                const gesperrt = !!abschluss || (!erreichbar(i) && !aktiv);
-                // erledigt: besucht und vollständig – nicht schon, weil der Schritt vor dem aktuellen liegt
-                const erledigt = !aktiv && (abschluss ? true : besucht.has(s.id) && kannWeiter(s.id) && erreichbar(i));
-                const label = s.id === 'ausfuehren' && modus === 'ergaenzen' ? 'Ergänzen' : s.label;
-                return (
-                  <li key={s.id} className={`${aktiv ? 'aktiv' : ''}${erledigt ? ' erledigt' : ''}`} aria-current={aktiv ? 'step' : undefined} title={gesperrt ? gesperrtGrund : undefined}>
-                    <button disabled={gesperrt} onClick={() => geheZu(s.id)} aria-label={erledigt ? `${label} (erledigt)` : undefined}>
-                      <span className="po-schritt-nr" aria-hidden>
-                        {erledigt ? <Symbol name="haken" /> : i + 1}
-                      </span>
-                      {label}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {modus && schritt !== 'start' && !abschluss && (
+          <div className="po-assistent-inhalt" ref={bereich} {...(abgleich ? { id: `${idBasis}-inhalt`, role: 'tabpanel', 'aria-labelledby': `${idBasis}-reiter-${schritt}` } : {})}>
+            {abgleich ? null : (
+              <ol className="po-schritte" aria-label="Schritte">
+                {schritte.map((s, i) => {
+                  const aktiv = s.id === schritt;
+                  // nach dem Anlegen ist die Schrittleiste nur noch Rückblick
+                  const gesperrt = !!abschluss || (!erreichbar(i) && !aktiv);
+                  // erledigt: besucht und vollständig – nicht schon, weil der Schritt vor dem aktuellen liegt
+                  const erledigt = !aktiv && (abschluss ? true : besucht.has(s.id) && kannWeiter(s.id) && erreichbar(i));
+                  return (
+                    <li key={s.id} className={`${aktiv ? 'aktiv' : ''}${erledigt ? ' erledigt' : ''}`} aria-current={aktiv ? 'step' : undefined} title={gesperrt ? gesperrtGrund : undefined}>
+                      <button disabled={gesperrt} onClick={() => geheZu(s.id)} aria-label={erledigt ? `${s.label} (erledigt)` : undefined}>
+                        <span className="po-schritt-nr" aria-hidden>
+                          {erledigt ? <Symbol name="haken" /> : i + 1}
+                        </span>
+                        {s.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {!abschluss && (
               <p className="po-kontext">
                 {modus === 'neu' ? (
                   <>
@@ -616,7 +594,7 @@ export function AssistentView({
                   </>
                 ) : (
                   <>
-                    Ergänzen: <strong>{ordner?.name}</strong>
+                    Abgleich: <strong>{ordner?.name}</strong>
                     {geladen &&
                       (geladen.projektdatei ? (
                         <span title={geladen.projektdatei.pfad}> · Projektdatei vorhanden</span>
@@ -633,72 +611,6 @@ export function AssistentView({
               <p className="meldung fehler" role="alert">
                 {fehler}
               </p>
-            )}
-
-            {schritt === 'start' && (
-              <div className="po-start">
-                <div className="po-karte">
-                  <h3>Neues Projekt anlegen</h3>
-                  <p className="muted small-text">Stammdaten erfassen, Umfang und Vorlagen wählen – dann entsteht der Projektordner mit Projektdatei, Ordnern und Vorlagen.</p>
-                  <div className="button-row">
-                    <button className="primary" onClick={neuBeginnen}>
-                      {entwurf.nummer.trim() || entwurf.kurzname.trim() ? `Weiter mit ${[entwurf.nummer, entwurf.kurzname].filter((x) => x.trim()).join(' ')}` : 'Neues Projekt'}
-                    </button>
-                    {(entwurf.nummer.trim() || entwurf.kurzname.trim()) && (
-                      <button
-                        title="Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen"
-                        onClick={() => {
-                          neuesProjekt();
-                          neuBeginnen();
-                        }}
-                      >
-                        Leer beginnen
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="po-karte">
-                  <h3>Bestehendes Projekt ergänzen</h3>
-                  <p className="muted small-text">
-                    Fehlende Ordner und Vorlagen ergänzen, weitere Leistungsphasen oder Presets aufnehmen, Stammdaten nachtragen. Fehlt die Projektdatei, wird sie angelegt. Vorhandene Dateien bleiben
-                    unverändert; gelöscht wird nichts.
-                  </p>
-                  {desktop && projekte.length > 0 && (
-                    <>
-                      <input
-                        className="po-suche"
-                        value={suche}
-                        placeholder="Projekt suchen …"
-                        aria-label="Projekt suchen"
-                        onChange={(e) => setSuche(e.target.value)}
-                        // Enter öffnet den ersten Treffer
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && gefiltert.length && !laeuft) void ordnerLaden(verbinde(stammordner, gefiltert[0]));
-                        }}
-                      />
-                      <ul className="list po-projektliste">
-                        {gefiltert.slice(0, 200).map((p) => (
-                          <li key={p} title={verbinde(stammordner, p)}>
-                            <button className="po-projekt-knopf" disabled={!!laeuft} onClick={() => void ordnerLaden(verbinde(stammordner, p))}>
-                              {p}
-                            </button>
-                          </li>
-                        ))}
-                        {!gefiltert.length && <li className="muted">Kein Projekt passt zur Suche.</li>}
-                      </ul>
-                    </>
-                  )}
-                  <div className="button-row">
-                    <button disabled={!!laeuft} onClick={() => void ordnerWaehlen()}>
-                      {desktop ? (projekte.length ? 'Anderen Ordner wählen …' : 'Projektordner wählen …') : 'Projektordner einlesen …'}
-                    </button>
-                    {laeuft && <span className="busy">{laeuft}</span>}
-                  </div>
-                  {desktop && !stammordner && (
-                    <p className="muted small-text">Tipp: Unter „Einrichtung“ → „Einstellungen“ den Stammordner der Projekte einstellen – dann stehen sie hier zur Auswahl.</p>
-                  )}
-                </div>
-              </div>
             )}
 
             {schritt === 'stammdaten' && stamm && (
@@ -743,8 +655,8 @@ export function AssistentView({
                 {modus === 'neu' && gibtEsSchon && (
                   <p className="meldung">
                     Den Ordner „{neuerName}“ gibt es im Stammordner schon.{' '}
-                    <button className="small" onClick={() => void ordnerLaden(verbinde(stammordner, neuerName))}>
-                      Dieses Projekt ergänzen
+                    <button className="small" onClick={() => onProjektOeffnen?.(verbinde(stammordner, neuerName), true)}>
+                      Dieses Projekt abgleichen
                     </button>
                   </p>
                 )}
@@ -838,7 +750,12 @@ export function AssistentView({
                       {zurueckZu.oeffnen ? `In ${zurueckZu.name} öffnen` : `Zurück zu ${zurueckZu.name}`}
                     </button>
                   )}
-                  <button className={`small${zurueckZu && desktop ? '' : ' primary'}`} onClick={naechstesProjekt}>
+                  {desktop && abschluss.pfad && onProjektOeffnen && (
+                    <button className={`small${zurueckZu ? '' : ' primary'}`} title="Das neue Projekt in ATLAS öffnen – im Projektbrowser" onClick={() => onProjektOeffnen(abschluss.pfad)}>
+                      Projekt öffnen
+                    </button>
+                  )}
+                  <button className={`small${(zurueckZu || onProjektOeffnen) && desktop ? '' : ' primary'}`} onClick={naechstesProjekt}>
                     Nächstes Projekt
                   </button>
                 </ErgebnisAnzeige>
@@ -927,8 +844,8 @@ export function AssistentView({
                     {modus === 'neu' && gibtEsSchon && (
                       <p className="meldung">
                         Den Ordner „{neuerName}“ gibt es im Stammordner schon – hier entsteht kein zweites Projekt darin.{' '}
-                        <button className="small" onClick={() => void ordnerLaden(verbinde(stammordner, neuerName))}>
-                          Dieses Projekt ergänzen
+                        <button className="small" onClick={() => onProjektOeffnen?.(verbinde(stammordner, neuerName), true)}>
+                          Dieses Projekt abgleichen
                         </button>
                       </p>
                     )}
@@ -957,11 +874,11 @@ export function AssistentView({
             )}
 
             {/* nach dem Anlegen (Abschlussseite) keine Navigation mehr – sie führte in den schon geleerten Entwurf */}
-            {schritt !== 'start' && !abschluss && (
+            {!abschluss && (
               <div className="button-row po-navigation">
                 {voriger && (
                   <button onClick={() => geheZu(voriger.id)}>
-                    <Symbol name="pfeilLinks" /> {voriger.id === 'start' ? 'Anderes Projekt' : voriger.label}
+                    <Symbol name="pfeilLinks" /> {voriger.label}
                   </button>
                 )}
                 {/* Grund, warum es nicht weitergeht – dauerhaft im DOM, damit Hilfsmittel die Meldung ansagen */}
@@ -992,11 +909,12 @@ export function AssistentView({
                     aria-keyshortcuts="Control+Enter"
                     onClick={weiterGehen}
                   >
-                    Weiter: {naechster.id === 'ausfuehren' && modus === 'ergaenzen' ? 'Ergänzen' : naechster.label} <Symbol name="pfeilRechts" />
+                    Weiter: {naechster.label} <Symbol name="pfeilRechts" />
                   </button>
                 )}
                 {/* letzter Schritt: die Hauptaktion steht wie „Weiter“ rechts in der Navigation, mit dem Grund, falls gesperrt */}
-                {schritt === 'ausfuehren' && plan && (
+                {/* im Abgleich auf jedem Reiter: nach dem Nachtragen gleich abgleichen */}
+                {(schritt === 'ausfuehren' || abgleich) && plan && (
                   <>
                     {laeuft ? (
                       <span className="busy">{laeuft}</span>
@@ -1015,7 +933,7 @@ export function AssistentView({
                       aria-describedby={anlegenSperre ? 'po-anlegen-grund' : undefined}
                       onClick={() => void ausfuehrenJetzt()}
                     >
-                      {modus === 'neu' ? (desktop ? 'Projektordner anlegen' : 'Als ZIP herunterladen') : desktop ? 'Projekt ergänzen' : 'Neues als ZIP herunterladen'}
+                      {modus === 'neu' ? (desktop ? 'Projektordner anlegen' : 'Als ZIP herunterladen') : desktop ? 'Abgleichen' : 'Neues als ZIP herunterladen'}
                     </button>
                   </>
                 )}

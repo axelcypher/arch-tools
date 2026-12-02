@@ -41,7 +41,9 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
 
 ## Bedienung
 
-- **Projektwahl** wie in allen Apps (Projektübersicht aus den Stammordnern, zuletzt geöffnet). Gelesen werden
+- **Projektwahl** wie in allen Apps (Projektübersicht aus den Stammordnern, zuletzt geöffnet). In Arkly öffnet auch ein Doppelklick auf eine
+  LV-Datei (`.aslv`, `.oalv`) im Projektbrowser von ATLAS das LV hier: FABRIO öffnet dazu das Projekt (bei
+  ungespeicherten Änderungen mit Rückfrage) und wechselt zum Gewerk; LV-Dateien außerhalb der Gewerkeordner meldet es. Gelesen werden
   nur die Ordnerliste, die Kostenkontrolle und die Projektdatei; LV-Dateien erst beim Öffnen. „Datei → Aktualisieren“
   liest neu ein – und automatisch, wenn das Fenster wieder in den Vordergrund kommt.
 - **Schließen in Arkly** (Fenster, Tab, Andocken, Herauslösen, Update-Neustart): FABRIO übernimmt vorher die gerade

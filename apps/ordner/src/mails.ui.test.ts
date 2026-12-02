@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, Fragment } from 'react';
+import { act, createElement, Fragment, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { testMsg } from '@core/__fixtures__/msg';
@@ -7,7 +7,9 @@ import { createProject } from '@core/model';
 import { RueckfrageHost } from '@core/ui/Rueckfrage';
 import { VORGABE_ALLGEMEIN } from '@core/platform/konfig';
 import { projektdateiAnlegen } from '@core/platform/projektordner';
+import { ladeProjektordner } from './components/AssistentView';
 import { MailView } from './components/MailView';
+import type { GeladenerOrdner } from './projekt';
 import { SpeicherDateisystem } from './dateisystem';
 import { useMails } from './mail/mailStore';
 import { leereStammdaten } from './stammdaten';
@@ -29,6 +31,20 @@ afterEach(() => {
   root = null;
   document.body.innerHTML = '';
 });
+/** wie in ATLAS: das aktive Projekt wird einmal eingelesen, die Mails gelten ihm */
+/** wie ATLAS: nach Umbenennen bzw. Ablegen liest es das aktive Projekt neu ein (gezählt in `geaendert`) */
+let geaendert = 0;
+function MitProjekt({ fs, pfad }: { fs: SpeicherDateisystem; pfad: string }) {
+  const [p, setP] = useState<GeladenerOrdner | null>(null);
+  useEffect(() => {
+    void ladeProjektordner(pfad, fs).then(setP);
+  }, [fs, pfad]);
+  const onGeaendert = () => {
+    geaendert++;
+    void ladeProjektordner(pfad, fs).then(setP);
+  };
+  return p ? createElement(MailView, { fs, projekt: p, onGeaendert }) : null;
+}
 const warten = () =>
   act(async () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -99,7 +115,7 @@ describe('Mails prüfen und benennen', () => {
     document.body.appendChild(host);
     act(() => {
       root = createRoot(host);
-      root.render(createElement(MailView, { fs, start: '/p/BSP Sanierung' }));
+      root.render(createElement(MitProjekt, { fs, pfad: '/p/BSP Sanierung' }));
     });
     await warten();
     expect(host.textContent).toContain('3 Mails, davon 1 nicht nach dem Schema');
@@ -107,7 +123,8 @@ describe('Mails prüfen und benennen', () => {
     const zeileMit = (text: string) => [...host.querySelectorAll('.po-mail')].find((z) => z.textContent?.includes(text))!;
     const zeile = () => zeileMit('Max.Muster@');
     expect(zeile().textContent).toContain('Name ist eine E-Mail-Adresse – nur der Nachname');
-    expect(zeile().querySelector('.po-mail-ordner')!.textContent).toBe('04 Schriftverkehr/Bauherr');
+    // nach Ordnern gruppiert: die Mail steht unter ihrem Ordner
+    expect(zeile().closest('.po-mail-gruppe')!.querySelector('h3')!.textContent).toContain('04 Schriftverkehr › Bauherr');
     // ohne eigene Domain: Richtung aus dem bisherigen Namen, Absender der Nachricht – und der Vorschlag der Domain
     expect(host.querySelector('.meldung:not(.ok):not(.warnung):not(.fehler)')!.textContent).toContain('architekten-beispiel.example');
     act(() => knopf(host, 'Übernehmen').click());
@@ -123,8 +140,11 @@ describe('Mails prüfen und benennen', () => {
     expect(zeile().querySelector('.po-mail-neu')!.textContent).toContain('BSP von Muster 261110 Raumaufteilung.msg');
     // Vorschau der Mail
     expect(zeile().querySelector('.po-mail-vorschau')!.textContent).toContain('Von: Muster, Max');
+    geaendert = 0;
     await act(async () => knopf(zeile(), 'Umbenennen').click());
     await warten();
+    // ATLAS liest das Projekt neu ein – die Zeilen samt Rückmeldung bleiben stehen
+    expect(geaendert).toBe(1);
     const pfade = [...fs.eintraege.keys()].filter((p) => p.endsWith('.msg'));
     expect(pfade).toContain('/p/BSP Sanierung/04 Schriftverkehr/Bauherr/BSP von Muster 261110 Raumaufteilung.msg');
     expect(pfade.some((p) => p.includes('Max.Muster@'))).toBe(false);
@@ -153,7 +173,7 @@ describe('Mails prüfen und benennen', () => {
     document.body.appendChild(host);
     act(() => {
       root = createRoot(host);
-      root.render(createElement(MailView, { fs, start: '/p/BSP Sanierung' }));
+      root.render(createElement(MitProjekt, { fs, pfad: '/p/BSP Sanierung' }));
     });
     await warten();
     await act(async () => knopf(host, 'Auch korrekt benannte prüfen').click());
@@ -236,14 +256,18 @@ const schranke = () => {
   return { p, auf };
 };
 function zeigen(fs: SpeicherDateisystem, start?: string) {
+  aktuelleFs = fs;
   const host = document.createElement('div');
   document.body.appendChild(host);
   act(() => {
     root = createRoot(host);
-    root.render(createElement(Fragment, null, createElement(MailView, { fs, start: start ?? '/p/BSP Sanierung' }), createElement(RueckfrageHost)));
+    root.render(createElement(Fragment, null, createElement(MitProjekt, { fs, pfad: start ?? '/p/BSP Sanierung' }), createElement(RueckfrageHost)));
   });
   return host;
 }
+let aktuelleFs: SpeicherDateisystem | null = null;
+/** anderes Projekt in ATLAS öffnen (das aktive wechselt) */
+const projektWechseln = (pfad: string) => act(() => root!.render(createElement(Fragment, null, createElement(MitProjekt, { fs: aktuelleFs!, pfad }), createElement(RueckfrageHost))));
 const fallenLassen = async (host: Element, dateien: File[]) => {
   const fallen = new Event('drop', { bubbles: true, cancelable: true });
   Object.defineProperty(fallen, 'dataTransfer', { value: { dropEffect: 'copy', files: dateien } });
@@ -315,28 +339,17 @@ describe('Mails ablegen: Doppelte und Lesefehler', () => {
 });
 
 describe('Mails: Bedienung per Tastatur', () => {
-  it('Projektliste aus Knöpfen mit aria-current, Pfeiltasten, Enter aus der Suche; „wählen …“ ist ein Knopf', async () => {
+  it('aktives Projekt ohne erneute Wahl: keine Projektliste, kein „Ordner wählen“; „wählen …“ ist ein Knopf', async () => {
     const fs = await projekt();
     await fs.ordnerAnlegen('/p', 'BSP Zweites/Post');
-    const host = zeigen(fs, null as unknown as string);
+    const host = zeigen(fs);
     await warten();
-    // im Browser „einlesen“ – „Anderen Ordner wählen …“ erst mit einem Projekt (Desktop)
+    // das Projekt ist in ATLAS schon gewählt – keine zweite Projektwahl
+    expect(host.querySelector('.po-projektliste')).toBeNull();
+    expect(host.querySelector('input.po-suche')).toBeNull();
     expect(knopf(host, 'Anderen Ordner')).toBeUndefined();
-    const knoepfe = () => [...host.querySelectorAll<HTMLButtonElement>('.po-projektliste button.po-projekt-knopf')];
-    expect(knoepfe().map((b) => b.textContent)).toEqual(['BSP Sanierung', 'BSP Zweites']);
-    const suche = host.querySelector('input.po-suche') as HTMLInputElement;
-    act(() => suche.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
-    expect(document.activeElement).toBe(knoepfe()[0]);
-    act(() => knoepfe()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
-    expect(document.activeElement).toBe(knoepfe()[1]);
-    act(() => knoepfe()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
-    act(() => knoepfe()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
-    expect(document.activeElement).toBe(suche);
-    eintippen(suche, 'Sanierung');
-    await act(async () => void suche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-    await warten();
+    expect(knopf(host, 'Projektordner wählen')).toBeUndefined();
     expect(host.querySelector('.po-mails .karte-kopf h2')!.textContent).toBe('BSP Sanierung');
-    expect(knoepfe()[0].getAttribute('aria-current')).toBe('true');
     // Datei-Auswahl: ein echter Knopf öffnet das versteckte Dateifeld
     const feld = host.querySelector('.po-ablage input[type="file"]') as HTMLInputElement;
     let geoeffnet = 0;
@@ -395,8 +408,8 @@ describe('Mails: kein Rennen beim Einlesen', () => {
     await warten();
     expect(host.textContent).toContain('Mails werden gelesen');
     // zu B wechseln, B liest fertig – dann wird A freigegeben
-    const b = [...host.querySelectorAll<HTMLButtonElement>('button.po-projekt-knopf')].find((x) => x.textContent === 'BBB Haus')!;
-    await act(async () => b.click());
+    // in ATLAS ein anderes Projekt öffnen
+    projektWechseln('/p/BBB Haus');
     await warten();
     expect(host.querySelector('.po-mail-neu')!.textContent).toContain('BBB von BBB 261102 Betreff BBB.msg');
     s.auf();
