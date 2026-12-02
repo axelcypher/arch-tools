@@ -15,6 +15,7 @@ import { AssistentView, ladeProjektordner } from './components/AssistentView';
 import { ProjektBrowser } from './components/ProjektBrowser';
 import { ProjektStart } from './components/ProjektStart';
 import type { CsvAusgabe } from './components/PruefView';
+import type { SammelZeile } from './sammel';
 import { PruefView } from './components/PruefView';
 import { StrukturView } from './components/StrukturView';
 import { VorlagenView } from './components/VorlagenView';
@@ -71,6 +72,8 @@ export function App() {
   const [abgleichNr, setAbgleichNr] = useState(0);
   /** Bericht aus „Ordner prüfen“, der sich als CSV ausgeben lässt (für „Datei → Exportieren“) */
   const [csv, setCsv] = useState<CsvAusgabe | null>(null);
+  /** „Alle Projekte prüfen“: die Übersicht bleibt, wenn man daraus ein Projekt öffnet */
+  const [uebersicht, setUebersicht] = useState<SammelZeile[] | null>(null);
   // „Neues Projekt anlegen“ aus einer anderen App (Rahmen-App): Assistent für ein neues Projekt
   const [auftrag, setAuftrag] = useState<(Auftrag & { nr: number }) | null>(null);
   /** was im Assistenten bzw. im Abgleich noch nicht angelegt ist (melden die beiden) – vor einem Neustart fragen */
@@ -274,6 +277,15 @@ export function App() {
       aktion: () => setAnsicht(a.id),
     }));
 
+  /** Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen (erst Rückfrage, wenn im Assistenten etwas offen ist) */
+  const leerNeu = () =>
+    nachRueckfrage('neu', () => {
+      useOrdner.getState().neuesProjekt();
+      setAuftrag(null);
+      setNeustart((n) => n + 1);
+      setAnsicht('neu');
+    });
+
   // „Datei → Exportieren“: die Ausgaben in eine Datei – in ATLAS der Bericht aus „Ordner prüfen“ als CSV
   // eigenes Untermenü statt exportUntermenue aus core: ATLAS bietet weder Excel noch PDF, nur den Prüfbericht als CSV
   const dateiPunkte = (): MenuePunkt[] => [
@@ -385,7 +397,7 @@ export function App() {
       )}
       {/* jede Ansicht bringt ihre Fläche mit Karten mit; das <main> ist darin die Hauptkarte */}
       {/* Startseite, Assistent und Abgleich bleiben beim Wechsel der Ansicht eingehängt (nur ausgeblendet): Liste, Schritt und Eingaben bleiben erhalten */}
-      <div className="po-assistent-huelle" hidden={ansicht !== 'start'}>
+      <div className="po-assistent-huelle" data-ansicht="start" hidden={ansicht !== 'start'}>
         {desktop && allgemein.projekte.length > 0 ? (
           <Flaeche>
             <ProjektStart
@@ -394,14 +406,7 @@ export function App() {
               sichtbar={ansicht === 'start'}
               entwurf={entwurfText}
               onNeu={() => setAnsicht('neu')}
-              onLeerNeu={() =>
-                nachRueckfrage('neu', () => {
-                  useOrdner.getState().neuesProjekt();
-                  setAuftrag(null);
-                  setNeustart((n) => n + 1);
-                  setAnsicht('neu');
-                })
-              }
+              onLeerNeu={leerNeu}
               onOeffnen={(pfad) => projektOeffnen(pfad)}
               onAbgleich={(pfad) => projektOeffnen(pfad, 'abgleich')}
               onAndererOrdner={() => void andererOrdner()}
@@ -418,12 +423,13 @@ export function App() {
             liest={liest}
             fehler={startFehler}
             onNeu={() => setAnsicht('neu')}
+            onLeerNeu={leerNeu}
             onWaehlen={() => void andererOrdner()}
             onEinstellungen={() => einstellungenOeffnen('pfade', 'projekt.stammordner')}
           />
         )}
       </div>
-      <div className="po-assistent-huelle" hidden={ansicht !== 'neu'}>
+      <div className="po-assistent-huelle" data-ansicht="neu" hidden={ansicht !== 'neu'}>
         <AssistentView
           key={`neu-${neustart}-${auftrag?.nr ?? 0}`}
           sichtbar={ansicht === 'neu'}
@@ -436,7 +442,7 @@ export function App() {
         />
       </div>
       {projekt && (
-        <div className="po-assistent-huelle" hidden={ansicht !== 'abgleich'}>
+        <div className="po-assistent-huelle" data-ansicht="abgleich" hidden={ansicht !== 'abgleich'}>
           <AssistentView
             key={`abgleich-${projekt.pfad}-${projekt.name}-${abgleichNr}`}
             sichtbar={ansicht === 'abgleich'}
@@ -459,6 +465,8 @@ export function App() {
           onAbgleich={() => setAnsicht('abgleich')}
           onOeffnen={(pfad) => projektOeffnen(pfad, 'pruefen')}
           onGeaendert={projektNeuLesen}
+          uebersicht={uebersicht}
+          onUebersicht={setUebersicht}
         />
       )}
       {ansicht === 'vorlagen' && <VorlagenView />}
@@ -477,6 +485,7 @@ function StartKarten({
   liest,
   fehler,
   onNeu,
+  onLeerNeu,
   onWaehlen,
   onEinstellungen,
 }: {
@@ -485,6 +494,7 @@ function StartKarten({
   liest: string | null;
   fehler: string | null;
   onNeu: () => void;
+  onLeerNeu: () => void;
   onWaehlen: () => void;
   onEinstellungen: () => void;
 }) {
@@ -504,6 +514,11 @@ function StartKarten({
               <button className="primary" onClick={onNeu}>
                 {entwurf ? `Weiter mit ${entwurf}` : 'Neues Projekt'}
               </button>
+              {entwurf && (
+                <button title="Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen" onClick={onLeerNeu}>
+                  Leer beginnen
+                </button>
+              )}
             </div>
           </div>
           <div className="po-karte">

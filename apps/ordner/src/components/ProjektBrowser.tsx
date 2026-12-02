@@ -350,7 +350,7 @@ export function ProjektBrowser({
               <span className="busy">Projektordner wird gelesen …</span>
             ) : (
               <span>
-                {anzahl.ordner} {anzahl.ordner === 1 ? 'Ordner' : 'Ordner'}, {anzahl.dateien} {anzahl.dateien === 1 ? 'Datei' : 'Dateien'}
+                {anzahl.ordner} Ordner, {anzahl.dateien} {anzahl.dateien === 1 ? 'Datei' : 'Dateien'}
                 {roh.length > MAX_TREFFER && ` – die ersten ${MAX_TREFFER} gezeigt, bitte die Suche eingrenzen`}
                 {gewaehlt && !gewaehlt.ordner && ` · ${gewaehlt.name}, ${groesseText(gewaehlt)}`}
               </span>

@@ -10,7 +10,7 @@ import { useAtlasEntwurf } from './components/AtlasEinstellungen';
 import { useMails } from './mail/mailStore';
 import { getEntries } from '@core/platform/log';
 import { App } from './App';
-import { AssistentView } from './components/AssistentView';
+import { AssistentView, ladeProjektordner } from './components/AssistentView';
 import { PruefView } from './components/PruefView';
 import { SpeicherDateisystem } from './dateisystem';
 import { ausfuehren, planen } from './plan';
@@ -96,24 +96,41 @@ const warten = () =>
     await new Promise((r) => setTimeout(r, 0));
   });
 const weiter = (host: Element) => act(() => knopf(host, 'Weiter:').click());
+/** Assistent für ein neues Projekt (in der App neben Startseite und Abgleich eingehängt) */
+const neu = (host: Element) => host.querySelector('[data-ansicht="neu"]')!;
 
 describe('ATLAS (Projektordner)', () => {
-  it('„Projekte“ in der Titelleiste wie in den anderen Apps: führt zur Startseite des Assistenten (Q-5, P-13)', () => {
+  it('„Projekte“ in der Titelleiste wie in den anderen Apps: führt zur Startseite; im Kopf steht das Projekt (Q-5, P-13)', () => {
     const host = render();
-    act(() => knopf(host, 'Ordner prüfen').click());
+    const start = () => host.querySelector<HTMLElement>('[data-ansicht="start"]')!;
+    const kopf = () => host.querySelector('.titlebar-project')?.textContent;
+    expect(start().hidden).toBe(false);
+    expect(kopf()).toBe('');
+    act(() => knopf(host, 'Neues Projekt').click());
+    expect(start().hidden).toBe(true);
+    // im Assistenten steht „Neues Projekt“ im Kopf statt nur des App-Namens
+    expect(kopf()).toBe('Neues Projekt');
     const projekte = host.querySelector<HTMLButtonElement>('.titlebar-projekte')!;
     expect(projekte.textContent).toBe('Projekte');
     act(() => projekte.click());
-    expect(knopf(host, 'Assistent').className).toContain('active');
+    expect(start().hidden).toBe(false);
+    expect(knopf(host, 'Neues Projekt').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('Werkzeugleiste: Assistent, „Ordner prüfen“ und Mails sichtbar, die Einrichtung im Menü – mit der aktiven Ansicht im Namen', () => {
+  it('Werkzeugleiste: Neues Projekt, die Ansichten des Projekts (ohne Projekt gesperrt), die Einrichtung im Menü – mit der aktiven Ansicht im Namen', () => {
     const host = render();
     const leiste = host.querySelector('.toolbar.werkzeugleiste[aria-label="Ansichten"]')!;
     expect(leiste).not.toBeNull();
     const sichtbar = [...leiste.querySelectorAll(':scope > [data-eintrag] button')].map((b) => b.textContent?.trim());
     // links „Datei“ („Exportieren ▸“ und „Einstellungen …“)
-    expect(sichtbar).toEqual(['Datei', 'Assistent', 'Ordner prüfen', 'Mails', 'Einrichtung']);
+    expect(sichtbar).toEqual(['Datei', 'Neues Projekt', 'Projektbrowser', 'Abgleich', 'Ordner prüfen', 'Mails', 'Einrichtung']);
+    // ohne aktives Projekt gesperrt, der Grund im Tooltip – kein zweites Fragen nach dem Projekt
+    for (const name of ['Projektbrowser', 'Abgleich', 'Ordner prüfen', 'Mails']) {
+      expect(knopf(host, name).getAttribute('aria-disabled')).toBe('true');
+      expect(knopf(host, name).title).toBe(`${name}: erst ein Projekt öffnen`);
+    }
+    act(() => knopf(host, 'Mails').click());
+    expect(knopf(host, 'Mails').getAttribute('aria-pressed')).toBe('false');
     const menueKnopf = () => knopf(host, 'Einrichtung');
     expect(menueKnopf().className).not.toContain('active');
     expect(menueKnopf().getAttribute('aria-label')).toBe('Einrichtung');
@@ -130,7 +147,7 @@ describe('ATLAS (Projektordner)', () => {
     expect(menueKnopf().textContent?.trim()).toBe('Einrichtung: Vorlagen');
     expect(menueKnopf().getAttribute('aria-label')).toBe('Einrichtung: Vorlagen');
     expect(menueKnopf().title).toBe('Einrichtung: Vorlagen');
-    expect(knopf(host, 'Assistent').getAttribute('aria-pressed')).toBe('false');
+    expect(knopf(host, 'Neues Projekt').getAttribute('aria-pressed')).toBe('false');
     act(() => menueKnopf().click());
     expect(
       punkte()
@@ -139,7 +156,7 @@ describe('ATLAS (Projektordner)', () => {
     ).toBe('true');
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     // zurück zu einer sichtbaren Ansicht: Menüknopf wieder neutral
-    act(() => knopf(host, 'Mails').click());
+    act(() => knopf(host, 'Neues Projekt').click());
     expect(menueKnopf().className).not.toContain('active');
     expect(menueKnopf().textContent?.trim()).toBe('Einrichtung');
   });
@@ -174,7 +191,7 @@ describe('ATLAS (Projektordner)', () => {
   it('Assistent: neues Projekt Schritt für Schritt – Stammdaten, Umfang, Vorlagen, Anlegen', async () => {
     const host = render();
     expect(host.textContent).toContain('Neues Projekt anlegen');
-    expect(host.textContent).toContain('Bestehendes Projekt ergänzen');
+    expect(host.textContent).toContain('Bestehendes Projekt öffnen');
     act(() => knopf(host, 'Neues Projekt').click());
 
     // Stammdaten (P-08): frisch geöffnet keine Fehlerkästen, Pflichtfelder markiert
@@ -183,12 +200,12 @@ describe('ATLAS (Projektordner)', () => {
     expect(feld(host, 'Projektnummer').required).toBe(true);
     expect(feld(host, 'Kurzname').required).toBe(true);
     // aktiver Schritt für Hilfsmittel gekennzeichnet (P-12)
-    expect([...host.querySelectorAll('.po-schritte li[aria-current="step"]')].map((l) => l.textContent)).toEqual(['2Stammdaten']);
+    expect([...host.querySelectorAll('.po-schritte li[aria-current="step"]')].map((l) => l.textContent)).toEqual(['1Stammdaten']);
     // „Weiter“ ohne Nummer und Kurzname: bleibt stehen und nennt den Grund sichtbar, Meldungen an den Feldern
     weiter(host);
     expect(host.querySelector('.po-weiter-grund')?.textContent).toBe('Noch offen: Projektnummer, Kurzname');
     expect(feld(host, 'Projektnummer').closest('label')!.querySelector('.feld-meldung')!.textContent).toBe('Angabe fehlt.');
-    expect(host.querySelector('h2')?.textContent).toBe('Stammdaten');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
     // Kurzname: Hinweis zu unzulässigen Zeichen schon beim Tippen, Ordnername direkt darunter
     eingabe(feld(host, 'Kurzname'), 'EFH Müller/Weg: 3?');
     expect(feld(host, 'Kurzname').closest('label')!.querySelector('.feld-meldung')!.textContent).toContain('/ : ? werden im Ordnernamen entfernt');
@@ -206,13 +223,13 @@ describe('ATLAS (Projektordner)', () => {
 
     // Grundstück: Bebauungsplan bleibt erhalten
     weiter(host);
-    expect(host.querySelector('h2')?.textContent).toBe('Grundstück');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Grundstück');
     eingabe(feld(host, 'Flurstück'), '17/3');
     eingabe(feld(host, 'Bebauungsplan Nr.'), '112');
     expect(useOrdner.getState().stamm).toMatchObject({ grundstueck: { flurstueck: '17/3' }, bebauungsplan: { nummer: '112' } });
     // Bauherr
     weiter(host);
-    expect(host.querySelector('h2')?.textContent).toBe('Bauherr');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Bauherr');
     eingabe(feld(host, 'Name bzw. Firma'), 'Familie Beispiel');
     expect(useOrdner.getState().stamm).toMatchObject({ nummer: '2026-014', kurzname: 'EFH Musterweg', bauherr: { name: 'Familie Beispiel' } });
 
@@ -230,7 +247,7 @@ describe('ATLAS (Projektordner)', () => {
 
     // Beteiligte: eigener Schritt, typische Rollen mit einem Klick
     weiter(host);
-    expect(host.querySelector('h2')?.textContent).toBe('Beteiligte');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Beteiligte');
     act(() => knopf(host, 'Beteiligten hinzufügen').click());
     eingabe(host.querySelector('.sd-beteiligte input') as HTMLInputElement, 'Tragwerk');
     expect(useOrdner.getState().stamm.beteiligte).toEqual([{ rolle: 'Tragwerk', name: '', kontakt: '' }]);
@@ -241,7 +258,7 @@ describe('ATLAS (Projektordner)', () => {
     // Vorlagen: Standard-Preset vorausgewählt – mit Strg+Enter in einem Feld (P-12)
     act(() => host.querySelector('.sd-beteiligte input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
     await warten();
-    expect(host.querySelector('h2')?.textContent).toBe('Vorlagen');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Vorlagen');
     expect((host.querySelector('.po-presetwahl input') as HTMLInputElement).checked).toBe(true);
 
     // Anlegen: Zusammenfassung mit Sprung zurück, Projektdatei statt projekt.json, Ordner nach Leistungsphasen
@@ -260,25 +277,27 @@ describe('ATLAS (Projektordner)', () => {
     expect(host.textContent).toContain('gehören zu nicht beauftragten Leistungsphasen');
     expect(knopf(host, 'Als ZIP herunterladen').disabled).toBe(false);
     // Texte passend zur Lage (PB-05): Singular, kein Satz zur Sicherung beim neuen Projekt, Ausgabe im Browser erklärt
-    expect(host.querySelector('h3')?.textContent).toMatch(/– \d+ Ordner und 1 Datei neu$/);
+    expect(neu(host).querySelector('h3')?.textContent).toMatch(/– \d+ Ordner und 1 Datei neu$/);
     expect(host.textContent).toContain('Die Projektdatei wird neu angelegt.');
     expect(host.textContent).not.toContain('vorher gesichert');
     expect(host.textContent).not.toContain('Stammordner für Projekte');
     expect(host.textContent).toContain('ZIP-Datei zum Herunterladen');
 
     // zurück zu den Stammdaten über die Schrittleiste (besucht und vollständig: Häkchen), dann „Leer beginnen“ auf der Startseite
-    const stammdaten = knopf(host, 'Stammdaten');
+    const stammdaten = knopf(neu(host), 'Stammdaten');
     expect(stammdaten.getAttribute('aria-label')).toBe('Stammdaten (erledigt)');
     expect(stammdaten.querySelector('.po-schritt-nr svg.symbol')).not.toBeNull();
     act(() => stammdaten.click());
-    const zurueck = knopf(host, 'Anderes Projekt');
-    expect(zurueck.querySelector('svg.symbol')).not.toBeNull();
-    act(() => zurueck.click());
-    expect(knopf(host, 'Leer beginnen').title).toContain('Entwurf verwerfen');
-    act(() => knopf(host, 'Leer beginnen').click());
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
+    act(() => host.querySelector<HTMLButtonElement>('.titlebar-projekte')!.click());
+    const start = host.querySelector('[data-ansicht="start"]')!;
+    expect(knopf(start, 'Weiter mit 2026-014').className).toContain('primary');
+    expect(knopf(start, 'Leer beginnen').title).toContain('Entwurf verwerfen');
+    act(() => knopf(start, 'Leer beginnen').click());
     expect(useOrdner.getState().stamm).toMatchObject({ nummer: '', beteiligte: [], bearbeiter: 'TP' });
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
     // ohne Stammdaten sind die späteren Schritte gesperrt
-    expect(knopf(host, '8Anlegen').disabled).toBe(true);
+    expect(knopf(neu(host), '7Anlegen').disabled).toBe(true);
   });
 
   it('Einstellungen: Seite ATLAS im zentralen Dialog – Verweis auf „Pfade und Benennung“, eigene Domains gelten mit „Übernehmen“', async () => {
@@ -801,11 +820,10 @@ describe('ATLAS (Projektordner)', () => {
     expect(useOrdner.getState().struktur.presets[1].eintraege[1].lph).toEqual([6, 7]);
 
     // im Assistenten wählen: „Alle Vorlagen“ ist Standard, aber wegen des anders gegliederten Vorlagenordners nicht vorausgewählt
-    act(() => knopf(host, 'Assistent').click());
     act(() => knopf(host, 'Neues Projekt').click());
     eingabe(feld(host, 'Projektnummer'), '2026-014');
     eingabe(feld(host, 'Kurzname'), 'Haus');
-    act(() => knopf(host, '7Vorlagen').click());
+    act(() => knopf(host, '6Vorlagen').click());
     const wahl = (name: string) => [...host.querySelectorAll('.po-presetwahl label')].find((l) => l.textContent?.startsWith(name))!.querySelector('input') as HTMLInputElement;
     expect(wahl('Alle Vorlagen').checked).toBe(false);
     expect(host.querySelector('.po-nicht-automatisch')?.textContent).toContain('„Alle Vorlagen“ ist nicht vorausgewählt');
@@ -833,7 +851,7 @@ describe('ATLAS (Projektordner)', () => {
     expect(useOrdner.getState().struktur.presets.map((p) => p.name)).toEqual(['Alle Vorlagen']);
   });
 
-  it('Assistent: bestehendes Projekt ergänzen – Stammdaten aus der Projektdatei, nur was sich ändert', async () => {
+  it('Abgleich: bestehendes Projekt – Stammdaten aus der Projektdatei, nur was sich ändert', async () => {
     const vorlagen = [{ pfad: '00 Projekt/Notiz.txt', lies: async () => strToU8('{{projekt.nummer}}') }];
     const fs = new SpeicherDateisystem();
     const stamm = { ...leereStammdaten(), nummer: '2025-007', kurzname: 'Kita', leistungsphasen: [1, 2, 3] };
@@ -841,10 +859,13 @@ describe('ATLAS (Projektordner)', () => {
     const basis = '/p/2025-007 Kita';
     useOrdner.setState({ vorlagen, vorlagenName: 'Vorlagen' });
     const ordner = { pfad: '', name: '2025-007 Kita', eintraege: await fs.liste(basis, 12), lies: (p: string) => fs.lies(basis, p) };
-    const host = render(createElement(AssistentView, { start: ordner }));
+    const host = render(createElement(AssistentView, { abgleich: ordner }));
     await warten();
     expect(host.querySelector('.po-kontext')?.textContent).toContain('Projektdatei vorhanden');
     expect(host.querySelector('.po-kontext span')?.getAttribute('title')).toBe('03 Berechnungen/Flächen/2025-007 Kita.oap');
+    // Abgleich: Reiter statt Schrittfolge, ohne „Weiter“ – jeder Reiter ist frei erreichbar
+    expect(knopf(host, 'Weiter:')).toBeUndefined();
+    act(() => knopf(host, 'Stammdaten').click());
     expect(feld(host, 'Projektnummer').value).toBe('2025-007');
     expect(feld(host, 'Kurzname').value).toBe('Kita');
     // beim Ergänzen wird der Ordner nicht umbenannt (PB-05)
@@ -854,14 +875,12 @@ describe('ATLAS (Projektordner)', () => {
     eingabe(feld(host, 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
     expect(useOrdner.getState().stamm.nummer).toBe('');
 
-    act(() => knopf(host, '5Umfang').click());
+    act(() => knopf(host, 'Umfang').click());
     const lph = [...host.querySelectorAll('.sd-lph input')] as HTMLInputElement[];
     expect(lph.map((x) => x.checked)).toEqual([true, true, true, false, false, false, false, false, false]);
     act(() => lph[3].click());
-    weiter(host);
-    weiter(host);
-    weiter(host);
-    expect(knopf(host, '8Ergänzen')).toBeTruthy();
+    act(() => knopf(host, 'Übersicht').click());
+    expect(host.querySelector('.po-reiter button[aria-pressed="true"]')?.textContent).toBe('Übersicht');
     expect(host.querySelector('.po-steckbrief')?.textContent).toContain('Neubau Kita am Park');
     // nur zeigen, was sich ändert: Vorlage, Genehmigungsordner, Projektdatei wird ergänzt
     expect(zeilen(host)).toContain('00 Projekt/2025-007 Notiz.txt');
@@ -878,12 +897,13 @@ describe('ATLAS (Projektordner)', () => {
     const fs = new SpeicherDateisystem();
     await fs.ordnerAnlegen('/p', '2019-003 Altbau/Pläne');
     const ordner = { pfad: '', name: '2019-003 Altbau', eintraege: await fs.liste('/p/2019-003 Altbau', 12), lies: (p: string) => fs.lies('/p/2019-003 Altbau', p) };
-    const host = render(createElement(AssistentView, { start: ordner }));
+    const host = render(createElement(AssistentView, { abgleich: ordner }));
     await warten();
+    act(() => knopf(host, 'Stammdaten').click());
     expect(host.textContent).toContain('In diesem Ordner liegt noch keine Projektdatei (.oap)');
     expect(feld(host, 'Projektnummer').value).toBe('2019-003');
     expect(feld(host, 'Kurzname').value).toBe('Altbau');
-    act(() => knopf(host, '8Ergänzen').click());
+    act(() => knopf(host, 'Übersicht').click());
     expect(zeilen(host)).toContain('03 Berechnungen/Flächen/2019-003 Altbau.oap');
     const oap = [...host.querySelectorAll('.po-plan tr')].find((z) => z.querySelector('td')!.getAttribute('title') === '03 Berechnungen/Flächen/2019-003 Altbau.oap')!;
     expect(oap.querySelector('.po-status')?.textContent).toBe('neu');
@@ -903,8 +923,9 @@ describe('ATLAS (Projektordner)', () => {
     await fs.ordnerAnlegen('/p', '2019-003 Altbau/Pläne');
     await fs.dateiAnlegen('/p/2019-003 Altbau', 'projekt.json', new TextEncoder().encode('{kaputt'));
     const ordner = { pfad: '', name: '2019-003 Altbau', eintraege: await fs.liste('/p/2019-003 Altbau', 12), lies: (p: string) => fs.lies('/p/2019-003 Altbau', p) };
-    const host = render(createElement(AssistentView, { start: ordner }));
+    const host = render(createElement(AssistentView, { abgleich: ordner }));
     await warten();
+    act(() => knopf(host, 'Stammdaten').click());
     expect(host.textContent).toContain('Die alte projekt.json im Ordner ist nicht lesbar');
   });
 
@@ -933,7 +954,7 @@ describe('ATLAS (Projektordner)', () => {
     useOrdner.setState({ stamm: { ...leereStammdaten(), nummer: '2026-020', kurzname: 'Haus am See', bearbeiter: 'TP' } });
     const host = render();
     act(() => knopf(host, 'Weiter mit 2026-020').click());
-    act(() => knopf(host, '8Anlegen').click());
+    act(() => knopf(host, '7Anlegen').click());
     await act(async () => knopf(host, 'Als ZIP herunterladen').click());
     await warten();
     // Entwurf geleert (Bearbeitung bleibt), Abschlussseite nennt den Ordner, kein ZIP-Knopf mehr als Hauptaktion
@@ -945,21 +966,23 @@ describe('ATLAS (Projektordner)', () => {
     // Rückgängig: der Entwurf ist wieder da
     act(() => knopf(host, 'Rückgängig').click());
     expect(useOrdner.getState().stamm).toMatchObject({ nummer: '2026-020', kurzname: 'Haus am See' });
+    // „Nächstes Projekt“: der Assistent beginnt wieder bei den Stammdaten
     act(() => knopf(host, 'Nächstes Projekt').click());
-    expect(host.textContent).toContain('Neues Projekt anlegen');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
   });
 
-  it('Ordner prüfen: Projektliste der Stammordner – Klick prüft; alle Projekte mit Übersicht; Befunde nach Schwere (P-10)', async () => {
+  it('Ordner prüfen: prüft das aktive Projekt ohne erneute Wahl; alle Projekte mit Übersicht; Befunde nach Schwere (P-10)', async () => {
     const fs = new SpeicherDateisystem();
     await ausfuehren(fs, 'P:/Projekte', planen({ ...leereStammdaten(), nummer: '2026-014', kurzname: 'EFH', leistungsphasen: [1, 2] }, STANDARD, [], [], new Date(2026, 9, 1)));
     await fs.ordnerAnlegen('P:/Projekte', '2019-003 Altbau/Sonstiges');
     useOrdner.setState({ allgemein: { ...VORGABE_ALLGEMEIN, projekte: ['P:/Projekte'] } });
-    const host = render(createElement(PruefView, { fs, onErgaenzen: () => {} }));
+    const projekt = await ladeProjektordner('P:/Projekte/2019-003 Altbau', fs);
+    const host = render(createElement(PruefView, { fs, projekt, onAbgleich: () => {} }));
     await warten();
     await warten();
-    const projekt = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('.po-projektliste button')].find((b) => b.textContent === name)!;
-    await act(async () => projekt('2019-003 Altbau').click());
-    await warten();
+    // keine Projektliste, kein Wählen: der Bericht des aktiven Projekts steht gleich da
+    expect(host.querySelector('.po-projektliste')).toBeNull();
+    expect(host.textContent).toContain('es verschiebt, benennt und löscht nichts');
     expect(host.querySelector('h3')?.textContent).toContain('2019-003 Altbau');
     // nach Schwere: Abweichungen vor Hinweisen
     const arten = [...host.querySelectorAll('.po-befunde .po-befund-art')].map((h) => h.textContent);
@@ -967,20 +990,12 @@ describe('ATLAS (Projektordner)', () => {
     expect(arten.indexOf('Hinweis')).toBeGreaterThan(0);
     // Hinweis als Marke .info wie in der Projektübersicht
     expect(host.querySelectorAll('.po-befunde .po-befund-art')[arten.indexOf('Hinweis')].classList.contains('info')).toBe(true);
-    act(() => knopf(host, 'Zur Projektliste').click());
     await act(async () => knopf(host, 'Alle Projekte prüfen').click());
     await warten();
     const zeilen = [...host.querySelectorAll('.po-sammel tbody tr')].map((z) => [...z.querySelectorAll('td')].map((t) => t.textContent));
     expect(zeilen).toHaveLength(2);
     expect(zeilen.find((z) => z[0] === '2026-014 EFH')![2]).toBe('ja');
     expect(zeilen.find((z) => z[0] === '2019-003 Altbau')![2]).toBe('nein');
-  });
-
-  it('Ordner prüfen: Einstieg erklärt, dass nichts verändert wird', () => {
-    const host = render();
-    act(() => knopf(host, 'Ordner prüfen').click());
-    expect(host.textContent).toContain('es verschiebt, benennt und löscht nichts');
-    expect(knopf(host, 'Projektordner wählen')).toBeTruthy();
   });
 });
 
@@ -1009,8 +1024,8 @@ describe('Auftrag aus einer anderen App (Rahmen-App)', () => {
         }),
       ),
     );
-    expect(knopf(host, 'Assistent').className).toContain('active');
-    expect(host.querySelector('h2')?.textContent).toBe('Stammdaten');
+    expect(knopf(host, 'Neues Projekt').getAttribute('aria-pressed')).toBe('true');
+    expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
     expect(host.querySelector('.po-kontext')?.textContent).toContain('aus QUADRIO');
     act(() => knopf(host, 'Zurück zu QUADRIO').click());
     expect(gesendet).toContainEqual({ typ: 'arch-tools:zur-app', an: 'flaechenrechner', app: 'ordner' });
@@ -1041,7 +1056,7 @@ describe('Startseite mit der gemeinsamen Projektübersicht', () => {
       createElement(
         Fragment,
         null,
-        createElement(ProjektStart, { fs, entwurf: '', onNeu: () => neu++, onLeerNeu: () => {}, onOeffnen: (p: string) => geoeffnet.push(p), onAndererOrdner: () => {} }),
+        createElement(ProjektStart, { fs, entwurf: '', onNeu: () => neu++, onLeerNeu: () => {}, onOeffnen: (p: string) => geoeffnet.push(p), onAbgleich: () => {}, onAndererOrdner: () => {} }),
         createElement(MenueHost),
       ),
     );
@@ -1056,13 +1071,14 @@ describe('Startseite mit der gemeinsamen Projektübersicht', () => {
     expect(host.textContent).toContain('LPh 1, 2');
     act(() => knopf(host, 'Neues Projekt').click());
     expect(neu).toBe(1);
-    // Kontextmenü (P-09): ergänzen, prüfen, Katasterpläne, Ordner öffnen, abschließen (P-15), anheften
+    // Kontextmenü (P-09): öffnen, Abgleich, Katasterpläne, im Explorer öffnen, abschließen (P-15), anheften
     const karteVon = (text: string) => [...host.querySelectorAll('.pa-karte')].find((k) => k.textContent?.includes(text)) as HTMLElement;
     act(() => karteVon('Neubau EFH').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
     expect([...host.querySelectorAll('.menue [role="menuitem"]')].map((b) => b.textContent)).toEqual([
-      'Ergänzen …',
+      'Öffnen',
+      'Abgleich',
       'Katasterpläne …',
-      'Ordner öffnen',
+      'Im Explorer öffnen',
       'Planungsphase …',
       'Projekt abschließen',
       'Als Akquise kennzeichnen',

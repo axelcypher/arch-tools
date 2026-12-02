@@ -30,9 +30,6 @@ const CSV_KNOPF = 'Als CSV speichern …';
 /** Art des Befunds als Marke aus core (Varianten .fehler, .warnung, .info, .ok; „hinweis“ heißt dort .info) */
 const MARKE: Record<BefundArt, string> = { fehler: 'fehler', warnung: 'warnung', hinweis: 'info', ok: 'ok' };
 
-/** zuletzt geprüfte Übersicht aller Projekte (für „Zur Übersicht“ nach dem Öffnen eines Projekts daraus) */
-let letzteUebersicht: SammelZeile[] | null = null;
-
 interface Geprueft extends GeladenerOrdner {
   ergebnis: Pruefergebnis;
 }
@@ -56,6 +53,8 @@ export function PruefView({
   onOeffnen,
   onGeaendert,
   onCsv,
+  uebersicht,
+  onUebersicht,
   fs: fsVorgabe,
 }: {
   /** das aktive Projekt (schon eingelesen) */
@@ -70,6 +69,9 @@ export function PruefView({
   onGeaendert?: () => void;
   /** meldet, welcher Bericht als CSV ausgegeben werden kann – für „Datei → Exportieren → CSV …“ */
   onCsv?: (csv: CsvAusgabe | null) => void;
+  /** Übersicht aller Projekte – von ATLAS gehalten, damit sie den Wechsel des Projekts übersteht (sonst hier) */
+  uebersicht?: SammelZeile[] | null;
+  onUebersicht?: (z: SammelZeile[] | null) => void;
   fs?: Dateisystem;
 }) {
   const desktop = hatDateisystem();
@@ -79,12 +81,10 @@ export function PruefView({
   const [g, setG] = useState<Geprueft | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
-  // die Übersicht aller Projekte überdauert den Wechsel des Projekts (ein Klick darin öffnet ein Projekt)
-  const [alle, setAlleZustand] = useState<SammelZeile[] | null>(letzteUebersicht);
-  const setAlle = (z: SammelZeile[] | null) => {
-    letzteUebersicht = z;
-    setAlleZustand(z);
-  };
+  // die Übersicht aller Projekte überdauert den Wechsel des Projekts (ein Klick darin öffnet ein Projekt): ATLAS hält sie
+  const [alleHier, setAlleHier] = useState<SammelZeile[] | null>(null);
+  const alle = uebersicht !== undefined ? uebersicht : alleHier;
+  const setAlle = (z: SammelZeile[] | null) => (onUebersicht ? onUebersicht(z) : setAlleHier(z));
   /** die Übersicht aller Projekte statt des Berichts zeigen */
   const [zeigeAlle, setZeigeAlle] = useState(false);
 
