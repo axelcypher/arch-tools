@@ -385,9 +385,53 @@
 
 .ava-langtext-leiste {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border-bottom: 1px solid var(--line-soft);
+}
+
+/* Gruppen der Formatleiste (Schrift, Absatz, Einfügen), getrennt durch eine Linie */
+.ava-langtext-gruppe {
+  display: flex;
+  gap: 4px;
+}
+
+.ava-langtext-gruppe + .ava-langtext-gruppe {
+  border-left: 1px solid var(--line-soft);
+  padding-left: 4px;
+}
+
+/* Schriftfarben (Index der RTF-Farbtabelle wie AVAPLAN: 1 Rot, 2 Grün, 3 Blau) – im Dunkelmodus lesbar über die Tokens */
+.ava-farbe-1,
+.ava-langtext-flaeche font[data-farbe='1'],
+.ava-langtext-flaeche font[color='#ff0000' i] {
+  color: var(--fehler-text);
+}
+
+.ava-farbe-2,
+.ava-langtext-flaeche font[data-farbe='2'],
+.ava-langtext-flaeche font[color='#008000' i] {
+  color: var(--ok-text);
+}
+
+.ava-farbe-3,
+.ava-langtext-flaeche font[data-farbe='3'],
+.ava-langtext-flaeche font[color='#0000ff' i] {
+  color: var(--accent-text);
+}
+
+.ava-farbmuster {
+  font-weight: 600;
+  text-decoration: underline 3px;
+  text-underline-offset: 2px;
+}
+
+/* Bieterangabe (Textergänzung): der Bieter trägt zwischen den Hochkommas ein */
+.ava-langtext-flaeche mark.ava-ergaenzung {
+  background: var(--accent-soft);
+  color: inherit;
+  border-bottom: 1px dashed var(--accent-text);
 }
 
 .ava-langtext-flaeche {

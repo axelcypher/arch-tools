@@ -1,8 +1,10 @@
 /**
  * Texte der LV-Dateien: Kurz- und Langtexte stehen als RTF (Windows-1252, „\'fc“ für ü) in den Attributen. Gelesen
- * werden Absätze mit fett, kursiv und unterstrichen, Zeilenumbrüche, Tabulatoren und Aufzählungen; alles
- * andere (Schriften, Farben, Seitenformat) wird übersprungen. Geschrieben wird im Stil des Originalprogramms –
- * mit dessen Kopf (Schriften, Farben), falls der bisherige Text einen hatte.
+ * wird, was der Langtext-Editor von AVAPLAN anbietet: Absätze mit fett, kursiv, unterstrichen und Schriftfarbe (Index in
+ * der Farbtabelle), Einzug, Zeilenumbrüche, Tabulatoren, Aufzählungen und nummerierte Listen sowie Textergänzungen für
+ * den Bieter (Lesezeichen „APTSE=2_TE=B_NR=n“). Alles andere (Schriften, Größen, Seitenformat) wird übersprungen.
+ * Geschrieben wird im Stil des Originalprogramms – mit dessen Kopf (Schriften, Farben), falls der bisherige Text einen
+ * hatte, und mit dessen Listentabelle, sobald der Text Listen enthält.
  */
 
 export interface Lauf {
@@ -10,13 +12,51 @@ export interface Lauf {
   fett?: boolean;
   kursiv?: boolean;
   unterstrichen?: boolean;
+  /** Schriftfarbe als Index in der Farbtabelle des RTF-Kopfs (\cfN; 0 bzw. fehlend = automatisch) */
+  farbe?: number;
+  /**
+   * Teil einer Textergänzung für den Bieter (AVAPLAN: Lesezeichen „APTSE=2_TE=B_NR=n“). Der Wert ist der Name ohne
+   * Nummer („APTSE=2_TE=B“); die Nummer vergibt das Schreiben fortlaufend. Aufeinanderfolgende Läufe – auch über
+   * Absätze hinweg – bilden eine Ergänzung; der Bieter trägt zwischen den Hochkommas ein.
+   */
+  ergaenzung?: string;
 }
 
 export interface Absatz {
   laeufe: Lauf[];
   /** Aufzählungspunkt bzw. Nummer vor dem Absatz */
   liste?: 'punkt' | 'nummer';
+  /** Einzug links in Twips (\liN; 720 = 1,27 cm), nur bei Absätzen ohne Liste */
+  einzug?: number;
 }
+
+/** Schriftfarben, die der Langtext anbietet – Indizes der Farbtabelle im Standardkopf (wie AVAPLAN) */
+export const FARBEN: { index: number; name: string; rgb: string }[] = [
+  { index: 1, name: 'Rot', rgb: '#ff0000' },
+  { index: 2, name: 'Grün', rgb: '#008000' },
+  { index: 3, name: 'Blau', rgb: '#0000ff' },
+];
+
+/** Einzugsstufe in Twips (0,5 Zoll wie in AVAPLAN) und größter Einzug */
+export const EINZUG_STUFE = 720;
+export const EINZUG_MAX = 4 * EINZUG_STUFE;
+
+/** Name einer Textergänzung des Bieters ohne Nummer */
+export const ERGAENZUNG_BIETER = 'APTSE=2_TE=B';
+
+/** zwei Läufe mit gleicher Auszeichnung? */
+export const gleicheArt = (a: Lauf, b: Lauf) =>
+  !!a.fett === !!b.fett && !!a.kursiv === !!b.kursiv && !!a.unterstrichen === !!b.unterstrichen && (a.farbe ?? 0) === (b.farbe ?? 0) && (a.ergaenzung ?? '') === (b.ergaenzung ?? '');
+
+/** Lauf ohne leere Angaben (für Vergleiche und Kopien) */
+export const laufNormal = (l: Lauf): Lauf => ({
+  text: l.text,
+  ...(l.fett ? { fett: true } : {}),
+  ...(l.kursiv ? { kursiv: true } : {}),
+  ...(l.unterstrichen ? { unterstrichen: true } : {}),
+  ...(l.farbe ? { farbe: l.farbe } : {}),
+  ...(l.ergaenzung ? { ergaenzung: l.ergaenzung } : {}),
+});
 
 /** Formatierter Text: Absätze aus Läufen */
 export type Formattext = Absatz[];
@@ -36,6 +76,7 @@ interface Zustand {
   fett: boolean;
   kursiv: boolean;
   unterstrichen: boolean;
+  farbe: number;
   /** Gruppe ohne sichtbaren Inhalt */
   ueberspringen: boolean;
   /** Zeichen nach \uN überspringen */
@@ -50,8 +91,13 @@ export function rtfLesen(rtf: string): Formattext {
   const absaetze: Absatz[] = [];
   let absatz: Absatz = { laeufe: [] };
   let listeImAbsatz: Absatz['liste'];
+  /** Absatzeigenschaften gelten bis \pard: Einzug (\li) und Liste (\ls) */
+  let einzug = 0;
+  let inListe = false;
+  /** offenes Lesezeichen einer Textergänzung (gilt über Gruppen und Absätze hinweg bis \bkmkend) */
+  let ergaenzung: string | undefined;
   const stapel: Zustand[] = [];
-  let z: Zustand = { fett: false, kursiv: false, unterstrichen: false, ueberspringen: false, uc: 1, listtext: false };
+  let z: Zustand = { fett: false, kursiv: false, unterstrichen: false, farbe: 0, ueberspringen: false, uc: 1, listtext: false };
   let ueberspringeZeichen = 0;
   const text = (t: string) => {
     if (z.ueberspringen || !t) return;
@@ -60,12 +106,13 @@ export function rtfLesen(rtf: string): Formattext {
       return;
     }
     const letzt = absatz.laeufe[absatz.laeufe.length - 1];
-    const art = { fett: z.fett || undefined, kursiv: z.kursiv || undefined, unterstrichen: z.unterstrichen || undefined };
-    if (letzt && !!letzt.fett === !!art.fett && !!letzt.kursiv === !!art.kursiv && !!letzt.unterstrichen === !!art.unterstrichen) letzt.text += t;
-    else absatz.laeufe.push({ text: t, ...(art.fett ? { fett: true } : {}), ...(art.kursiv ? { kursiv: true } : {}), ...(art.unterstrichen ? { unterstrichen: true } : {}) });
+    const neu = laufNormal({ text: t, fett: z.fett, kursiv: z.kursiv, unterstrichen: z.unterstrichen, farbe: z.farbe, ergaenzung });
+    if (letzt && gleicheArt(letzt, neu)) letzt.text += t;
+    else absatz.laeufe.push(neu);
   };
   const absatzEnde = () => {
     if (listeImAbsatz) absatz.liste = listeImAbsatz;
+    else if (einzug > 0 && !inListe) absatz.einzug = Math.min(EINZUG_MAX, einzug);
     absaetze.push(absatz);
     absatz = { laeufe: [] };
     listeImAbsatz = undefined;
@@ -78,6 +125,18 @@ export function rtfLesen(rtf: string): Formattext {
       stapel.push({ ...z });
       tiefe++;
       i++;
+      // Lesezeichen einer Textergänzung: {\*\bkmkstart Name} … {\*\bkmkend Name}
+      const lz = /^\\\*\\bkmk(start|end) ([^}]*)\}/.exec(rtf.slice(i, i + 200));
+      if (lz) {
+        z = stapel.pop() ?? z;
+        tiefe--;
+        i += lz[0].length;
+        const name = lz[2].trim();
+        const ohneNr = name.replace(/_NR=\d+$/, '');
+        if (lz[1] === 'start' && /_TE=/.test(name)) ergaenzung = ohneNr;
+        else if (lz[1] === 'end' && ergaenzung === ohneNr) ergaenzung = undefined;
+        continue;
+      }
       // {\*\ziel …}: unbekannte Ziele überspringen
       if (rtf.startsWith('\\*', i)) z.ueberspringen = true;
       continue;
@@ -164,6 +223,22 @@ export function rtfLesen(rtf: string): Formattext {
           break;
         case 'plain':
           z.fett = z.kursiv = z.unterstrichen = false;
+          z.farbe = 0;
+          break;
+        case 'cf':
+          z.farbe = zahl ?? 0;
+          break;
+        case 'pard':
+          if (!z.ueberspringen) {
+            einzug = 0;
+            inListe = false;
+          }
+          break;
+        case 'li':
+          if (!z.ueberspringen) einzug = zahl ?? 0;
+          break;
+        case 'ls':
+          if (!z.ueberspringen) inListe = true;
           break;
         case 'listtext':
           z.listtext = true;
@@ -279,26 +354,97 @@ function zeichen(t: string): string {
 
 function laufRtf(l: Lauf): string {
   const t = zeichen(l.text);
-  if (!l.fett && !l.kursiv && !l.unterstrichen) return t;
-  const an = `${l.fett ? '\\b' : ''}${l.kursiv ? '\\i' : ''}${l.unterstrichen ? '\\ul' : ''}`;
-  return `{${an} ${t}}`;
+  const an = `${l.fett ? '\\b' : ''}${l.kursiv ? '\\i' : ''}${l.unterstrichen ? '\\ul' : ''}${l.farbe ? `\\cf${l.farbe}` : ''}`;
+  return an ? `{${an} ${t}}` : t;
 }
 
 /**
- * Langtext als RTF im Stil des Originalprogramms: je Absatz „\plain\fs20 …\par“, leere Absätze
- * „\pard\plain\plain\fs20\par“, Zeilen durch LF getrennt. `vorher` liefert den Kopf (Schriften, Farben).
+ * Listentabelle, wie AVAPLAN sie schreibt: Liste 1 nummeriert (Ebene 3 „1.“, die AVAPLAN für den Knopf „Nummerierung“
+ * nimmt), Liste 2 mit Punkt (Wingdings-/Symbol-Zeichen). Steht hinter dem Kopf, bevor der Text beginnt.
+ */
+const listentabelle = (symbol: number) =>
+  '{\\*\\listtable{\\list\\listtemplateid1\n' +
+  [
+    [1, "\\'02\\'00.;", "\\'01"],
+    [3, "\\'02\\'01.;", "\\'01"],
+    [0, "\\'02\\'02.;", "\\'01"],
+    [4, "\\'02\\'03);", "\\'01"],
+    [2, "\\'03(\\'04);", "\\'02"],
+    [4, "\\'03(\\'05);", "\\'02"],
+    [0, "\\'03(\\'06);", "\\'02"],
+    [0, "\\'03(\\'07);", "\\'02"],
+    [0, "\\'03(\\'08);", "\\'02"],
+  ]
+    .map(([nfc, text, nummern]) => `{\\listlevel\\leveljc0\\levelfollow0\\levelstartat1\\levelindent360\\levelnfc${nfc}{\\leveltext${text}}{\\levelnumbers${nummern};}}\n`)
+    .join('') +
+  "\\listid1}{\\list\\listtemplateid2\\listsimple{\\listlevel\\leveljc0\\levelfollow0\\levelstartat1\\levelindent360\\levelnfc23{\\leveltext\\'02\\'B7\\'00;}{\\levelnumbers\\'02;}\\f" +
+  symbol +
+  '}\\listid2}}' +
+  '{\\*\\listoverridetable{\\listoverride\\listid1\\listoverridecount0\\ls1}{\\listoverride\\listid2\\listoverridecount0\\ls2}}';
+
+/** Index der Symbolschrift im Kopf (für den Listenpunkt „·“), sonst 1 wie im Standardkopf */
+function symbolSchrift(kopf: string): number {
+  const m = /\{\\f(\d+)[^;}]*Symbol;\}/.exec(kopf);
+  return m ? Number(m[1]) : 1;
+}
+
+/**
+ * Langtext als RTF im Stil des Originalprogramms: je Absatz „\wpparid0\plain\fs20 …\par“, leere Absätze
+ * „\pard\plain\wpparid0\plain\fs20\par“, Zeilen durch LF getrennt; Einzug als „\liN“, Listen mit „\lsN\ilvlN“ und
+ * „{\listtext …}“ wie AVAPLAN, Textergänzungen als Lesezeichen „APTSE=2_TE=B_NR=n“ (fortlaufend nummeriert).
+ * `vorher` liefert den Kopf (Schriften, Farben).
  */
 export function rtfSchreiben(f: Formattext, vorher?: string): string {
   const kopf = rtfKopf(vorher);
+  const symbol = symbolSchrift(kopf);
   let nr = 0;
-  const zeilen = f.map((a) => {
-    const inhalt = a.laeufe.map(laufRtf).join('');
-    nr = a.liste === 'nummer' && inhalt ? nr + 1 : 0;
-    if (!inhalt) return '\\pard\\plain\\plain\\fs20\\par\n';
-    const punkt = a.liste === 'punkt' ? '{\\listtext\\bullet\\tab}' : a.liste === 'nummer' ? `{\\listtext ${nr}.\\tab}` : '';
-    return `\\plain\\fs20 ${punkt}${inhalt}\\par\n`;
-  });
-  return `${kopf}{${zeilen.join('')}}}`;
+  let teNr = 0;
+  /** offene Textergänzung (Name ohne Nummer) und ihr Lesezeichen */
+  let offen: { name: string; marke: string } | null = null;
+  /** Absatzeigenschaften des vorigen Absatzes – bei einem Wechsel setzt \pard sie zurück */
+  let vorigeArt = '';
+  const zeilen: string[] = [];
+  for (const [ai, a] of f.entries()) {
+    let inhalt = '';
+    for (const l of a.laeufe) {
+      if (offen && offen.name !== l.ergaenzung) {
+        inhalt += `{\\*\\bkmkend ${offen.marke}}`;
+        offen = null;
+      }
+      if (!offen && l.ergaenzung) {
+        offen = { name: l.ergaenzung, marke: `${l.ergaenzung}_NR=${++teNr}` };
+        inhalt += `{\\*\\bkmkstart ${offen.marke}}`;
+      }
+      inhalt += laufRtf({ ...l, ergaenzung: undefined });
+    }
+    // eine Ergänzung reicht nur dann in den nächsten Absatz, wenn dieser mit ihr beginnt
+    const naechster = f[ai + 1];
+    if (offen && naechster?.laeufe[0]?.ergaenzung !== offen.name) {
+      inhalt += `{\\*\\bkmkend ${offen.marke}}`;
+      offen = null;
+    }
+    const liste = inhalt ? a.liste : undefined;
+    const einzug = !liste && a.einzug ? Math.min(EINZUG_MAX, Math.max(0, Math.round(a.einzug))) : 0;
+    const art = liste ? `liste-${liste}` : einzug ? `einzug-${einzug}` : '';
+    const pard = vorigeArt && art !== vorigeArt ? '\\pard' : '';
+    nr = liste === 'nummer' ? nr + 1 : 0;
+    if (!inhalt) {
+      zeilen.push('\\pard\\plain\\wpparid0\\plain\\fs20\\par\n');
+      vorigeArt = '';
+      continue;
+    }
+    let vor = pard;
+    if (liste) {
+      const erster = art !== vorigeArt;
+      const ls = liste === 'nummer' ? '\\ls1\\ilvl2' : '\\ls2\\ilvl0';
+      const zeichenText = liste === 'nummer' ? `{\\listtext\\fs20 ${nr}.\\tab}` : `{\\listtext\\f${symbol}\\fs20 \\'B7\\tab}`;
+      vor += erster ? `${ls}${zeichenText}\\pnstart1\\li360\\fi-360` : zeichenText;
+    } else if (einzug && art !== vorigeArt) vor += `\\li${einzug}`;
+    zeilen.push(`${vor}\\wpparid0\\plain\\fs20 ${inhalt}\\par\n`);
+    vorigeArt = art;
+  }
+  const listen = f.some((a) => a.liste && a.laeufe.some((l) => l.text)) ? listentabelle(symbol) : '';
+  return `${kopf}${listen}{${zeilen.join('')}}}`;
 }
 
 /** Kurztext (eine Zeile) als RTF wie im Original: „{\wpparid0\plain\fs20 …\par}“ */
@@ -313,7 +459,8 @@ export function gleicherText(a: Formattext, b: Formattext): boolean {
 
 function normal(f: Formattext): Formattext {
   return f.map((a) => ({
-    laeufe: a.laeufe.filter((l) => l.text).map((l) => ({ text: l.text, ...(l.fett ? { fett: true } : {}), ...(l.kursiv ? { kursiv: true } : {}), ...(l.unterstrichen ? { unterstrichen: true } : {}) })),
+    laeufe: a.laeufe.filter((l) => l.text).map(laufNormal),
     ...(a.liste ? { liste: a.liste } : {}),
+    ...(!a.liste && a.einzug ? { einzug: a.einzug } : {}),
   }));
 }

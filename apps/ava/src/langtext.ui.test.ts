@@ -2,7 +2,9 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Langtext } from './components/lv/Langtext';
+import { BIETERANGABE_HTML, Langtext, alsHtml, ausHtml, einzugAendern, farbIndex } from './components/lv/Langtext';
+import type { Formattext } from './format/rtf';
+import { ERGAENZUNG_BIETER } from './format/rtf';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,5 +99,80 @@ describe('Langtext: Tab', () => {
     ansEnde(flaeche);
     expect(tab(flaeche, true).defaultPrevented).toBe(false);
     expect(flaeche.textContent).toBe('Mauerwerk');
+  });
+});
+
+describe('Langtext: Formate wie AVAPLAN (Farbe, Einzug, Listen, Bieterangabe)', () => {
+  const flaecheMit = (html: string) => {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('Farbe, Einzug, Nummerierung und Bieterangabe überstehen den Weg durch den Editor', () => {
+    const f: Formattext = [
+      { laeufe: [{ text: 'Achtung', fett: true, farbe: 1 }, { text: ' Bestand prüfen' }] },
+      { laeufe: [{ text: 'Eingerückt' }], einzug: 1440 },
+      { laeufe: [{ text: 'Erstens' }], liste: 'nummer' },
+      { laeufe: [{ text: 'Zweitens' }], liste: 'nummer' },
+      { laeufe: [{ text: "Hersteller:\n'....'", ergaenzung: ERGAENZUNG_BIETER }] },
+    ];
+    expect(ausHtml(flaecheMit(alsHtml(f)))).toEqual(f);
+  });
+
+  it('Farben aus dem Browser (font color, style rgb) werden zum Index der Farbtabelle; fremde Farben entfallen', () => {
+    expect(farbIndex('#FF0000')).toBe(1);
+    expect(farbIndex('rgb(0, 128, 0)')).toBe(2);
+    expect(farbIndex('#00f')).toBe(3);
+    expect(farbIndex('#123456')).toBeUndefined();
+    const el = flaecheMit('<p><font color="#0000ff">blau</font> <span style="color: rgb(255, 0, 0)">rot</span> <font color="#123456">fremd</font></p>');
+    expect(ausHtml(el)[0].laeufe).toEqual([{ text: 'blau', farbe: 3 }, { text: ' ' }, { text: 'rot', farbe: 1 }, { text: ' fremd' }]);
+  });
+
+  it('Einzug vergrößern/verkleinern ändert die markierten Absätze in Stufen und kommt als einzug an', () => {
+    const el = flaecheMit('<p>eins</p><p>zwei</p><ul><li>Liste</li></ul>');
+    const r = document.createRange();
+    r.setStart(el.querySelectorAll('p')[0].firstChild!, 1);
+    r.setEnd(el.querySelectorAll('p')[1].firstChild!, 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    expect(einzugAendern(el, 1)).toBe(true);
+    einzugAendern(el, 1);
+    expect(ausHtml(el).map((a) => a.einzug)).toEqual([1440, 1440, undefined]);
+    einzugAendern(el, -1);
+    einzugAendern(el, -1);
+    einzugAendern(el, -1);
+    expect(ausHtml(el).map((a) => a.einzug)).toEqual([undefined, undefined, undefined]);
+    expect(el.querySelector('p')!.hasAttribute('style')).toBe(false);
+  });
+
+  it('die eingefügte Bieterangabe ist eine Textergänzung mit Lücke zwischen Hochkommas', () => {
+    const el = flaecheMit(`<p>${BIETERANGABE_HTML}</p>`);
+    const [absatz] = ausHtml(el);
+    expect(absatz.laeufe[0]).toEqual({ text: "Hersteller / Typ:\n'..................................................'\nvom Bieter einzutragen", ergaenzung: ERGAENZUNG_BIETER });
+  });
+
+  it('die Formatleiste bietet Schrift, Farben, Listen, Einzug, ² ³ und Bieterangabe in benannten Gruppen', () => {
+    zeige(() => {});
+    const gruppen = [...document.querySelectorAll('[role="toolbar"] [role="group"]')].map((g) => g.getAttribute('aria-label'));
+    expect(gruppen).toEqual(['Schrift', 'Absatz', 'Einfügen']);
+    const namen = [...document.querySelectorAll('[role="toolbar"] button')].map((b) => b.getAttribute('aria-label'));
+    expect(namen).toEqual([
+      'Fett',
+      'Kursiv',
+      'Unterstrichen',
+      'Schriftfarbe Rot',
+      'Schriftfarbe Grün',
+      'Schriftfarbe Blau',
+      'Formatierung entfernen',
+      'Aufzählung',
+      'Nummerierung',
+      'Einzug verkleinern',
+      'Einzug vergrößern',
+      'Zeichen ² einfügen',
+      'Zeichen ³ einfügen',
+      'Bieterangabe einfügen',
+    ]);
   });
 });
