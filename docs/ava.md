@@ -96,8 +96,8 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Stundenlohnarbeit) und Einheitspreis des Kostenansatzes lassen sich direkt in der Tabelle ändern (deutsche
   Schreibweise, ungültige Eingaben bleiben rot stehen; übernommen beim Verlassen bzw. mit Enter, Esc verwirft, beide
   führen zurück in die Tabelle). Kurztext bzw. Bezeichnung eines Abschnitts stehen als Text in der Zeile (ein Klick
-  wählt nur); F2, Doppelklick oder „Kurztext bearbeiten“ im Kontextmenü machen daraus ein Feld in der Zeile. Die OZ-Spalte ist so breit wie die längste OZ der Maske
-  und springt beim Ein- und Ausrücken nicht.
+  wählt nur); F2, Doppelklick oder „Kurztext bearbeiten“ im Kontextmenü machen daraus ein Feld in der Zeile. Die
+  OZ-Spalte ist so breit wie die längste OZ der Maske und springt beim Ein- und Ausrücken nicht.
 - Positionen liegen nie neben Abschnitten derselben Ebene (GAEB trennt Ebenen mit Abschnitten von Ebenen mit
   Positionen): Eine neue oder eingefügte Position, die hinter einem Abschnitt läge – etwa ohne Wahl am Ende des
   LV –, kommt ans Ende dieses Abschnitts (bzw. seines letzten Unterabschnitts). Ausrücken holt sie ausdrücklich

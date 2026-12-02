@@ -386,7 +386,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
         {marke}
       </div>
     ) : (
-      <div className="ava-titel-zelle" onDoubleClick={() => setBearbeitet(el.id)}>
+      <div className="ava-titel-zelle" onDoubleClick={() => setBearbeitet(el.id)} title={`${el.kurztext} – Doppelklick oder F2: bearbeiten`}>
         <span className="ava-titel-text">{el.kurztext}</span>
         {marke}
       </div>
@@ -397,6 +397,7 @@ export function LvEditor({ lvBefehle }: { lvBefehle?: () => MenuePunkt[] } = {})
     const z = sichtbar.find((x) => x.el.id === auswahl);
     const tr = z ? e.currentTarget.querySelector(`[data-id="${z.el.id}"]`) : null;
     if (tr && e.clientX === 0 && e.clientY === 0) {
+      tr.scrollIntoView({ block: 'nearest' });
       const r = tr.getBoundingClientRect();
       const tabellenRand = e.currentTarget.getBoundingClientRect();
       zeigeMenue(
