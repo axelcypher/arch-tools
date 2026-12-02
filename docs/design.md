@@ -276,11 +276,11 @@ und `ZEICHENFLAECHE_GRUND` in `planFarbe.ts` müssen zu `--canvas-filter` und `-
 
 ## Einstellungen
 
-Ein Einstellungsdialog für alle Apps: in jeder App „Datei → Einstellungen …“ (in FABRIO steht „Datei“ im Fuß der
-Navigation), in Arkly im Menü „Einstellungen und Hilfe“, überall auch mit Strg+, ohne offenes Menü. Er zeigt die
-Einstellungen der ganzen Suite, nicht nur der App, aus der er geöffnet wurde. Den Dialog stellt
-`packages/core/src/ui/Einstellungen.tsx`; Apps hängen ihre Seite mit `einstellungsSeiteAnmelden` an (Inhalt, `entwurf`
-mit `einstellungenEntwurfMelden`, Sperre über `useEinstellungenGesperrt`).
+Ein Einstellungsdialog für alle Apps: in jeder App „Datei → Einstellungen …“, in Arkly im Menü „Einstellungen und
+Hilfe“, überall auch mit Strg+, ohne offenes Menü. Er zeigt die Einstellungen der ganzen Suite, nicht nur der App, aus
+der er geöffnet wurde. Den Dialog stellt `packages/core/src/ui/Einstellungen.tsx`; Apps hängen ihre Seite mit
+`einstellungsSeiteAnmelden` an (Inhalt, `entwurf` mit `einstellungenEntwurfMelden`, Sperre über
+`useEinstellungenGesperrt`).
 
 - **Aufbau:** `Modal` mit `tabelle` und Klasse `einst`; der Titel „Einstellungen“ steht als `h3` im Navigationskopf
   über der Seitenliste (Ausnahme mit eigenem Kopf, siehe „Dialoge“), rechts der Inhalt der gewählten Seite.
@@ -591,8 +591,8 @@ Zurücksetzen, Sonderfunktionen. Feste Namen, in allen Apps gleich:
   (in keiner App anders belegt; das Kürzel wirkt auch ohne offenes Menü), und öffnet den app-übergreifenden
   Einstellungsdialog auf der Seite der App (siehe „Einstellungen“). In Arkly gilt Strg+, einmal: Ist ein App-Tab
   aktiv, öffnet es den Dialog auf der Seite dieser App, sonst auf „Allgemein“.
-  Ausnahme: FABRIO hat keine durchgehende Werkzeugleiste (je Ansicht eigene Leisten, links die Navigation); dort steht
-  das Menü „Datei“ im Fuß der Navigation und enthält von den Punkten der Tabelle nur die, die es in FABRIO gibt.
+  Auch FABRIO hat diese durchgehende Werkzeugleiste mit „Datei“ und „Speichern“ (für das offene LV); die Leisten der
+  Ansichten stehen darunter in ihren Karten.
 - **Direkter Export:** Wo eine App eine eingestellte Vorlage und einen Zielordner hat (QUADRIO, TERRIO, NUMIO), steht
   in der Leiste der Knopf „Exportieren“ (Symbol `export`, ohne „ …“, weil er sofort wirkt). Er speichert mit der
   eingestellten Vorlage in den Berechnungsordner – als Excel, auf Wunsch zusätzlich als PDF. `title` nennt Ziel und
@@ -626,6 +626,9 @@ Zurücksetzen, Sonderfunktionen. Feste Namen, in allen Apps gleich:
   neben „Datei“ der App im Tab (Arkly hat kein eigenes „Datei“; Strg+, gilt einmal, siehe oben). Verweise aus den
   Einstellungen auf einen Dialog der App (Werkzeug, Datenpflege) zählen nicht als doppelter Einstieg (siehe
   „Einstellungen“).
+  Bewusste Ausnahme ist auch „Datei → LV öffnen“ in FABRIO: Öffnen steht in jeder App unter „Datei“, die Auswahl im
+  LV-Kopf bleibt als Schnellwahl im Gewerk. Neue LV legt man dagegen nur über „LV ▾“ im Gewerk an – dort ist das Ziel
+  (der Gewerkeordner) klar.
   Bewusste Ausnahme ist auch „Datei → Exportieren“: Jede Ausgabe in eine Datei (Excel, PDF, CSV) steht dort, auch wenn
   sie zugleich der Hauptknopf oder der Knopf „Exportieren“ in der Leiste ist – so findet man jede Ausgabe in jeder App
   an derselben Stelle. Der Knopf „Exportieren“ gibt ohne den Exportdialog mit der eingestellten Vorlage aus, der
@@ -636,7 +639,7 @@ Zurücksetzen, Sonderfunktionen. Feste Namen, in allen Apps gleich:
   eine Datei aus, entfällt „Exportieren“ in „Datei“ ganz (LEXIO: „Drucken / PDF …“ steckt im Hauptknopf
   „Prüfprotokoll …“).
 - **Aufbau:** links „Datei“ und „Speichern“, in der Mitte die Werkzeuge bzw. Hauptschritte, rechts der Hauptknopf,
-  zuletzt „Mehr“ (FABRIO: „Datei“ im Fuß der Navigation, siehe oben).
+  zuletzt „Mehr“.
 - **Zeilen:** Seltene Aktionen einer Tabellen- oder Listenzeile (FABRIO-Rechnung: Deckblatt, Mail an den Zahler)
   kommen in den Zeilenknopf „Aktionen“ (Symbol `mehr`, siehe „Menüs“ und „Listen“); häufige bleiben als Knopf.
 - **Schmale Fenster:** Einträge mit Rang wandern nach ihrem Rang ins Menü „Mehr“ (Überlauf), statt nur auf Symbole zu
