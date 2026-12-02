@@ -30,6 +30,7 @@ const lv = () => useAva.getState().lv!.lv;
 const knopf = (text: string) => [...host.querySelectorAll<HTMLButtonElement>('.ava-lv-leiste button')].find((b) => b.textContent?.trim().startsWith(text))!;
 const tabelle = () => host.querySelector<HTMLElement>('.ava-lv-tabelle')!;
 const zeile = (id: string) => host.querySelector<HTMLElement>(`tr[data-id="${id}"]`)!;
+const dialogKnopf = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('.ava-gruppe-dialog button')].find((b) => b.textContent === text);
 const menuePunkte = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
 const punkt = (text: string) => menuePunkte().find((p) => (p.querySelector('.menue-text')?.textContent?.trim() ?? p.textContent?.trim()) === text);
 
@@ -348,14 +349,29 @@ describe('Vorlagetexte für Vorbemerkungen und Hinweise', () => {
     const speichern = [...host.querySelectorAll<HTMLButtonElement>('.ava-panel button')].find((b) => b.textContent === 'Als Vorlage speichern …')!;
     expect(speichern.title).toBe('Diesen Hinweis in die Vorlagetexte des Büros aufnehmen');
     await act(async () => speichern.click());
-    // Gruppe frei benennen
-    await warte(() => document.querySelector('.modal.rf input'));
-    const feld = document.querySelector<HTMLInputElement>('.modal.rf input')!;
+    // noch keine Gruppen: gleich das Namensfeld, vorbelegt mit der Bezeichnung des LV
+    await warte(() => document.querySelector('.ava-gruppe-dialog input'));
+    const feld = document.querySelector<HTMLInputElement>('.ava-gruppe-dialog input[aria-label="Name der neuen Gruppe"]')!;
+    expect(feld.value).not.toBe('');
     act(() => tippe(feld, 'Tragwerk'));
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Speichern')!.click());
+    await act(async () => dialogKnopf('Speichern')!.click());
     let gespeichert: Awaited<ReturnType<typeof vorlagenLaden>> = [];
     for (let i = 0; i < 40 && !gespeichert.length; i++) await act(async () => void (gespeichert = await vorlagenLaden()));
     expect(gespeichert.map((v) => [v.art, v.kurztext, v.gruppe])).toEqual([['hinweis', 'Hinweis Statik', 'Tragwerk']]);
+    await warte(() => host.querySelector('.ava-panel [role="status"]')?.textContent);
+    expect(host.querySelector('.ava-panel [role="status"]')!.textContent).toBe('Als Vorlage gespeichert (Gruppe „Tragwerk“).');
+    // noch einmal speichern: die Gruppe steht zur Auswahl, die gleiche Vorlage lässt sich ersetzen
+    await act(async () => speichern.click());
+    await warte(() => document.querySelector('.ava-gruppe-dialog'));
+    const wahl = document.querySelector<HTMLSelectElement>('.ava-gruppe-dialog select')!;
+    expect(wahl.value).toBe('Tragwerk');
+    expect([...wahl.options].map((o) => o.textContent)).toEqual(['Tragwerk', 'Neue Gruppe …']);
+    expect(document.querySelector('.ava-gleiche legend')!.textContent).toContain('„Hinweis Statik“ in der Gruppe „Tragwerk“');
+    const ersetzen = [...document.querySelectorAll<HTMLInputElement>('.ava-gleiche input[type="radio"]')][1];
+    act(() => ersetzen.click());
+    await act(async () => dialogKnopf('Ersetzen')!.click());
+    await warte(() => host.querySelector('.ava-panel [role="status"]')?.textContent?.includes('ersetzt'));
+    expect((await vorlagenLaden()).length).toBe(1);
     // wieder einfügen
     const vorher = lv().elemente.length;
     act(() => useAva.getState().setAuswahl(null));
@@ -396,12 +412,10 @@ describe('Vorlagen am Hinweis und als Vorbemerkung', () => {
     await vorlagen();
     await hinzufuegen('Aus Vorlage …');
     await warte(() => document.querySelector('#ava-vorlage-t1'));
-    const gruppeWahl = document.querySelector<HTMLSelectElement>('.ava-bibliothek select[aria-label="Gruppe"]')!;
-    act(() => {
-      gruppeWahl.value = 'Rohbau';
-      gruppeWahl.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await act(async () => bibKnopf('Gruppe umbenennen …')!.click());
+    const gruppeEintrag = () => [...document.querySelectorAll<HTMLElement>('.ava-bib-gruppen li')].find((li) => li.querySelector('.ava-bib-gruppe-name')?.textContent === 'Rohbau');
+    expect(gruppeEintrag()!.textContent).toBe('Rohbau2');
+    await act(async () => gruppeEintrag()!.click());
+    await act(async () => bibKnopf('Umbenennen …')!.click());
     await warte(() => document.querySelector('.modal.rf input'));
     act(() => tippe(document.querySelector<HTMLInputElement>('.modal.rf input')!, 'Mauerarbeiten'));
     await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.modal.rf button')].find((b) => b.textContent === 'Umbenennen')!.click());
@@ -409,8 +423,8 @@ describe('Vorlagen am Hinweis und als Vorbemerkung', () => {
     let gruppen: string[] = [];
     for (let i = 0; i < 40 && !gruppen.includes('Mauerarbeiten'); i++) await act(async () => void (gruppen = (await vorlagenLaden()).map((v) => v.gruppe)));
     expect(gruppen).toEqual(['Mauerarbeiten', 'Mauerarbeiten']);
-    await warte(() => gruppeWahl.value === 'Mauerarbeiten');
-    expect(gruppeWahl.value).toBe('Mauerarbeiten');
+    await warte(() => document.querySelector('.ava-bib-gruppen li.active')?.textContent?.startsWith('Mauerarbeiten'));
+    expect(document.querySelector('.ava-bib-gruppen li.active')!.textContent).toBe('Mauerarbeiten2');
   });
 
   it('am Hinweis bietet „Text aus Vorlage …“ keine Positionsvorlagen an und nennt sonst, wie Vorlagen entstehen', async () => {

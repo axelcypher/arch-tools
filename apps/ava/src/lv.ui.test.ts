@@ -380,6 +380,7 @@ describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)',
     expect([...menue.querySelectorAll('[role="menuitem"]')].map((p) => p.textContent?.trim())).toEqual([
       'Neues leeres LV …',
       'Neues LV aus GAEB-Datei (X81–X86) …',
+      'Vorlagetexte …',
       'LV-Eigenschaften …',
       'Neu nummerieren …',
       'Drucken …',

@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { frageText, meldung } from '@core/ui/Rueckfrage';
 import type { Abschnitt, Hinweis, LvElement, Position, PositionsArt } from '../../lv/modell';
 import { aendereElement, finde, POSITIONSARTEN } from '../../lv/modell';
 import { summen } from '../../lv/rechnen';
-import { gruppeVorschlag, vorlageAusHinweis, vorlageAusPosition, vorlagenAendern, vorlagenLaden } from '../../lv/textbibliothek';
 import { euro } from '../../abrechnung/pruefung';
 import { useAva } from '../../store';
 import { Feld, TextEingabe, ZahlEingabe } from '../eingaben';
+import { EINHEITEN } from './einheiten';
 import { Langtext } from './Langtext';
-import { Textbibliothek } from './Textbibliothek';
+import { AlsVorlageSpeichern, Textbibliothek } from './Textbibliothek';
 
-export const EINHEITEN = ['m', 'm²', 'm³', 'Stck', 'psch', 'h', 'kg', 't', 'lfm', 'St', 'Satz', 'Wo', 'Tag'];
+export { EINHEITEN };
 
 /** Änderung der Einheit; Stunden (h, Std.) machen die Position zur Stundenlohnarbeit */
 export const einheitPatch = (einheit: string): Partial<Position> => ({ einheit, ...(/^(h|std\.?)$/i.test(einheit.trim()) ? { stundenlohn: true } : {}) });
@@ -20,6 +19,9 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   const offen = useAva((s) => s.lv)!;
   const auswahl = useAva((s) => s.auswahl);
   const [bibliothek, setBibliothek] = useState(false);
+  const [speichern, setSpeichern] = useState(false);
+  /** Rückmeldung nach „Als Vorlage speichern“ (gilt für das Element, an dem gespeichert wurde) */
+  const [gespeichert, setGespeichert] = useState<{ id: string; text: string } | null>(null);
   const lv = offen.lv;
   const f = auswahl ? finde(lv.elemente, auswahl) : null;
   const el = f?.el;
@@ -76,28 +78,17 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
           </button>
           <button
             className="small"
-            onClick={async () => {
-              try {
-                const gruppen = [...new Set((await vorlagenLaden()).map((v) => v.gruppe).filter(Boolean))].sort();
-                const gruppe = await frageText(
-                  'Als Vorlage speichern',
-                  gruppeVorschlag(lv),
-                  'Speichern',
-                  `Gruppe in den Vorlagetexten – frei wählbar.${gruppen.length ? ` Vorhandene Gruppen: ${gruppen.join(', ')}.` : ''}`,
-                );
-                if (!gruppe) return;
-                await vorlagenAendern((v) => [...v, el.art === 'position' ? vorlageAusPosition(el, gruppe) : vorlageAusHinweis(el, gruppe)]);
-                await meldung('Als Vorlage gespeichert', `„${el.kurztext}“ steht jetzt in den Vorlagetexten (Gruppe „${gruppe}“).`);
-              } catch (e) {
-                await meldung('Vorlage nicht gespeichert', 'Die Vorlagetexte ließen sich nicht schreiben.', e);
-              }
-            }}
+            onClick={() => setSpeichern(true)}
             title={`${el.art === 'position' ? 'Diese Position' : el.vorbemerkung ? 'Diese Vorbemerkung' : 'Diesen Hinweis'} in die Vorlagetexte des Büros aufnehmen`}
           >
             Als Vorlage speichern …
           </button>
+          <span className="field-hint" role="status">
+            {gespeichert?.id === el.id ? gespeichert.text : ''}
+          </span>
         </div>
       )}
+      {speichern && el.art !== 'abschnitt' && <AlsVorlageSpeichern el={el} lv={lv} onClose={() => setSpeichern(false)} onGespeichert={(text) => setGespeichert({ id: el.id, text })} />}
       {bibliothek && el.art === 'position' && (
         <Textbibliothek
           ersetzen

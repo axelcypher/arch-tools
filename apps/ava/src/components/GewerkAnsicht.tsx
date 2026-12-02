@@ -18,6 +18,7 @@ import { Dateiliste } from './Dateiliste';
 import { gaebWaehlen, useGaebExport } from './lv/Gaeb';
 import { LvKopfDialog } from './lv/LvKopfDialog';
 import { LvDruck } from './lv/LvDruck';
+import { Textbibliothek } from './lv/Textbibliothek';
 import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
 import { AnsichtKarte, GewerkRahmenKontext, type GewerkRahmen } from './AnsichtKarte';
 
@@ -39,6 +40,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
   const aktuelle = g ? aktuelleLvs(g) : [];
   const [fehler, setFehler] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'kopf' | 'druck' | null>(null);
+  const [vorlagen, setVorlagen] = useState(false);
   const blatt = projekt.kk?.kk.gewerke.find((x) => x.gewerk === gewerk);
   const name = g?.name || blatt?.bezeichnung || '';
 
@@ -156,6 +158,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           punkte={() => [
             { text: 'Neues leeres LV …', titel: 'Neues, leeres LV in diesem Gewerk anlegen', aktion: () => void neu() },
             { text: 'Neues LV aus GAEB-Datei (X81–X86) …', titel: 'LV aus einer GAEB-Datei als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },
+            { text: 'Vorlagetexte …', titel: 'Vorlagetexte des Büros ansehen und bearbeiten: Positionen, Vorbemerkungen, Hinweise und ihre Gruppen', aktion: () => setVorlagen(true) },
             ...(offenesLv ? ([{ trenner: true }, ...lvBefehle()] satisfies MenuePunkt[]) : []),
           ]}
         >
@@ -228,6 +231,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
       )}
       {offenesLv && dialog === 'kopf' && <LvKopfDialog onClose={() => setDialog(null)} />}
       {offenesLv && dialog === 'druck' && <LvDruck onClose={() => setDialog(null)} />}
+      {vorlagen && <Textbibliothek onClose={() => setVorlagen(false)} />}
     </GewerkRahmenKontext.Provider>
   );
 }

@@ -108,7 +108,18 @@ function tabulatorEinfuegen(feld: HTMLElement) {
   sel.addRange(r);
 }
 
-export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattext; onChange: (f: Formattext) => void; nurLesen?: boolean }) {
+export function Langtext({
+  wert,
+  onChange,
+  nurLesen = false,
+  zurueck = 'zur Tabelle',
+}: {
+  wert: Formattext;
+  onChange: (f: Formattext) => void;
+  nurLesen?: boolean;
+  /** wohin das zweite Esc führt – für den Hinweis unter dem Feld (im Dialog z. B. „zur Liste“) */
+  zurueck?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const zuletzt = useRef<Formattext>(wert);
   // begonnene Eingabe zählt als ungespeicherte LV-Änderung (●), auch solange die Schreibmarke im Feld steht
@@ -232,7 +243,7 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
       {/* unter dem Kasten (als Geschwister in .field); zeigt, was Tab gerade tut */}
       {!nurLesen && (
         <span id={hinweisId} className="field-hint" aria-live="polite">
-          {tabFreiSichtbar ? 'Tab: weiter zum nächsten Feld. Esc: zurück zur Tabelle.' : 'Tab setzt einen Tabulator. Zum nächsten Feld: Esc, dann Tab. Zurück zur Tabelle: zweimal Esc.'}
+          {tabFreiSichtbar ? `Tab: weiter zum nächsten Feld. Esc: zurück ${zurueck}.` : `Tab setzt einen Tabulator. Zum nächsten Feld: Esc, dann Tab. Zurück ${zurueck}: zweimal Esc.`}
         </span>
       )}
     </>
