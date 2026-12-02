@@ -62,11 +62,16 @@ describe('Langtext: Tab', () => {
     act(() => void flaeche.dispatchEvent(esc));
     expect(esc.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(flaeche);
+    const hinweisText = () => document.getElementById(flaeche.getAttribute('aria-describedby')!)!.textContent;
+    expect(hinweisText()).toBe('Tab: weiter zum nächsten Feld. Esc: zurück zur Tabelle.');
+    // eine reine Umschalttaste ändert nichts
+    act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', bubbles: true, cancelable: true })));
     expect(tab(flaeche).defaultPrevented).toBe(false);
     expect(flaeche.textContent).toBe('Mauerwerk');
     // eine andere Taste fängt Tab wieder ein
     act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })));
     expect(tab(flaeche).defaultPrevented).toBe(true);
+    expect(hinweisText()).toContain('Esc, dann Tab');
     // zweimal Esc verlässt das Feld
     act(() => void flaeche.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     const zweites = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
@@ -75,6 +80,8 @@ describe('Langtext: Tab', () => {
     expect(document.activeElement).not.toBe(flaeche);
     const hinweis = document.getElementById(flaeche.getAttribute('aria-describedby')!)!;
     expect(hinweis.className).toBe('field-hint');
+    // unter dem umrandeten Kasten, nicht darin
+    expect(hinweis.closest('.ava-langtext')).toBeNull();
     expect(hinweis.textContent).toContain('Esc, dann Tab');
   });
 

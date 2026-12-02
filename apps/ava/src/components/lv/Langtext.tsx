@@ -55,11 +55,15 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
           continue;
         }
         const s = k.style;
-        laeufe(k, {
-          fett: art.fett || tag === 'b' || tag === 'strong' || s.fontWeight === 'bold' || Number(s.fontWeight) >= 600,
-          kursiv: art.kursiv || tag === 'i' || tag === 'em' || s.fontStyle === 'italic',
-          unterstrichen: art.unterstrichen || tag === 'u' || s.textDecoration.includes('underline'),
-        }, out);
+        laeufe(
+          k,
+          {
+            fett: art.fett || tag === 'b' || tag === 'strong' || s.fontWeight === 'bold' || Number(s.fontWeight) >= 600,
+            kursiv: art.kursiv || tag === 'i' || tag === 'em' || s.fontStyle === 'italic',
+            unterstrichen: art.unterstrichen || tag === 'u' || s.textDecoration.includes('underline'),
+          },
+          out,
+        );
       }
     }
   };
@@ -112,6 +116,11 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
   useEntwurfAufraeumen(fokus);
   /** nach Esc: Tab springt wieder zum nächsten Feld (bis zur nächsten Taste bzw. bis zum Verlassen) – „Esc, dann Tab“ */
   const tabFrei = useRef(false);
+  const [tabFreiSichtbar, setTabFreiSichtbar] = useState(false);
+  const tabFreiSetzen = (frei: boolean) => {
+    tabFrei.current = frei;
+    setTabFreiSichtbar(frei);
+  };
   const hinweisId = useId();
   useEffect(() => {
     const el = ref.current;
@@ -121,7 +130,7 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
   }, [wert]);
   const uebernehmen = () => {
     fokus.current = false;
-    tabFrei.current = false;
+    tabFreiSetzen(false);
     entwurfSetzen(false);
     const el = ref.current;
     if (!el) return;
@@ -151,64 +160,81 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
     zustandLesen();
   };
   return (
-    <div className="ava-langtext">
+    <>
+      <div className="ava-langtext">
+        {!nurLesen && (
+          <div className="ava-langtext-leiste" role="toolbar" aria-label="Format">
+            <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('bold')} title="Fett (Strg+B)" aria-label="Fett" aria-pressed={!!zustand.bold}>
+              <b>F</b>
+            </button>
+            <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('italic')} title="Kursiv (Strg+I)" aria-label="Kursiv" aria-pressed={!!zustand.italic}>
+              <i>K</i>
+            </button>
+            <button
+              className="small"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => befehl('underline')}
+              title="Unterstrichen (Strg+U)"
+              aria-label="Unterstrichen"
+              aria-pressed={!!zustand.underline}
+            >
+              <u>U</u>
+            </button>
+            <button
+              className="small"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => befehl('insertUnorderedList')}
+              title="Aufzählung"
+              aria-label="Aufzählung"
+              aria-pressed={!!zustand.insertUnorderedList}
+            >
+              • Liste
+            </button>
+          </div>
+        )}
+        <div
+          ref={ref}
+          className="ava-langtext-flaeche"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Langtext"
+          aria-describedby={nurLesen ? undefined : hinweisId}
+          aria-readonly={nurLesen || undefined}
+          onKeyUp={zustandLesen}
+          onMouseUp={zustandLesen}
+          contentEditable={!nurLesen}
+          suppressContentEditableWarning
+          spellCheck
+          lang="de"
+          onFocus={() => (fokus.current = true)}
+          onInput={() => ref.current && entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current))}
+          onBlur={uebernehmen}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              // zweistufig: erstes Esc gibt Tab frei (weiter zum nächsten Feld), zweites verlässt das Feld (zurück zur Tabelle)
+              if (nurLesen || tabFrei.current) ref.current?.blur();
+              else {
+                e.preventDefault();
+                tabFreiSetzen(true);
+              }
+            } else if (e.key === 'Tab') {
+              // Tab setzt einen Tabulator (wie in der LV-Datei); Umschalt+Tab und Tab nach Esc wechseln das Feld
+              if (!nurLesen && !tabFrei.current && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing && ref.current) {
+                e.preventDefault();
+                tabulatorEinfuegen(ref.current);
+                // für den Ersatzweg ohne insertText (der löst selbst kein input aus)
+                entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current));
+              }
+            } else if (tabFrei.current && !['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) tabFreiSetzen(false);
+          }}
+        />
+      </div>
+      {/* unter dem Kasten (als Geschwister in .field); zeigt, was Tab gerade tut */}
       {!nurLesen && (
-        <div className="ava-langtext-leiste" role="toolbar" aria-label="Format">
-          <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('bold')} title="Fett (Strg+B)" aria-label="Fett" aria-pressed={!!zustand.bold}>
-            <b>F</b>
-          </button>
-          <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('italic')} title="Kursiv (Strg+I)" aria-label="Kursiv" aria-pressed={!!zustand.italic}>
-            <i>K</i>
-          </button>
-          <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('underline')} title="Unterstrichen (Strg+U)" aria-label="Unterstrichen" aria-pressed={!!zustand.underline}>
-            <u>U</u>
-          </button>
-          <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={() => befehl('insertUnorderedList')} title="Aufzählung" aria-label="Aufzählung" aria-pressed={!!zustand.insertUnorderedList}>
-            • Liste
-          </button>
-        </div>
-      )}
-      <div
-        ref={ref}
-        className="ava-langtext-flaeche"
-        role="textbox"
-        aria-multiline="true"
-        aria-label="Langtext"
-        aria-describedby={nurLesen ? undefined : hinweisId}
-        aria-readonly={nurLesen || undefined}
-        onKeyUp={zustandLesen}
-        onMouseUp={zustandLesen}
-        contentEditable={!nurLesen}
-        suppressContentEditableWarning
-        spellCheck
-        lang="de"
-        onFocus={() => (fokus.current = true)}
-        onInput={() => ref.current && entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current))}
-        onBlur={uebernehmen}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            // zweistufig: erstes Esc gibt Tab frei (weiter zum nächsten Feld), zweites verlässt das Feld (zurück zur Tabelle)
-            if (nurLesen || tabFrei.current) ref.current?.blur();
-            else {
-              e.preventDefault();
-              tabFrei.current = true;
-            }
-          } else if (e.key === 'Tab') {
-            // Tab setzt einen Tabulator (wie in der LV-Datei); Umschalt+Tab und Tab nach Esc wechseln das Feld
-            if (!nurLesen && !tabFrei.current && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing && ref.current) {
-              e.preventDefault();
-              tabulatorEinfuegen(ref.current);
-              // für den Ersatzweg ohne insertText (der löst selbst kein input aus)
-              entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current));
-            }
-          } else if (e.key !== 'Shift') tabFrei.current = false;
-        }}
-      />
-      {!nurLesen && (
-        <span id={hinweisId} className="field-hint">
-          Tab setzt einen Tabulator. Zum nächsten Feld: Esc, dann Tab. Zurück zur Tabelle: zweimal Esc.
+        <span id={hinweisId} className="field-hint" aria-live="polite">
+          {tabFreiSichtbar ? 'Tab: weiter zum nächsten Feld. Esc: zurück zur Tabelle.' : 'Tab setzt einen Tabulator. Zum nächsten Feld: Esc, dann Tab. Zurück zur Tabelle: zweimal Esc.'}
         </span>
       )}
-    </div>
+    </>
   );
 }
