@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Abschnitt, Hinweis, LvElement, Position, PositionsArt } from '../../lv/modell';
+import type { Abschnitt, Hinweis, Lv, LvElement, Position, PositionsArt } from '../../lv/modell';
 import { aendereElement, finde, POSITIONSARTEN } from '../../lv/modell';
 import { summen } from '../../lv/rechnen';
 import { euro } from '../../abrechnung/pruefung';
@@ -18,6 +18,7 @@ export const einheitPatch = (einheit: string): Partial<Position> => ({ einheit, 
 export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
   const offen = useAva((s) => s.lv)!;
   const auswahl = useAva((s) => s.auswahl);
+  const markierung = useAva((s) => s.markierung);
   const [bibliothek, setBibliothek] = useState(false);
   const [speichern, setSpeichern] = useState(false);
   /** Rückmeldung nach „Als Vorlage speichern“ (gilt für das Element, an dem gespeichert wurde) */
@@ -36,6 +37,9 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
     if (e.key === 'Escape' && !e.defaultPrevented && onZurueck) onZurueck();
   };
 
+  // nur, was es (nach Rückgängig) noch gibt – wie die Tabelle
+  const vorhanden = markierung.filter((id) => finde(lv.elemente, id));
+  if (vorhanden.length > 1) return <MehrfachPanel ids={vorhanden} lv={lv} nurAslv={offen.format === 'aslv'} />;
   if (!el) {
     return (
       <div className="ava-panel">
@@ -169,6 +173,53 @@ function AbschnittInfo({ a }: { a: Abschnitt }) {
   return (
     <div className="ava-panel-summe">
       {anzahl} Position(en) · Summe Kostenansatz: <strong>{euro(s?.get(0) ?? 0)}</strong>
+    </div>
+  );
+}
+
+/**
+ * Eigenschaften bei Mehrfachauswahl: was für alle gewählten Positionen gemeinsam gilt – Kostengruppe und Art (ein
+ * Schritt im Verlauf). Ein Feld mit verschiedenen Werten bleibt leer und nennt das.
+ */
+function MehrfachPanel({ ids, lv, nurAslv }: { ids: string[]; lv: Lv; nurAslv: boolean }) {
+  const elemente = ids.map((id) => finde(lv.elemente, id)?.el).filter((e): e is LvElement => !!e);
+  const pos = elemente.filter((e): e is Position => e.art === 'position');
+  const kgs = new Set(pos.map((p) => p.kostengruppe ?? ''));
+  const arten = new Set(pos.map((p) => p.positionsart));
+  const fuerAlle = (patch: Partial<Position>) =>
+    useAva.getState().lvAendern((l) => ({ ...l, elemente: pos.reduce((liste, p) => aendereElement(liste, p.id, (e) => ({ ...(e as Position), ...patch })), l.elemente) }));
+  const abschnitte = elemente.filter((e) => e.art === 'abschnitt').length;
+  const sonst = elemente.length - pos.length - abschnitte;
+  const teile = [pos.length && `${pos.length} Position${pos.length === 1 ? '' : 'en'}`, abschnitte && `${abschnitte} Abschnitt${abschnitte === 1 ? '' : 'e'}`, sonst && `${sonst} Hinweis${sonst === 1 ? '' : 'e'}`].filter(Boolean);
+  return (
+    <div className="ava-panel">
+      <div className="ava-panel-kopf">
+        <span className="marke">{elemente.length} gewählt</span>
+        <span className="muted small-text">{teile.join(', ')}</span>
+      </div>
+      {pos.length > 0 ? (
+        <>
+          <Feld label="Kostengruppe (DIN 276)" hinweis={kgs.size > 1 ? 'verschieden – eine Eingabe gilt für alle gewählten Positionen' : 'gilt für alle gewählten Positionen'}>
+            <TextEingabe wert={kgs.size === 1 ? [...kgs][0] : ''} placeholder={kgs.size > 1 ? 'verschieden' : undefined} onChange={(kg) => fuerAlle({ kostengruppe: kg.trim() || undefined })} />
+          </Feld>
+          <Feld label="Art der Position" hinweis={arten.size > 1 ? 'verschieden' : undefined}>
+            <select value={arten.size === 1 ? [...arten][0] : ''} onChange={(e) => e.target.value && fuerAlle({ positionsart: e.target.value as PositionsArt })}>
+              {arten.size > 1 && <option value="">verschieden</option>}
+              {POSITIONSARTEN.map((a) => (
+                <option key={a.id} value={a.id} disabled={nurAslv && !!a.nurEigen && !(arten.size === 1 && arten.has(a.id))}>
+                  {a.name}
+                  {nurAslv && a.nurEigen ? ' (nicht in .aslv)' : ''}
+                </option>
+              ))}
+            </select>
+          </Feld>
+        </>
+      ) : (
+        <p className="muted">Keine Position gewählt – Kostengruppe und Art gelten nur für Positionen.</p>
+      )}
+      <p className="muted small-text">
+        Strg+C/X/V, Strg+D und Entf wirken auf alle gewählten Elemente. Verschieben: ziehen – oder Strg+X, Zielzeile wählen, Strg+V. Esc wählt nur die zuletzt angeklickte Zeile.
+      </p>
     </div>
   );
 }

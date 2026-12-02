@@ -126,6 +126,26 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
   Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
   im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
+- **Mehrfachauswahl:** Strg+Klick nimmt eine Zeile dazu bzw. weg, Umschalt+Klick und Umschalt+↑/↓ wählen den Bereich
+  vom zuletzt einzeln gewählten Element aus, Strg+A alle sichtbaren Zeilen, Esc nur die zuletzt angeklickte.
+  Ausschneiden, Kopieren, Einfügen (die Ablage hält dann mehrere Elemente, eingefügt in LV-Reihenfolge hinter der
+  gewählten Zeile), Duplizieren (jede Kopie hinter ihr Original) und Entfernen (nach Rückfrage) wirken auf alle; ein
+  gewählter Abschnitt nimmt seinen Inhalt mit. Die Karte „Eigenschaften“ zeigt dann die Anzahl sowie Kostengruppe und
+  Art der Position für alle gewählten Positionen (verschiedene Werte bleiben leer). Nach oben/unten und Ein-/Ausrücken
+  gelten nur für ein Element; mehrere werden gezogen.
+- **Ziehen & Ablegen:** Zeilen (bzw. die Mehrfachauswahl) lassen sich mit der Maus verschieben – auf eine Position
+  obere Hälfte davor, untere dahinter, auf einen Abschnitt oberes Drittel davor, sonst ans Ende hinein (Linie bzw.
+  gestrichelter Rahmen zeigt das Ziel). Ziele, die die Gliederung verletzen (Position hinter einem Abschnitt derselben
+  Ebene, mehr Abschnittsebenen als die OZ-Maske, in sich selbst), nehmen nichts an. Aus einem Feld heraus wird Text
+  markiert, nicht gezogen. Die OZ werden wie beim Verschieben nachgeführt, wenn eingeschaltet.
+- **Suchen & Ersetzen** („Mehr“ › „Suchen & Ersetzen …“, Strg+H in der Tabelle; Strg+F springt in die Suche der
+  Leiste): in Kurz- und Langtexten des ganzen LV, mit Groß-/Kleinschreibung und „Nur ganze Wörter“. Die Treffer stehen
+  je Element mit Ausschnitt und Anzahl; „Zeigen“ wählt das Element, „Ersetzen“ ersetzt nur dort, „Alle ersetzen“
+  überall – ein Schritt im Verlauf. Ersetzt wird je Formatlauf, die Formatierung bleibt; eine Fundstelle, die über eine
+  Formatgrenze reicht (z. B. halb fett), wird genannt und bleibt stehen.
+- **LV prüfen** („Mehr“ › „LV prüfen …“): listet Positionen ohne Kurztext, Menge oder Einheit (hervorgehoben – ohne
+  sie können Bieter nicht sinnvoll anbieten) sowie ohne Langtext, Kostengruppe oder Preis im Kostenansatz und leere
+  Abschnitte; „Zeigen“ wählt das Element.
 - **Ordnungszahlen** (Menü „OZ ▾“ in der Werkzeugleiste, auch im Kontextmenü): **OZ automatisch nachführen**
   (persönliche Einstellung je Arbeitsplatz, Vorgabe an) – ist das LV fortlaufend nach der OZ-Maske nummeriert, bleibt
   es das: Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden alle OZ neu vergeben.

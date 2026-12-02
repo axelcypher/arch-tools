@@ -268,7 +268,8 @@ und `ZEICHENFLAECHE_GRUND` in `planFarbe.ts` müssen zu `--canvas-filter` und `-
 - Werkzeug-Dialoge mit Nebenaktionen (z. B. Fehlerprotokoll: „Kopieren“, „Speichern …“, „Leeren“): Nebenaktionen
   links, dann ein Abstandhalter (`.tb-spacer`), der Hauptknopf („Schließen“) rechts – alles in `.dialog-buttons`.
 - **Enter** löst den Hauptknopf aus: Inhalt in `<form onSubmit>`, Hauptknopf `type="submit"`, alle anderen
-  `type="button"`.
+  `type="button"`. Ausnahme Suchen & Ersetzen (FABRIO): Enter im Suchfeld springt ins Feld „Ersetzen durch“, damit
+  beim Tippen des Suchbegriffs nichts ersetzt wird; erst Enter dort löst „Alle ersetzen“ aus (rückgängig mit Strg+Z).
 - Optionen, die nur zu einer Wahl gehören, erst bei dieser Wahl zeigen (Beispiel: Vorlagen-Knöpfe im Excel-Dialog nur
   bei „Eigene Vorlage“).
 - In Rückfragen mit Gefahr-Knopf (`art: 'danger'`, z. B. „Löschen“, „Verwerfen“) liegen Erstfokus und Enter nie auf

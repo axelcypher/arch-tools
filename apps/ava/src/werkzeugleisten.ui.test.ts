@@ -99,7 +99,7 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     const hinzufuegen = [...l.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find((b) => b.textContent?.trim() === 'Hinzufügen')!;
     expect(await menue(hinzufuegen)).toEqual(['Abschnitt', 'Unterabschnitt', 'Hinweis', 'Vorbemerkung', 'Aus Vorlage …']);
     // Gefahr-Punkt am Ende hinter einem Trenner
-    expect(await menue(mehr(l))).toEqual(['Ausschneiden', '—', 'Entfernen']);
+    expect(await menue(mehr(l))).toEqual(['Suchen & Ersetzen …', 'LV prüfen …', '—', 'Ausschneiden', '—', 'Entfernen']);
   });
 
   it('Gewerk-Kopf: ein Menü „LV“ statt „Neues LV“ und „LV“', async () => {
@@ -253,7 +253,7 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
         '—',
         'OZ',
         '—',
-        'Ausschneiden',
+        'Suchen & Ersetzen …',
       ]);
       await breite(380);
       expect(weg()).toEqual(['hinzufuegen', 'gliederung', 'ablage', 'oz', 'verlauf']);

@@ -82,12 +82,16 @@ interface AvaZustand {
   ansicht: Ansicht;
   /** gewähltes Element im LV */
   auswahl: string | null;
+  /** Mehrfachauswahl in der LV-Liste (Strg/Umschalt+Klick): alle gewählten Elemente samt `auswahl`; leer = nur `auswahl` */
+  markierung: string[];
   busy: string | null;
 
   einstellungenLaden(): Promise<void>;
   einstellungenSetzen(e: AvaEinstellungen): Promise<void>;
   setAnsicht(a: Ansicht): void;
   setAuswahl(id: string | null): void;
+  /** mehrere Elemente wählen; `auswahl` ist das zuletzt angeklickte (Eigenschaften, Anker für Umschalt+Klick) */
+  setMarkierung(ids: string[], auswahl: string | null): void;
   setBusy(b: string | null): void;
   projektOeffnen(o: { ordner: string; oap: string; name: string; meta: ProjectMeta }): Promise<void>;
   projektSchliessen(): void;
@@ -119,6 +123,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
   lv: null,
   ansicht: { art: 'uebersicht' },
   auswahl: null,
+  markierung: [],
   busy: null,
 
   async einstellungenLaden() {
@@ -140,12 +145,13 @@ export const useAva = create<AvaZustand>((set, get) => ({
     await get().neuLaden();
   },
   setAnsicht: (ansicht) => set({ ansicht }),
-  setAuswahl: (auswahl) => set({ auswahl }),
+  setAuswahl: (auswahl) => set({ auswahl, markierung: [] }),
+  setMarkierung: (ids, auswahl) => set({ markierung: ids.length > 1 ? ids : [], auswahl }),
   setBusy: (busy) => set({ busy }),
 
   async projektOeffnen(o) {
     const { fs } = get();
-    set({ busy: 'Projekt wird gelesen …', lv: null, auswahl: null });
+    set({ busy: 'Projekt wird gelesen …', lv: null, auswahl: null, markierung: [] });
     try {
       let ava = leeresAvaProjekt();
       let namensschema: unknown;
@@ -161,7 +167,7 @@ export const useAva = create<AvaZustand>((set, get) => ({
       set({ busy: null });
     }
   },
-  projektSchliessen: () => set({ projekt: null, lv: null, auswahl: null, ansicht: { art: 'uebersicht' } }),
+  projektSchliessen: () => set({ projekt: null, lv: null, auswahl: null, markierung: [], ansicht: { art: 'uebersicht' } }),
 
   async neuLaden() {
     const { fs, projekt, einstellungen } = get();
@@ -237,16 +243,16 @@ export const useAva = create<AvaZustand>((set, get) => ({
       if (!r) throw new Error(`${datei.pfad}: nicht gefunden`);
       if (datei.format === 'aslv') {
         const g = aslvLesen(r.daten);
-        set({ lv: { gewerk, datei, format: 'aslv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], programmVersion: g.programmVersion }, auswahl: null });
+        set({ lv: { gewerk, datei, format: 'aslv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], programmVersion: g.programmVersion }, auswahl: null, markierung: [] });
       } else {
         const g = eigenLesen(r.daten);
-        set({ lv: { gewerk, datei, format: 'oalv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], roh: g.roh }, auswahl: null });
+        set({ lv: { gewerk, datei, format: 'oalv', bytes: r.daten, stand: r.stand, lv: g.lv, basis: g.lv, verlauf: [], zukunft: [], roh: g.roh }, auswahl: null, markierung: [] });
       }
     } finally {
       set({ busy: null });
     }
   },
-  lvSchliessen: () => set({ lv: null, auswahl: null }),
+  lvSchliessen: () => set({ lv: null, auswahl: null, markierung: [] }),
   lvAendern(f) {
     const o = get().lv;
     if (!o) return;

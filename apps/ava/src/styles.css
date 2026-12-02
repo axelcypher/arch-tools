@@ -1688,3 +1688,61 @@
 .ava-oz-warnsymbol {
   color: var(--warn-text);
 }
+
+/* Ziehen in der LV-Liste: Linie vor bzw. hinter der Zielzeile, gestrichelter Rahmen beim Ablegen in einen Abschnitt
+   (wie das Ziel beim Ziehen von Vorlagen auf eine Gruppe) */
+/* höher gewichtet als die Akzentlinie gewählter bzw. überfahrener Zeilen (core, td:first-child), damit die Ziellinie
+   auch in der OZ-Spalte durchläuft; eine gewählte Zielzeile behält ihre Linie links */
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-vor td,
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-vor td:first-child {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-nach td,
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-nach td:first-child {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.selected.ava-ziel-vor td:first-child {
+  box-shadow:
+    inset 0 2px 0 var(--accent),
+    inset 3px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.selected.ava-ziel-nach td:first-child {
+  box-shadow:
+    inset 0 -2px 0 var(--accent),
+    inset 3px 0 var(--accent);
+}
+
+/* gezogene Zeilen, solange gezogen wird: abgeblendet, damit sichtbar ist, was mitwandert */
+.ava-lv-zeilen tr.ava-gezogen td {
+  color: var(--muted);
+}
+
+.ava-lv-zeilen tr.ava-ziel-in {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+/* Suchen & Ersetzen, LV prüfen: Optionen in einer umbrechenden Reihe, Treffer in einer rollenden Liste */
+.ava-suchen-optionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: var(--s2) 0;
+}
+
+.ava-suchen-liste {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-bottom: var(--s3);
+}
+
+.ava-suchen-knoepfe {
+  white-space: nowrap;
+}
+
+.ava-suchen-knoepfe button + button {
+  margin-left: var(--s1);
+}
