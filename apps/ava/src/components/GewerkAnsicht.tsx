@@ -14,6 +14,7 @@ import { LvEditor, lvNeuNummerieren } from './lv/LvEditor';
 import { Angebote } from './lv/Angebote';
 import { AuftragAnsicht } from './lv/Auftrag';
 import { RechnungenAnsicht } from './abrechnung/RechnungenAnsicht';
+import { AufmassAnsicht } from './abrechnung/Aufmass';
 import { Dateiliste } from './Dateiliste';
 import { gaebWaehlen, useGaebExport } from './lv/Gaeb';
 import { LvKopfDialog } from './lv/LvKopfDialog';
@@ -27,6 +28,7 @@ const TABS: { id: GewerkTab; text: string; kurz: string; title: string; lv?: boo
   { id: 'lv', text: 'Leistungsverzeichnis', kurz: 'LV', title: 'Gliederung, Positionen, Texte, Mengen', lv: true, kopf: true },
   { id: 'angebote', text: 'Angebote & Preisspiegel', kurz: 'Angebote', title: 'Bieter, Preise erfassen, Preisspiegel, Rangfolge', lv: true, kopf: true },
   { id: 'auftrag', text: 'Auftrag & Nachträge', kurz: 'Auftrag', title: 'Vergabe, Auftragssumme, Nachträge, Übernahme in die Kostenkontrolle', kopf: true },
+  { id: 'aufmass', text: 'Aufmaß & Abrechnung', kurz: 'Aufmaß', title: 'Mengenermittlung fürs LV, Aufmaß je Position und Abrechnungsstand, Mengenvergleich', lv: true, kopf: true },
   { id: 'rechnungen', text: 'Rechnungen', kurz: 'Rechnungen', title: 'Rechnungen dieses Gewerks aus allen Quellen, neue Rechnung prüfen' },
   { id: 'dateien', text: 'Dateien & Korrespondenz', kurz: 'Dateien', title: 'Auftrag, Nachträge, Schriftverkehr, Mails' },
 ];
@@ -224,6 +226,8 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
         <Angebote />
       ) : t.id === 'auftrag' ? (
         <AuftragAnsicht gewerk={gewerk} />
+      ) : t.id === 'aufmass' ? (
+        <AufmassAnsicht />
       ) : t.id === 'rechnungen' ? (
         <RechnungenAnsicht gewerk={gewerk} />
       ) : (

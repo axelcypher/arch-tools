@@ -1746,3 +1746,41 @@
 .ava-suchen-knoepfe button + button {
   margin-left: var(--s1);
 }
+
+/* ---------- Aufmaß & Abrechnung ---------- */
+
+.ava-aufmass-frueher {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ava-aufmass-frueher li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ava-aufmass-ansatz td:first-child {
+  min-width: 6em;
+}
+
+.ava-aufmass-ansatz td:nth-child(2) {
+  width: 100%;
+  min-width: 7em;
+}
+
+/* Meldungen über der Tabelle im bündigen Rumpf: mit Abstand zum Kartenrand */
+.ava-aufmass-meldung {
+  margin: var(--s2) var(--s3) 0;
+}
+
+.ava-aufmass-vorschlag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}

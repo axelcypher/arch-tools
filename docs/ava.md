@@ -76,7 +76,7 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
 ### Gewerk
 
 Eine Karte je Tab: im Kartenkopf Kennung und Bezeichnung, darunter die Tabs mit Auftragnehmer und Ordner, darunter
-die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote und Auftrag rechts im Kartenkopf der
+die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote, Auftrag und Aufmaß rechts im Kartenkopf der
 **LV-Kopf**: die LV-Dateien des Gewerks (aktuelle zuerst, Archiv gekennzeichnet; Format im Tooltip),
 ein Menü „LV ▾“ (neues leeres LV, neues LV aus einer GAEB-Datei X81–X86; bei offenem LV dahinter die Befehle für
 das ganze LV: LV-Eigenschaften, Neu nummerieren, Drucken, GAEB-Export – ein Menü für alles zum LV, auch wenn
@@ -85,7 +85,7 @@ ohne offenes LV nur die zwei Punkte zum Anlegen darin stehen). „Speichern“ s
 Namen „Speichern – ungespeicherte Änderungen“; ohne offenes LV gesperrt – alles andere speichert FABRIO beim Verlassen
 des Felds). Beim Betreten öffnet sich das aktuellste LV. Wer mit ungespeicherten Änderungen das Gewerk
 oder Projekt wechselt, wird gefragt. Die Tabs lassen sich mit ←/→ wechseln; bei schmalem Fenster tragen sie
-kurze Namen (LV, Angebote, Auftrag, Rechnungen, Dateien).
+kurze Namen (LV, Angebote, Auftrag, Aufmaß, Rechnungen, Dateien).
 
 Was eine LV-Datei (.aslv) nicht aufnehmen kann – Nachträge, Auftragsdatum, Bieter gewertet/ausgeschlossen,
 Angebotsdatum, Preisanteile, Grund-, Wahl- und Zulagepositionen –, ist bei einer .aslv gesperrt und mit dem
@@ -244,6 +244,36 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Auftragssumme im LV abweicht.
 - Auftragnehmer & Zahlung: Firma, Ansprechpartner, E-Mail, Telefon, und wer die Rechnungen zahlt (für die
   Mailentwürfe; leer = Vorgabe des Projekts, sonst der Bauherr). Dokumente im Auftragsordner mit Knopf „Öffnen“.
+
+**Aufmaß & Abrechnung** (`abrechnung/aufmass.ts`, `components/abrechnung/Aufmass.tsx`): Mengenermittlung und Aufmaß
+je LV. In der Leiste der **Stand** – „Mengenermittlung fürs LV“ (vor der Vergabe) oder ein Abrechnungsstand
+(„+ Abrechnungsstand“ legt die nächste Abschlagsrechnung an; Datum daneben, Umbenennen, „Schlussrechnung“ – nur an
+einem Stand – und Löschen im Menü „Mehr“). Links alle Positionen mit Abschnitten als Gruppenzeilen: LV-Menge, bisher (Stände davor), dieser Stand,
+gesamt (kumuliert), Abweichung zur LV-Menge, Einheitspreis des Auftragnehmers (ohne Auftrag der Kostenansatz, mit
+Hinweis) und Betrag gesamt; in der Mengenermittlung LV-Menge, ermittelt und Abweichung. Rechts die **Aufmaßzeilen**
+der gewählten Position im gewählten Stand: Ort/Bauteil und Rechenansatz („2 × 3,50 × 2,75“, „(4,20 + 3,10) * 2“,
+Abzüge mit Minus), Ergebnis auf drei Stellen, Summe; frühere Stände als Summe darüber. Eine Zeile mit Ansatz wird erst
+nach Rückfrage gelöscht (in der Projektdatei gibt es kein Rückgängig). Im Fuß bisher, dieser Stand und gesamt (netto
+ohne Nachlass) sowie Marken für Abweichungen über 10 % (§ 2 Abs. 3 VOB/B, sofern vereinbart: bei einer Mehrmenge über
+110 % ein neuer Einheitspreis für die darüber hinausgehende Menge, bei einer Mindermenge über 10 % eine Erhöhung des
+Einheitspreises auf Verlangen; Mehrmengen in jedem Stand, Mindermengen erst in der Schlussrechnung und nur bei
+Positionen, die in die Summe zählen – nicht bei Pauschalen und nicht bei einer Grundposition, deren Wahlposition
+abgerechnet wird), Positionen ohne Preis, gemessene Bedarfs- und Wahlpositionen (nur abrechnen, wenn angeordnet bzw.
+gewählt), Pauschalen zum Prüfen und Zeilen ohne Position. Pauschalen werden nach Leistungsstand anteilig zur LV-Menge
+abgerechnet (0,4 psch = 40 % des Pauschalpreises), höchstens mit der Pauschale (§ 2 Abs. 7 VOB/B); mehr aufgemessen
+heißt „über Pauschale“ (nur mit Nachtrag), in der Schlussrechnung nicht voll abgerechnet „Pauschale offen“ (Teilleistung
+entfallen? § 8 Abs. 1, § 2 Abs. 4 VOB/B). Stundenlohnpositionen sind gekennzeichnet – sie werden nach Stundenzetteln
+abgerechnet (§ 15 VOB/B). „Ermittelte Mengen ins LV
+übernehmen …“ trägt das Ergebnis der Mengenermittlung als LV-Menge ein (ein Schritt im Verlauf), solange das LV nicht
+verschickt ist (dieselben Gründe wie bei festen OZ: Bieter, Angebote, Auftrag, Nachträge). Gespeichert wird in der Projektdatei (Abschnitt `ava`, `aufmasse`), nicht in
+der LV-Datei – die bleibt für das Originalprogramm unverändert; die Zeilen hängen an der vollen OZ. Passt eine OZ zu
+keiner Position mehr (etwa nach „Neu nummerieren“ vor der Vergabe), stehen die Zeilen ohne gewählte Position rechts
+und lassen sich mit der richtigen OZ wieder zuordnen. Das Aufmaß hängt am Pfad der LV-Datei: Wird sie umbenannt oder
+verschoben, meldet der Tab das Aufmaß der verschwundenen Datei und bietet „Diesem LV zuordnen“ an (solange das offene LV
+noch keins hat). In der Rechnungsprüfung schlägt FABRIO die kumulierte Summe des passenden Abrechnungsstands als
+Netto-Freigabesumme vor (Abschlagsrechnung Nr. n → Stand n, Schlussrechnung → der als Schlussrechnung gekennzeichnete,
+sonst der letzte), mit dem Nachlass aus dem Angebot („Übernehmen“) und mit dem, was darin steckt oder fehlt: Bedarfs-
+und Wahlpositionen, Positionen ohne Preis, Abweichungen über 10 %, Pauschalen, fehlendes Kennzeichen „Schlussrechnung“.
 
 **Rechnungen** und **Dateien & Korrespondenz:** siehe unten bzw. alle Dateien des Gewerks (Auftrag,
 Rechnungen, LV-Dateien, Mails mit Vorschau, weitere; feste Spalten Datei, Unterordner, Größe, geändert; Archiv
@@ -528,7 +558,9 @@ Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
 
 `kostenkontrolle` (gewählte Mappe), `zahler`, `gewerke` (je Kennung Firma, Ansprechpartner, E-Mail, Telefon,
 Zahler, Kostengruppe), `rechnungen` (Prüfungen: Gewerk, Nummer, Art, laufende Nummer, Firma, Daten, Korrektur,
-Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`. Geändert wird
+Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`, `aufmasse` (je Gewerk und LV-Datei die
+Abrechnungsstände mit Nummer, Bezeichnung, Datum, Schlussrechnung und die Aufmaßzeilen mit OZ, Stand, Ort und
+Rechenansatz). Geändert wird
 immer auf dem frisch gelesenen Stand der Datei (`avaDaten.ts`), damit Änderungen anderer Apps erhalten bleiben;
 Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines Kollegen), bleiben erhalten.
 
@@ -584,7 +616,10 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
   Order-Summen) und eine neue LV-Datei aus der Vorlage.
 - **Abrechnung in der LV-Datei:** Aufmaße, Rechnungen und Zahlungen (`Billing`, `Paying`, `Summary`) des
   Originalprogramms werden noch nicht geschrieben, nur unverändert bewahrt – dafür fehlt eine LV-Datei mit
-  erfassten Rechnungen als Muster. Bis dahin stehen die Rechnungen in der Kostenkontrolle und in der Projektdatei.
+  erfassten Rechnungen als Muster. Bis dahin stehen Aufmaß und Rechnungen in der Projektdatei bzw. der
+  Kostenkontrolle.
+- **Aufmaß:** Rechenansätze mit Zahlen und Grundrechenarten; die Formelnummern der REB 23.003 und der Austausch als
+  GAEB X31 fehlen noch, ebenso ein gedrucktes Aufmaßblatt.
 - **Nachträge in der LV-Datei:** Nachtragspositionen tragen ihre Nummer (CONo); eigene Order-Einträge je Nachtrag
   werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist.
 - **Grund-, Wahl- und Zulagepositionen** gibt es nur im eigenen Format; ihre Kennzeichnung in der LV-Datei ist

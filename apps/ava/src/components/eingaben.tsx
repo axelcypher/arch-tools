@@ -144,6 +144,7 @@ export function TextEingabe({
   label,
   feld,
   startfokus,
+  ungueltig,
 }: {
   wert: string | undefined;
   onChange: (s: string) => void;
@@ -160,6 +161,8 @@ export function TextEingabe({
   feld?: string;
   /** erstes Feld eines Dialogs bzw. einer Einstellungsseite (data-startfokus) */
   startfokus?: boolean;
+  /** Inhalt ungültig (aria-invalid) – das Aussehen setzt die Klasse, z. B. `feld-fehler` */
+  ungueltig?: boolean;
 }) {
   const [text, setText] = useState(wert ?? '');
   const fokus = useRef(false);
@@ -177,6 +180,7 @@ export function TextEingabe({
     'aria-label': label,
     'data-feld': feld,
     'data-startfokus': startfokus ? '' : undefined,
+    'aria-invalid': ungueltig || undefined,
     onFocus: () => {
       fokus.current = true;
     },

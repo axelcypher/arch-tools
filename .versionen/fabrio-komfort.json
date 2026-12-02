@@ -1,6 +1,6 @@
 {
   "ava": {
     "stufe": "minor",
-    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“ auf fehlende Angaben."
+    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“; neuer Bereich „Aufmaß & Abrechnung“ mit Mengenermittlung, Aufmaßzeilen je Abrechnungsstand, Mengenvergleich und Vorschlag für die Rechnungsprüfung."
   }
 }

@@ -95,7 +95,7 @@ export async function lvNeuNummerieren(abschnitt?: { id: string; oz: string }) {
 }
 
 /** Längste OZ nach der Maske (in Zeichen) – die OZ-Spalte hält diese Breite, damit sie beim Ein- und Ausrücken nicht springt */
-const ozBreite = (lv: Lv) => {
+export const ozBreite = (lv: Lv) => {
   const ebenen = lv.ozMaske.ebenen.filter((e) => e.aktiv);
   return ebenen.reduce((n, e) => n + e.stellen + 1, 0) + lv.ozMaske.position.stellen;
 };

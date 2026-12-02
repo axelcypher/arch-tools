@@ -30,7 +30,7 @@ import { globaleAva, lvDateiname } from './platzhalter';
 
 const log = logger('ava');
 
-export type GewerkTab = 'lv' | 'angebote' | 'auftrag' | 'rechnungen' | 'dateien';
+export type GewerkTab = 'lv' | 'angebote' | 'auftrag' | 'aufmass' | 'rechnungen' | 'dateien';
 
 export type Ansicht =
   | { art: 'uebersicht' }
