@@ -8,8 +8,8 @@ import { vollerPfad } from '../dateien';
 import type { LvDatei } from '../projekt';
 import { aktuelleLvs } from '../projekt';
 import type { GewerkTab } from '../store';
-import { gewerkOrdner, lvGeaendert, useAva } from '../store';
-import { lvSpeichernMitMeldung, lvWeiter } from '../App';
+import { gewerkOrdner, useAva } from '../store';
+import { lvWeiter } from '../App';
 import { LvEditor, lvNeuNummerieren } from './lv/LvEditor';
 import { Angebote } from './lv/Angebote';
 import { AuftragAnsicht } from './lv/Auftrag';
@@ -95,7 +95,6 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
   };
 
   const offenesLv = lv?.gewerk === gewerk ? lv : null;
-  const lvOffenGeaendert = lvGeaendert(offenesLv);
   const t = TABS.find((x) => x.id === tab) ?? TABS[0];
   /**
    * Tab wechseln. Jede Ansicht bringt ihre eigene Karte mit (samt Tabs im Kopf), die Karte wird also neu eingehängt –
@@ -167,17 +166,6 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
         >
           LV
         </MenueKnopf>
-        {offenesLv && (
-          <button
-            className={`ava-speichern${lvOffenGeaendert ? ' ungespeichert' : ''}`}
-            onClick={() => void lvSpeichernMitMeldung()}
-            disabled={!lvOffenGeaendert}
-            aria-label={lvOffenGeaendert ? 'Speichern – ungespeicherte Änderungen' : undefined}
-            title={lvOffenGeaendert ? 'LV speichern (Strg+S) – ungespeicherte Änderungen' : 'LV speichern (Strg+S) – keine Änderungen'}
-          >
-            Speichern
-          </button>
-        )}
       </div>
     ) : undefined,
     tabs: (

@@ -43,7 +43,7 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
 
 - **Projektwahl** wie in allen Apps (Projektübersicht aus den Stammordnern, zuletzt geöffnet). Gelesen werden
   nur die Ordnerliste, die Kostenkontrolle und die Projektdatei; LV-Dateien erst beim Öffnen. „Datei → Aktualisieren“
-  (Fuß der Navigation) liest neu ein – und automatisch, wenn das Fenster wieder in den Vordergrund kommt.
+  liest neu ein – und automatisch, wenn das Fenster wieder in den Vordergrund kommt.
 - **Schließen in Arkly** (Fenster, Tab, Andocken, Herauslösen, Update-Neustart): FABRIO übernimmt vorher die gerade
   laufende Eingabe und wartet auf laufendes Speichern: Projektdatei (auch Stammdaten), Kostenkontrolle, LV (auch neu
   angelegt), Rechnungsablauf, PDF-Ablage und Mailentwürfe der Bauleitung, Vorlagetexte (`vorDemSchliessen`, höchstens
@@ -56,7 +56,8 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   gilt dann auch für Felder außerhalb des LV (Stammdaten, Bauleitung): Arkly fragt nach, obwohl diese Felder sich beim
   Verlassen selbst speichern – verloren geht dabei nichts. Ohne offenes LV übernimmt FABRIO eine laufende Eingabe vor
   dem Schließen und speichert sie.
-- **Aufbau** (design.md „Fläche und Karten“): Auf der Fläche stehen die Navigation als Seitenkarte und die Ansicht
+- **Aufbau** (design.md „Fläche und Karten“): Unter der Titelleiste die Werkzeugleiste der App mit „Datei“ und
+  „Speichern“ (wie in allen Apps), darunter auf der Fläche die Navigation als Seitenkarte und die Ansicht
   als Karten mit Kartenkopf; jede Karte scrollt für sich, Werkzeugleisten stehen fest unter dem Kartenkopf.
   Bautagebuch und Protokolle zeigen links die Liste, rechts den Bericht; der Rechnungseingang Scans, Vorschau und
   Zuordnung als drei Karten (Listen in der Breite ziehbar).
@@ -79,9 +80,10 @@ die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote und Auf
 **LV-Kopf**: die LV-Dateien des Gewerks (aktuelle zuerst, Archiv gekennzeichnet; Format im Tooltip),
 ein Menü „LV ▾“ (neues leeres LV, neues LV aus einer GAEB-Datei X81–X86; bei offenem LV dahinter die Befehle für
 das ganze LV: LV-Eigenschaften, Neu nummerieren, Drucken, GAEB-Export – ein Menü für alles zum LV, auch wenn
-ohne offenes LV nur die zwei Punkte zum Anlegen darin stehen) und „Speichern“ (Strg+S; übernimmt auch die gerade
-laufende Eingabe; bei ungespeicherten Änderungen mit Punkt am Knopf und im Namen „Speichern – ungespeicherte
-Änderungen“). Beim Betreten öffnet sich das aktuellste LV. Wer mit ungespeicherten Änderungen das Gewerk
+ohne offenes LV nur die zwei Punkte zum Anlegen darin stehen). „Speichern“ steht wie in allen Apps links oben neben
+„Datei“ (Strg+S; übernimmt auch die gerade laufende Eingabe; bei ungespeicherten Änderungen mit Punkt am Knopf und im
+Namen „Speichern – ungespeicherte Änderungen“; ohne offenes LV gesperrt – alles andere speichert FABRIO beim Verlassen
+des Felds). Beim Betreten öffnet sich das aktuellste LV. Wer mit ungespeicherten Änderungen das Gewerk
 oder Projekt wechselt, wird gefragt. Die Tabs lassen sich mit ←/→ wechseln; bei schmalem Fenster tragen sie
 kurze Namen (LV, Angebote, Auftrag, Rechnungen, Dateien).
 
@@ -392,7 +394,7 @@ Bauaufsicht).
 
 ## Einstellungen
 
-Seite **FABRIO** im zentralen Einstellungsdialog („Datei → Einstellungen …“ im Fuß der Navigation, Strg+,; siehe
+Seite **FABRIO** im zentralen Einstellungsdialog („Datei → Einstellungen …“, Strg+,; siehe
 „Zentrale Einstellungen“ unten) mit den Abschnitten Ablage (Verweis), Rechnungen (Muster als Verweis, Erkennen
 ausprobieren, Rechnungsarten, Nummer und Deckblatt), Prüfung (Vorgaben für USt, Umlage, Einbehalt der Abschläge,
 Sicherheit für Mängelansprüche bei Schlussrechnungen, Nachlass, Skonto), Deckblatt (Briefbogen, Büro, Unterschrift,
@@ -552,7 +554,8 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 
 ## Zentrale Einstellungen
 
-„Datei“ im Fuß der Navigation: „Aktualisieren“ (Ordner, Kostenkontrolle und Projektdatei neu einlesen), „Exportieren“
+„Datei“ (Werkzeugleiste oben links, wie in allen Apps): „Projekt öffnen …“, „LV öffnen“ (die LV-Dateien des gewählten
+Gewerks; ohne Gewerk gesperrt), „Aktualisieren“ (Ordner, Kostenkontrolle und Projektdatei neu einlesen), „Exportieren“
 mit „GAEB DA XML …“ (das offene LV; derselbe Dialog wie „LV ▾ → GAEB-Export …“, ohne offenes LV gesperrt), dahinter
 „Einstellungen …“ (Strg+,). „Einstellungen …“ öffnet die Einstellungen aller Apps auf der Seite FABRIO;
 der frühere eigene Dialog („Einstellungen von FABRIO …“) ist entfallen, seine Inhalte stehen auf der Seite FABRIO.

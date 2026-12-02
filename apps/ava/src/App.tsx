@@ -10,6 +10,7 @@ import { ProjektEinstieg, ProjektWahl } from '@core/ui/ProjektWahl';
 import { aenderungenSpeichern, bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { ASLV_NICHT_GESPEICHERT, aslvVerluste } from './format/aslv';
 import { TitleBar } from '@core/ui/TitleBar';
+import { AppLeiste } from './components/AppLeiste';
 import { Flaeche } from '@core/ui/Karte';
 import { Navigation } from './components/Navigation';
 import { Uebersicht } from './components/Uebersicht';
@@ -211,20 +212,23 @@ export function App() {
           />
         )
       ) : (
-        <Flaeche className="ava-flaeche">
-          <Navigation
-            onStammdaten={async (meta, neuerName) => {
-              try {
-                await schreibend(projektdateiSchreiben(useAva.getState().fs.projektordner, projekt.ordner, projekt.oap, (roh) => ({ ...roh, name: neuerName, meta })));
-                useAva.getState().setMeta(meta, neuerName);
-              } catch (e) {
-                await meldung('Stammdaten nicht gespeichert', 'Die Projektdatei ließ sich nicht schreiben.', e);
-              }
-            }}
-          />
-          {/* die Ansicht steht als Karte(n) auf der Fläche (docs/design.md „Fläche und Karten“) */}
-          {inhalt()}
-        </Flaeche>
+        <>
+          <AppLeiste onProjekte={() => setProjekteOffen(true)} />
+          <Flaeche className="ava-flaeche">
+            <Navigation
+              onStammdaten={async (meta, neuerName) => {
+                try {
+                  await schreibend(projektdateiSchreiben(useAva.getState().fs.projektordner, projekt.ordner, projekt.oap, (roh) => ({ ...roh, name: neuerName, meta })));
+                  useAva.getState().setMeta(meta, neuerName);
+                } catch (e) {
+                  await meldung('Stammdaten nicht gespeichert', 'Die Projektdatei ließ sich nicht schreiben.', e);
+                }
+              }}
+            />
+            {/* die Ansicht steht als Karte(n) auf der Fläche (docs/design.md „Fläche und Karten“) */}
+            {inhalt()}
+          </Flaeche>
+        </>
       )}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
       <GaebExportHost />

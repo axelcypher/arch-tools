@@ -8,6 +8,7 @@ import type { Position } from './lv/modell';
 import { lvGeaendert, useAva } from './store';
 import { LV_UNGESPEICHERT, lvSpeichernMitMeldung, lvWeiter } from './App';
 import { Navigation } from './components/Navigation';
+import { AppLeiste } from './components/AppLeiste';
 import { GewerkAnsicht } from './components/GewerkAnsicht';
 import { GaebExportHost, useGaebExport } from './components/lv/Gaeb';
 import { MenueHost } from '@core/ui/Menue';
@@ -76,7 +77,7 @@ describe('Navigation (Tastatur)', () => {
   });
 });
 
-describe('Datei (Fuß der Navigation)', () => {
+describe('Datei (Werkzeugleiste oben links, wie in allen Apps)', () => {
   /** Menü „Datei“ öffnen; liefert die Punkte der obersten Ebene */
   const dateiOeffnen = async () => {
     const knopf = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim().startsWith('Datei'))!;
@@ -85,14 +86,18 @@ describe('Datei (Fuß der Navigation)', () => {
     return [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
   };
 
-  it('„Aktualisieren“ statt „Neu einlesen“ im Navigationskopf, „Exportieren“ als Untermenü mit dem GAEB-Export, zuletzt „Einstellungen …“', async () => {
-    await zeige(createElement('div', null, createElement(Navigation, { onStammdaten: () => {} }), createElement(MenueHost)));
-    expect([...host.querySelectorAll('.ava-nav-kopf button')].some((b) => b.textContent?.includes('Neu einlesen'))).toBe(false);
+  it('„Datei“ steht als Textmenü in der Werkzeugleiste (nicht mehr im Fuß der Navigation): Projekt öffnen, LV öffnen, Aktualisieren, Exportieren, Einstellungen', async () => {
+    await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(Navigation, { onStammdaten: () => {} }), createElement(MenueHost)));
+    expect(host.querySelector('.ava-nav-karte button[aria-haspopup="menu"]')).toBeNull();
+    expect(host.querySelector('.werkzeugleiste [data-eintrag="datei"]')).not.toBeNull();
     const punkte = await dateiOeffnen();
-    expect(punkte.map((p) => p.querySelector('.menue-text')?.textContent?.trim() ?? p.textContent?.trim())).toEqual(['Aktualisieren', 'Exportieren', 'Einstellungen …']);
+    expect(punkte.map((p) => p.querySelector('.menue-text')?.textContent?.trim() ?? p.textContent?.trim())).toEqual(['Projekt öffnen …', 'LV öffnen', 'Aktualisieren', 'Exportieren', 'Einstellungen …']);
     expect(document.querySelector('[role="menu"] [role="separator"]')).not.toBeNull();
+    // ohne Gewerk ist „LV öffnen“ gesperrt, mit Grund
+    expect(punkte[1].getAttribute('aria-disabled')).toBe('true');
+    expect(punkte[1].textContent).toContain('Erst ein Gewerk wählen');
     // ohne offenes LV ist „Exportieren“ selbst gesperrt, der Grund steht daneben (wie ATLAS und RECTIO)
-    const exportieren = punkte[1];
+    const exportieren = punkte[3];
     expect(exportieren.getAttribute('aria-disabled')).toBe('true');
     expect(exportieren.textContent).toContain('Erst ein LV öffnen');
   });
@@ -102,11 +107,11 @@ describe('Datei (Fuß der Navigation)', () => {
   it('mit offenem LV öffnet „Datei → Exportieren → GAEB DA XML …“ den GAEB-Export; schließt das LV, schließt der Dialog und springt nicht wieder auf', async () => {
     await lvOeffnen();
     act(() => root?.unmount());
-    await zeige(createElement('div', null, createElement(Navigation, { onStammdaten: () => {} }), createElement(GaebExportHost), createElement(MenueHost)));
+    await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(GaebExportHost), createElement(MenueHost)));
     const punkte = await dateiOeffnen();
-    expect(punkte[1].getAttribute('aria-disabled')).not.toBe('true');
-    expect(punkte[1].getAttribute('aria-haspopup')).toBeTruthy();
-    await act(async () => punkte[1].click());
+    expect(punkte[3].getAttribute('aria-disabled')).not.toBe('true');
+    expect(punkte[3].getAttribute('aria-haspopup')).toBeTruthy();
+    await act(async () => punkte[3].click());
     await warte(() => document.querySelectorAll('[role="menu"]').length > 1);
     const gaeb = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((p) => p.textContent?.includes('GAEB DA XML …'))!;
     await act(async () => gaeb.click());
@@ -228,25 +233,41 @@ describe('LV-Editor', () => {
   });
 });
 
-describe('LV-Kopf: Speichern und Menü (gemeinsame Bausteine)', () => {
+describe('Speichern (Werkzeugleiste) und Menü „LV“ (gemeinsame Bausteine)', () => {
+  it('„LV öffnen“ im Menü „Datei“ listet die LV-Dateien des Gewerks', async () => {
+    await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(MenueHost)));
+    act(() => useAva.getState().setAnsicht({ art: 'gewerk', gewerk: 'G8', tab: 'lv' }));
+    const knopf = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Datei')!;
+    await act(async () => knopf.click());
+    await warte(() => document.querySelector('[role="menu"]'));
+    const lvPunkt = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((p) => p.textContent?.includes('LV öffnen'))!;
+    expect(lvPunkt.getAttribute('aria-disabled')).not.toBe('true');
+    await act(async () => lvPunkt.click());
+    await warte(() => document.querySelectorAll('[role="menu"]').length > 1);
+    const dateien = useAva.getState().projekt!.struktur!.gewerke.find((g) => g.kennung === 'G8')!.lvs;
+    const unter = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
+    expect(unter.querySelectorAll('[role^="menuitem"]').length).toBe(dateien.length);
+  });
+
   it('Speichern trägt ungespeicherte Änderungen als Klasse und im Namen, nach dem Speichern nicht mehr', async () => {
-    await lvOeffnen();
-    const knopf = () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Speichern')!;
-    // unverändert: keine Kennzeichnung, gesperrt
+    await zeige(createElement('div', null, createElement(AppLeiste, { onProjekte: () => {} }), createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' })));
+    await warte(() => useAva.getState().lv && host.querySelector('.ava-lv-zeilen'));
+    const knopf = () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Speichern')!;
+    // nur ein Speichern-Knopf (nicht zusätzlich im LV-Kopf)
+    expect([...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Speichern')).toHaveLength(1);
+    // unverändert: keine Kennzeichnung
     expect(knopf().classList.contains('ungespeichert')).toBe(false);
-    expect(knopf().getAttribute('aria-label')).toBeNull();
-    expect(knopf().disabled).toBe(true);
+    expect(knopf().getAttribute('aria-label')).toBe('Speichern');
     const pos = position();
     act(() => useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, pos.id, (p) => ({ ...(p as Position), kurztext: 'geändert' })) })));
     await warte(() => knopf().classList.contains('ungespeichert'));
     expect(knopf().classList.contains('ungespeichert')).toBe(true);
     expect(knopf().getAttribute('aria-label')).toBe('Speichern – ungespeicherte Änderungen');
-    expect(knopf().disabled).toBe(false);
     // Gegenprobe: gespeichert → Kennzeichnung weg
     await act(async () => void (await lvSpeichernMitMeldung()));
     await warte(() => !knopf().classList.contains('ungespeichert'));
     expect(knopf().classList.contains('ungespeichert')).toBe(false);
-    expect(knopf().getAttribute('aria-label')).toBeNull();
+    expect(knopf().getAttribute('aria-label')).toBe('Speichern');
   });
 
   it('Menü „LV“ (mit „Neues LV“ zusammengelegt): öffnet mit Namen und allen LV-Befehlen, Esc schließt und gibt den Fokus an den Knopf zurück', async () => {
