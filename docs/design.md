@@ -270,6 +270,8 @@ und `ZEICHENFLAECHE_GRUND` in `planFarbe.ts` müssen zu `--canvas-filter` und `-
 - **Enter** löst den Hauptknopf aus: Inhalt in `<form onSubmit>`, Hauptknopf `type="submit"`, alle anderen
   `type="button"`. Ausnahme Suchen & Ersetzen (FABRIO): Enter im Suchfeld springt ins Feld „Ersetzen durch“, damit
   beim Tippen des Suchbegriffs nichts ersetzt wird; erst Enter dort löst „Alle ersetzen“ aus (rückgängig mit Strg+Z).
+  Ausnahme: Export-Dialoge mit Vorschau, deren Felder sofort in das Dokument schreiben (FABRIO „LV als PDF“): Enter
+  löst dort nichts aus, damit eine Eingabe in einem Feld nicht den Speichern-Dialog des Hauptknopfs öffnet.
 - Optionen, die nur zu einer Wahl gehören, erst bei dieser Wahl zeigen (Beispiel: Vorlagen-Knöpfe im Excel-Dialog nur
   bei „Eigene Vorlage“).
 - In Rückfragen mit Gefahr-Knopf (`art: 'danger'`, z. B. „Löschen“, „Verwerfen“) liegen Erstfokus und Enter nie auf

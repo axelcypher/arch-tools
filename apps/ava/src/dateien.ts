@@ -40,6 +40,15 @@ async function invoke<T>(befehl: string, args: Record<string, unknown>): Promise
   return api.invoke<T>(befehl, args);
 }
 
+/** Datei über ihren vollständigen Pfad lesen (Briefbogen, Logo); null = kein vollständiger Pfad oder Datei fehlt */
+export async function liesVollstaendig(fs: AvaDateien, pfad: string): Promise<Uint8Array | null> {
+  const p = pfad.trim();
+  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
+  if (i < 1 || i === p.length - 1) return null;
+  const r = await fs.lies(p.slice(0, i), p.slice(i + 1));
+  return r?.daten ?? null;
+}
+
 export const tauriDateien: AvaDateien = {
   projektordner: tauriProjektordner,
   liste: (root, tiefe) => tauriProjektordner.liste(root, tiefe),

@@ -820,6 +820,68 @@
   max-width: 100%;
 }
 
+/* LV als PDF: links Art, Inhalt und Deckblatt, rechts die Vorschau – beide Spalten rollen für sich */
+.ava-lvpdf {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--s4);
+  height: min(72vh, 860px);
+}
+
+/* Innenabstand rundum, damit Fokusrahmen am Rand der rollenden Spalte nicht abgeschnitten werden */
+.ava-lvpdf-optionen {
+  overflow-y: auto;
+  padding: var(--s1) var(--s2) var(--s1) var(--s1);
+  margin-left: calc(-1 * var(--s1));
+}
+
+.ava-lvpdf-optionen h4:first-child {
+  margin-top: 0;
+}
+
+.ava-lvpdf-optionen > .field,
+.ava-lvpdf-optionen > .segment {
+  margin-bottom: var(--s2);
+}
+
+.ava-lvpdf-schalter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+
+.ava-lvpdf-felder {
+  --feld-min: 140px;
+}
+
+.ava-lvpdf-vorschau {
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+}
+
+.ava-lvpdf-fehler {
+  margin: var(--s3);
+}
+
+.ava-lvpdf-stand {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--s1) var(--s3);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+@media (max-width: 760px) {
+  .ava-lvpdf {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+}
+
 /* Listen mit zweizeiligen Einträgen (Titel, darunter Angaben) */
 .ava-liste-zweizeilig li,
 .ava-eingang-liste .list li,
@@ -1184,97 +1246,6 @@
   font-size: 18px;
 }
 
-.ava-lvd-projekt {
-  white-space: pre-line;
-  font-size: 12px;
-}
-
-.ava-lvd-daten td {
-  padding: 1px 8px;
-  font-size: 11.5px;
-}
-
-.ava-lvd-daten td:first-child {
-  color: var(--muted);
-}
-
-.ava-lvd-ag {
-  font-size: 12px;
-}
-
-.ava-lvd-tabelle {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11.5px;
-}
-
-.ava-lvd-tabelle th {
-  text-align: left;
-  border-bottom: 1.5px solid #333;
-  padding: 4px;
-}
-
-.ava-lvd-tabelle th.num,
-.ava-lvd-tabelle td.num {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ava-lvd-tabelle td {
-  padding: 4px;
-  vertical-align: top;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.ava-lvd-abschnitt td {
-  font-weight: 700;
-  background: #f3f4f6;
-}
-
-.ava-lvd-lang {
-  font-weight: 400;
-  margin-top: 3px;
-  line-height: 1.4;
-}
-
-.ava-lvd-lang p {
-  margin: 0;
-}
-
-.ava-lvd-pos,
-.ava-lvd-hinweis {
-  break-inside: avoid;
-}
-
-.ava-lvd-summe {
-  margin: 12px 0 0 auto;
-  border-collapse: collapse;
-  font-size: 12px;
-  min-width: 320px;
-}
-
-.ava-lvd-summe td {
-  padding: 3px 6px;
-}
-
-.ava-lvd-brutto td {
-  font-weight: 700;
-  border-top: 1.5px solid #333;
-}
-
-.ava-lvd-unterschrift {
-  display: flex;
-  gap: 60px;
-  margin-top: 60px;
-  font-size: 11px;
-}
-
-.ava-lvd-unterschrift div {
-  flex: 1;
-  border-top: 1px solid #333;
-  padding-top: 4px;
-}
-
 .ava-spiegel-druck .summary-table {
   font-size: 10px;
 }
@@ -1300,10 +1271,6 @@
   .ava-druck select,
   .ava-druck .toggle {
     display: none;
-  }
-
-  .ava-lvd-tabelle thead {
-    display: table-header-group;
   }
 }
 

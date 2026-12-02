@@ -19,8 +19,8 @@ Grundsätze:
   allen Apps; die Angaben der App zum Projekt stehen im Abschnitt `ava`.
 - **Ohne Programmnamen:** Die Oberfläche nennt kein anderes Programm („LV-Datei (.aslv)“; Dateiformate wie PDF, Excel,
   Word ausgenommen, siehe [design.md](design.md) „Begriffe“).
-- **Alles einstellbar:** Ablagestruktur, Dateinamen der Rechnungen, Prüfvorgaben, Deckblatt, Scanordner und
-  Mailvorlagen gelten für das ganze Büro (gemeinsamer Konfigurationsordner, Bereich `ava`) – die App funktioniert
+- **Alles einstellbar:** Ablagestruktur, Dateinamen der Rechnungen, Prüfvorgaben, Deckblatt, Scanordner,
+  Mailvorlagen und LV-PDF (Logo, Bieterfelder) gelten für das ganze Büro (gemeinsamer Konfigurationsordner, Bereich `ava`) – die App funktioniert
   nicht nur mit der Struktur eines Büros.
 
 ## Ablage im Projektordner
@@ -114,7 +114,7 @@ Eine Karte je Tab: im Kartenkopf Kennung und Bezeichnung, darunter die Tabs mit 
 die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote, Auftrag und Aufmaß rechts im Kartenkopf der
 **LV-Kopf**: die LV-Dateien des Gewerks (aktuelle zuerst, Archiv gekennzeichnet; Format im Tooltip),
 ein Menü „LV ▾“ (neues leeres LV, neues LV aus einer GAEB-Datei X81–X86; bei offenem LV dahinter die Befehle für
-das ganze LV: LV-Eigenschaften, Neu nummerieren, Drucken, GAEB-Export – ein Menü für alles zum LV, auch wenn
+das ganze LV: LV-Eigenschaften, Neu nummerieren, Als PDF / Drucken, GAEB-Export – ein Menü für alles zum LV, auch wenn
 ohne offenes LV nur die zwei Punkte zum Anlegen darin stehen). „Speichern“ steht wie in allen Apps links oben neben
 „Datei“ (Strg+S; übernimmt auch die gerade laufende Eingabe; bei ungespeicherten Änderungen mit Punkt am Knopf und im
 Namen „Speichern – ungespeicherte Änderungen“; ohne offenes LV gesperrt – alles andere speichert FABRIO beim Verlassen
@@ -157,7 +157,7 @@ Speichern geschlossen, bietet FABRIO ihn beim nächsten Öffnen noch einmal an.
   Kopieren, Einfügen (Strg+X/C/V; die Ablage bleibt beim Wechsel des LV erhalten, eingefügt wird mit der nächsten
   freien OZ, der Inhalt eines Abschnitts nach der OZ-Maske dieses LV neu nummeriert, von den Preisen nur der
   Kostenansatz, ohne Nachtrag), Duplizieren, Nach oben/unten, Aus-/Einrücken, „LV“
-  (Eigenschaften, Neu nummerieren, Drucken, GAEB-Export) und zuletzt Entfernen. In einem Feld bleibt das
+  (Eigenschaften, Neu nummerieren, Als PDF / Drucken, GAEB-Export) und zuletzt Entfernen. In einem Feld bleibt das
   Kontextmenü des Systems; gesperrte Punkte nennen den Grund. Mit der Kontextmenütaste erscheint das Menü an der
   gewählten Zeile. „Unterabschnitt“ legt im gewählten Abschnitt einen Abschnitt eine Ebene tiefer an,
   sofern die OZ-Maske diese Ebene hat.
@@ -255,8 +255,33 @@ Speichern geschlossen, bietet FABRIO ihn beim nächsten Öffnen noch einmal an.
 - **LV-Eigenschaften** (Abbrechen, Esc oder ein Klick daneben verwerfen Änderungen nur nach Rückfrage): Bezeichnung, LV-Nummer, Datum, Vergabeart (Vorschläge nach VOB/A: Öffentliche Ausschreibung, Beschränkte Ausschreibung mit/ohne Teilnahmewettbewerb, Freihändige Vergabe, Direktauftrag, EU-Verfahren, Angebotsanfrage für private Auftraggeber; freie Eingabe bleibt möglich), Angebotsabgabe (Datum, Uhrzeit), Bindefrist,
   Ausführung von/bis, Projekt, Auftraggeber, Aufgestellt von, Ort der Angebotsabgabe, Umsatzsteuer, Währung,
   Preisanteile und die **OZ-Maske** (Ebenen mit Name, Stellen, Schritt, aktiv; Stellen und Schritt der Positionen).
-- **Drucken:** Leistungsbeschreibung mit Leistungsverzeichnis (A4 hoch) – ohne Preise für die Bieter (mit
-  Punktlinien und Unterschriftszeile) oder mit den Preisen eines Bieters; Langtexte ein- und ausblendbar.
+- **Als PDF / Drucken** (`lv/lvPdf.ts`, Dialog `LvPdfDialog`): echtes PDF (pdf-lib, A4 hoch) mit Vorschau, wie es
+  AVA-Programme drucken. Drei Arten:
+  - **Langtext-LV** (Leistungsbeschreibung mit Leistungsverzeichnis): OZ, Kurztext fett, formatierter Langtext (fett,
+    kursiv, unterstrichen, Farbe, Einzug, Listen; leere Textergänzungen des Bieters als Punktlinie), Menge, Einheit
+    und Preisspalten in der letzten Zeile der Position.
+  - **Kurztext-LV**: eine Zeile je Position, ohne Preisspalten oder mit Preisen.
+  - **Blankett**: Kurztext mit leeren Preisfeldern, Angaben und Unterschrift des Bieters.
+
+  Preisspalten: leere Felder für die Bieter, ohne Preisspalten, Kostenansatz oder die Preise eines Bieters. Inhalt
+  wählbar: Deckblatt, Vorbemerkungen und Hinweise, Summe je Abschnitt, Zusammenstellung am Ende (Abschnitte mit
+  Summen, netto, Nachlass, USt, brutto), Übertrag am Seitenende und -anfang (nur mit Preisen), Angaben und
+  Unterschrift des Bieters (nur mit Feldern). Bedarfs- und Wahlpositionen tragen „nur EP“ (mit Preisen den
+  Gesamtbetrag in Klammern, Merkmal „Gesamtbetrag nicht in der Summe“; Pauschalpreise als „pauschal“), Zulagen und Wahlpositionen nennen ihre Bezugs-OZ. Kopfzeile mit Projekt, Art,
+  Bezeichnung und LV-Nr. (optional mit Logo), Spaltenköpfe auf jeder Seite, Fußzeile mit Büro, Art und Stand des LV
+  und „Seite x von y“. Das **Deckblatt** zeigt Büro und Logo, Art, Bezeichnung, LV-Nr., Bauvorhaben, Bauherr /
+  Auftraggeber, Aufgestellt von, Vergabeart, Datum, Angebotsabgabe, Ort der Abgabe, Bindefrist, Ausführung und – für
+  die Bieter – die Bieterfelder, Angebotssumme, Nachlass, Skonto, Erklärung und Unterschrift; mit Preisen eines
+  Bieters dessen Anschrift und Summen.
+
+  Die Deckblatt-Angaben stehen im Dialog zum Bearbeiten und gehören zum **LV-Kopf** (dieselben Felder wie in den
+  LV-Eigenschaften, rückgängig zu machen, in der .aslv als LVNr, LVDate, LVPrName, LVPrBez, LVAGAdr, LVErsteller,
+  LVVergabeArt, LVDateOffen, LVAdrOffen, LVDateFrist, LVDateBegin/Ende); leere Felder füllt das Projekt
+  (Vorhaben, Anschrift, Bauherr, Büro). Büro und Anschrift (Abschnitt „Deckblatt der Rechnungsprüfung“), Logo
+  (PNG/JPG), Logo in der Kopfzeile, Fußzeile, Bieterfelder und Erklärung des Bieters stehen in den Einstellungen
+  (Seite FABRIO, „LV als PDF“) und gelten für das ganze Büro. Die Druckeinstellungen des LV-Programms (`BQRPRT`)
+  bleiben unberührt. „Als PDF speichern …“ schlägt `<LV-Datei> <Art>[ <Bieter>].pdf` im Ordner des LV vor,
+  „Öffnen und drucken“ öffnet das PDF im PDF-Programm.
 
 **Angebote & Preisspiegel**
 
@@ -568,9 +593,11 @@ Bauaufsicht).
 Seite **FABRIO** im zentralen Einstellungsdialog („Datei → Einstellungen …“, Strg+,; siehe
 „Zentrale Einstellungen“ unten) mit den Abschnitten Ablage (Verweis), Rechnungen (Muster als Verweis, Erkennen
 ausprobieren, Rechnungsarten, Nummer und Deckblatt), Prüfung (Vorgaben für USt, Umlage, Einbehalt der Abschläge,
-Sicherheit für Mängelansprüche bei Schlussrechnungen, Nachlass, Skonto), Deckblatt (Briefbogen, Büro, Unterschrift,
-Schlusstext, Fußzeile), Scanordner (Pfad, Endungen), Mailvorlagen, Leistungsverzeichnisse (Format neuer LV-Dateien;
-der Dateiname als Verweis) und Vorgabe („Alles auf die Vorgabe …“ nach Rückfrage). Gespeichert wie bisher im
+Sicherheit für Mängelansprüche bei Schlussrechnungen, Nachlass, Skonto), Deckblatt der Rechnungsprüfung (Briefbogen,
+Büro – auch für die LV-PDF –, Unterschrift, Schlusstext, Fußzeile), Scanordner (Pfad, Endungen), Mailvorlagen,
+Leistungsverzeichnisse (Format neuer LV-Dateien; der Dateiname als Verweis), LV als PDF (Logo als PNG/JPG, Logo in der
+Kopfzeile, Fußzeile links, Felder für den Bieter, Erklärung des Bieters; ein fehlendes oder unbrauchbares Logo meldet
+der Dialog, das PDF entsteht dann ohne) und Vorgabe („Alles auf die Vorgabe …“ nach Rückfrage). Gespeichert wie bisher im
 gemeinsamen Konfigurationsordner (`ava.json`), also für das ganze Büro – erst mit „Übernehmen“; Esc, „Abbrechen“
 fragen bei Änderungen nach, im Notbetrieb ist die Seite gesperrt. Hat ein anderer Rechner die Einstellungen
 inzwischen gespeichert, überschreibt FABRIO sie nicht, sondern meldet es im Dialog und lädt den neuen Stand. Wechselt
@@ -680,9 +707,10 @@ Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines 
 |---|---|
 | `format/xmlDom.ts` | verlustfreies XML (Start-Tags roh, Einrückung neuer Elemente) |
 | `format/rtf.ts` | RTF lesen (Absätze, Auszeichnung, Listen, `\'xx`, `\u`) und im Stil des Originals schreiben |
-| `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts` | Dateiformate |
+| `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts`, `excel.ts`, `xlsxSchreiben.ts` | Dateiformate, Excel-Export |
 | `lv/modell.ts`, `lv/rechnen.ts`, `lv/textbibliothek.ts` | LV-Modell, Summen, Preisspiegel, Rangfolge, Vorlagetexte |
 | `lv/vergabe.ts`, `lv/vertrag.ts` | Öffnung, rechnerische Prüfung, Vergabevorschlag; festgeschriebenes Auftrags-LV, Nachtragspositionen und -prüfung |
+| `lv/lvPdf.ts` | LV als PDF: Langtext-LV, Kurztext-LV, Blankett mit Deckblatt, Seitenfluss, Übertrag, Zusammenstellung |
 | `abrechnung/kostenkontrolle.ts`, `aggregat.ts`, `ablauf.ts`, `pruefung.ts`, `benennung.ts`, `deckblatt.ts`, `mail.ts` | Kostenkontrolle, Zusammenführung, Prüfablauf, Rechnung, Dateinamen, Deckblatt (pdf-lib), .eml |
 | `bauleitung/mails.ts`, `berichte.ts`, `pdfDokument.ts`, `wetter.ts` | .eml/.msg lesen, PDFs der Bauleitung, Wetter |
 | `projekt.ts`, `avaDaten.ts`, `einstellungen.ts`, `dateien.ts`, `store.ts` | Projektstruktur, Abschnitt `ava`, Einstellungen, Dateizugriff, Zustand |
