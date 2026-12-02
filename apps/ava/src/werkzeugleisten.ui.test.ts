@@ -99,7 +99,7 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     const hinzufuegen = [...l.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find((b) => b.textContent?.trim() === 'Hinzufügen')!;
     expect(await menue(hinzufuegen)).toEqual(['Abschnitt', 'Unterabschnitt', 'Hinweis', 'Vorbemerkung', 'Aus Vorlage …']);
     // Gefahr-Punkt am Ende hinter einem Trenner
-    expect(await menue(mehr(l))).toEqual(['Duplizieren', '—', 'Entfernen']);
+    expect(await menue(mehr(l))).toEqual(['Ausschneiden', 'Duplizieren', '—', 'Entfernen']);
   });
 
   it('Gewerk-Kopf: ein Menü „LV“ statt „Neues LV“ und „LV“', async () => {
@@ -209,8 +209,8 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     expect(elementzahl()).toBe(vorher + 1);
   });
 
-  it('Überlauf der LV-Leiste: erst „Hinzufügen“, dann die Gliederung, zuletzt Rückgängig/Wiederholen – mit ihren Punkten in „Mehr“', async () => {
-    const breiten: Record<string, number> = { position: 90, hinzufuegen: 120, gliederung: 130, verlauf: 60, suche: 240 };
+  it('Überlauf der LV-Leiste: erst „Hinzufügen“, dann OZ, Ablage, Gliederung, zuletzt Rückgängig/Wiederholen – mit ihren Punkten in „Mehr“', async () => {
+    const breiten: Record<string, number> = { position: 90, hinzufuegen: 120, oz: 60, ablage: 100, gliederung: 130, verlauf: 60, suche: 240 };
     let verfuegbar = 1000;
     const alt = leistenMessung.breite;
     leistenMessung.breite = (el: Element) => {
@@ -229,13 +229,32 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
       };
       await breite(1000);
       expect(weg()).toEqual([]);
-      await breite(600);
+      await breite(760);
       expect(weg()).toEqual(['hinzufuegen']);
+      await breite(700);
+      expect(weg()).toEqual(['hinzufuegen', 'oz']);
+      await breite(600);
+      expect(weg()).toEqual(['hinzufuegen', 'ablage', 'oz']);
       await breite(480);
-      expect(weg()).toEqual(['hinzufuegen', 'gliederung']);
-      expect((await menue(mehr(l))).slice(0, 6)).toEqual(['Hinzufügen', '—', 'Position nach oben', 'Position nach unten', 'Position ausrücken', 'Position einrücken']);
+      expect(weg()).toEqual(['hinzufuegen', 'gliederung', 'ablage', 'oz']);
+      expect((await menue(mehr(l))).slice(0, 14)).toEqual([
+        'Hinzufügen',
+        '—',
+        'Position nach oben',
+        'Position nach unten',
+        'Position ausrücken',
+        'Position einrücken',
+        '—',
+        'Ausschneiden',
+        'Kopieren',
+        'Einfügen',
+        'Duplizieren',
+        '—',
+        'OZ',
+        '—',
+      ]);
       await breite(380);
-      expect(weg()).toEqual(['hinzufuegen', 'gliederung', 'verlauf']);
+      expect(weg()).toEqual(['hinzufuegen', 'gliederung', 'ablage', 'oz', 'verlauf']);
       // Gegenprobe: wieder breit → alles zurück in der Leiste
       await breite(1000);
       expect(weg()).toEqual([]);

@@ -415,3 +415,84 @@ export function ozDubletten(lv: Lv): { oz: string; ids: string[] }[] {
   }
   return [...nachOz.values()].filter((e) => e.ids.length > 1);
 }
+
+/* ---------- Ordnungszahlen nachführen ---------- */
+
+/** Nummer einer OZ-Stufe („0010“ → 10); null, wenn sie keine reine Zahl ist („A“, „1a“) */
+const ozNummer = (oz: string): number | null => (/^\d+$/.test(oz) ? Number(oz) : null);
+
+/** Sind alle Abschnitte und Positionen schon so nummeriert, wie „Neu nummerieren“ es täte (führende Nullen egal)? */
+export function istFortlaufend(elemente: LvElement[], maske: OzMaske): boolean {
+  const soll = neuNummerieren(elemente, maske);
+  const gleich = (a: LvElement[], b: LvElement[]): boolean =>
+    a.every((e, i) => {
+      const s = b[i];
+      if (e.art === 'hinweis' || s.art === 'hinweis') return true;
+      if (ozNummer(e.oz) !== ozNummer(s.oz) || ozNummer(e.oz) === null) return false;
+      return e.art !== 'abschnitt' || gleich(e.kinder, (s as Abschnitt).kinder);
+    });
+  return gleich(elemente, soll);
+}
+
+/**
+ * Warum die OZ nicht mehr automatisch nachgeführt werden: Sobald Angebote, ein Auftrag oder Nachträge da sind, hängen
+ * Preise und Schriftverkehr an den Ordnungszahlen. null = nachführen erlaubt.
+ */
+export function ozFestGrund(lv: Lv): string | null {
+  if (lv.auftrag) return 'Auftrag erteilt – die OZ bleiben fest';
+  if (lv.nachtraege.length || positionen(lv).some((p) => p.pos.nachtrag)) return 'Nachträge vorhanden – die OZ bleiben fest';
+  if (positionen(lv).some((p) => Object.keys(p.pos.preise).some((b) => b !== '0'))) return 'Angebote erfasst – die OZ bleiben fest';
+  return null;
+}
+
+/**
+ * OZ für ein Element, das an Stelle `index` in `geschwister` (Liste vor dem Einfügen) hinzukommt: zwischen die
+ * Nachbarn derselben Art, wenn dort Platz ist (zwischen 0010 und 0020 → 0015), sonst hinter die höchste OZ.
+ */
+export function zwischenOz(geschwister: LvElement[], index: number | undefined, art: 'abschnitt' | 'position', stellen: number, schritt: number): string {
+  const ende = naechsteOz(geschwister, art, stellen, schritt);
+  if (index === undefined || index >= geschwister.length) return ende;
+  const nummer = (e: LvElement | undefined) => (e && e.art === art ? ozNummer(e.oz) : null);
+  const davor = geschwister.slice(0, index).reverse().find((e) => e.art === art);
+  const danach = geschwister.slice(index).find((e) => e.art === art);
+  const n2 = nummer(danach);
+  if (n2 === null) return ende;
+  const n1 = davor ? nummer(davor) : 0;
+  if (n1 === null) return ende;
+  const mitte = n1 + Math.floor((n2 - n1) / 2);
+  if (mitte <= n1 || mitte >= n2) return ende;
+  return String(mitte).padStart(stellen, '0');
+}
+
+/**
+ * Probleme der Ordnungszahlen fürs Auge des Planers: doppelte OZ (Preise würden falsch zugeordnet) und OZ, die
+ * innerhalb ihres Abschnitts nicht aufsteigen (die Reihenfolge im LV widerspricht der Nummer). Lücken und eine
+ * andere Schrittweite sind kein Problem.
+ */
+export function ozProbleme(lv: Lv): { dubletten: string[]; ungeordnet: string[] } {
+  const dubletten = ozDubletten(lv).flatMap((d) => d.ids);
+  const ungeordnet: string[] = [];
+  const pruefe = (liste: LvElement[]) => {
+    for (const art of ['abschnitt', 'position'] as const) {
+      let vorher: number | null = null;
+      for (const e of liste) {
+        if (e.art !== art) continue;
+        const n = ozNummer(e.oz);
+        if (n === null) continue;
+        if (vorher !== null && n < vorher) ungeordnet.push(e.id);
+        vorher = n;
+      }
+    }
+    for (const e of liste) if (e.art === 'abschnitt') pruefe(e.kinder);
+  };
+  pruefe(lv.elemente);
+  return { dubletten, ungeordnet };
+}
+
+/** Inhalt eines Abschnitts neu nummerieren (der Abschnitt selbst behält seine OZ) */
+export function abschnittNeuNummerieren(lv: Lv, id: string): Lv {
+  const f = finde(lv.elemente, id);
+  if (!f || f.el.art !== 'abschnitt') return lv;
+  const tiefe = f.pfad.length + 1;
+  return { ...lv, elemente: aendereElement(lv.elemente, id, (a) => ({ ...(a as Abschnitt), kinder: neuNummerieren((a as Abschnitt).kinder, lv.ozMaske, tiefe) })) };
+}

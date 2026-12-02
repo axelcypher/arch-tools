@@ -115,14 +115,28 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
 - Werkzeugleiste in einer Zeile (design.md „Kopf- und Werkzeugleisten“): Position mit Plus-Symbol (im gewählten
   Abschnitt bzw. hinter der gewählten Position), „Hinzufügen ▾“ (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, „Aus
   Vorlage …“), Nach oben/Nach unten und Ausrücken/Einrücken (aus dem Abschnitt heraus bzw. in den Abschnitt davor;
-  Symbole), Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Duplizieren
-  (Strg+D, ein Abschnitt bekommt die nächste freie OZ) und, hinter einem Trenner, Entfernen (Entf). Bei schmalem
-  Fenster wandern erst „Hinzufügen“, dann die Gliederungsknöpfe, zuletzt Rückgängig/Wiederholen ins Menü „Mehr“, und
-  die Suche wird kürzer. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
+  Symbole), Kopieren, Einfügen und Duplizieren (Symbole; Strg+C/V/D), das Menü „OZ ▾“ (siehe unten),
+  Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Ausschneiden (Strg+X),
+  Duplizieren und, hinter einem Trenner, Entfernen (Entf). Bei schmalem Fenster wandern erst „Hinzufügen“, dann „OZ“,
+  Kopieren/Einfügen/Duplizieren, die Gliederungsknöpfe und zuletzt Rückgängig/Wiederholen ins Menü „Mehr“, und die
+  Suche wird kürzer.
+- **Ordnungszahlen** (Menü „OZ ▾“ in der Werkzeugleiste, auch im Kontextmenü): **OZ automatisch nachführen**
+  (persönliche Einstellung je Arbeitsplatz, Vorgabe an) – ist das LV fortlaufend nach der OZ-Maske nummeriert, bleibt
+  es das: Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden alle OZ neu vergeben.
+  Nicht nachgeführt wird, sobald Angebote (Preise eines Bieters), ein Auftrag oder Nachträge da sind, und nicht in einem
+  LV, das schon anders nummeriert ist (aus GAEB übernommen, OZ von Hand gesetzt) – der Menüpunkt nennt dann den Grund.
+  Ohne Nachführen bekommt ein neues, eingefügtes oder dupliziertes Element eine OZ zwischen seinen Nachbarn (zwischen
+  0010 und 0020 → 0015), sonst hinter der höchsten. „Neu nummerieren …“ vergibt alle OZ neu (nach Rückfrage, mit
+  Angeboten mit dem Hinweis, dass die OZ danach von den Unterlagen der Bieter abweichen), „Abschnitt … neu
+  nummerieren“ nur den Inhalt des gewählten bzw. umgebenden Abschnitts. Doppelte OZ und OZ, die im Abschnitt nicht
+  aufsteigen, sind in der OZ-Spalte markiert; im Kartenfuß steht ein Hinweis („2 OZ doppelt“) mit „Nächste zeigen“ und
+  „Neu nummerieren …“. Lücken und eine andere Schrittweite gelten nicht als Fehler. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
   Treffer eine Meldung mit „Suche leeren“, Esc leert). Tastatur in der Tabelle (Fokus sichtbar): ↑/↓ wählen, Enter
   springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
   Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
   im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
+- Zahlenfelder rechnen: „3,5*2,4+1,2“, „2 x 4,5“, „(12-1,5)/2“ oder „=10:4“ werden beim Übernehmen ausgerechnet
+  (gerundet auf die angezeigten Stellen, ohne Angabe auf drei) – praktisch für den Mengenansatz.
 - Ein Zahlenfeld übernimmt nur, was geändert wurde: Ein Einheitspreis mit drei Nachkommastellen (z. B. aus GAEB),
   der gerundet angezeigt wird, bleibt beim Durchklicken unverändert.
 - **Eigenschaften** des gewählten Elements (Seitenkarte rechts, Breite ziehbar): OZ, Kurztext, Langtext (fett, kursiv, unterstrichen, Aufzählung;

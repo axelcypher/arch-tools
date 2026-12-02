@@ -1528,3 +1528,16 @@
   width: 5em;
   text-align: left;
 }
+
+/* auffällige Ordnungszahl (doppelt bzw. kleiner als die davor) und der Hinweis dazu im Kartenfuß */
+.ava-oz.ava-oz-problem {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.ava-oz-warnung {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--warn-text);
+}
