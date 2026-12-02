@@ -26,7 +26,7 @@ import { AnsichtKarte, GewerkRahmenKontext, type GewerkRahmen } from './AnsichtK
 /** `kurz`: Beschriftung bei schmalem Fenster; `kopf`: der LV-Kopf (Auswahl, Neues LV, LV-Befehle, Speichern) gehört dazu */
 const TABS: { id: GewerkTab; text: string; kurz: string; title: string; lv?: boolean; kopf?: boolean }[] = [
   { id: 'lv', text: 'Leistungsverzeichnis', kurz: 'LV', title: 'Gliederung, Positionen, Texte, Mengen', lv: true, kopf: true },
-  { id: 'angebote', text: 'Angebote & Preisspiegel', kurz: 'Angebote', title: 'Bieter, Preise erfassen, Preisspiegel, Rangfolge', lv: true, kopf: true },
+  { id: 'angebote', text: 'Angebote & Preisspiegel', kurz: 'Angebote', title: 'Bieter, Preise erfassen, Preisspiegel, Rangfolge, Vergabe', lv: true, kopf: true },
   { id: 'auftrag', text: 'Auftrag & Nachträge', kurz: 'Auftrag', title: 'Vergabe, Auftragssumme, Nachträge, Übernahme in die Kostenkontrolle', kopf: true },
   { id: 'aufmass', text: 'Aufmaß & Abrechnung', kurz: 'Aufmaß', title: 'Mengenermittlung fürs LV, Aufmaß je Position und Abrechnungsstand, Mengenvergleich', lv: true, kopf: true },
   { id: 'rechnungen', text: 'Rechnungen', kurz: 'Rechnungen', title: 'Rechnungen dieses Gewerks aus allen Quellen, neue Rechnung prüfen' },

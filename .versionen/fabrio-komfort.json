@@ -1,7 +1,7 @@
 {
   "ava": {
     "stufe": "minor",
-    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“; neuer Bereich „Aufmaß & Abrechnung“ mit Mengenermittlung, Aufmaßzeilen je Abrechnungsstand, Mengenvergleich und Vorschlag für die Rechnungsprüfung; neue Ansicht „Kosten nach DIN 276“ mit Kostenberechnung, Kostenvoranschlag, Kostenanschlag, abgerechnet und Prognose je Kostengruppe."
+    "notiz": "LV: Mehrfachauswahl, Verschieben per Ziehen, Suchen & Ersetzen in Kurz- und Langtexten und „LV prüfen“; neuer Bereich „Aufmaß & Abrechnung“ mit Mengenermittlung, Aufmaßzeilen je Abrechnungsstand, Mengenvergleich und Vorschlag für die Rechnungsprüfung; neue Ansicht „Kosten nach DIN 276“ mit Kostenberechnung, Kostenvoranschlag, Kostenanschlag, abgerechnet und Prognose je Kostengruppe; Angebote mit neuer Ansicht „Vergabe“: Öffnungstermin, rechnerische Prüfung, Vergabevorschlag, Niederschrift und Vergabevorschlag zum Drucken sowie ein kurzer Preisspiegel nach Abschnitten."
   },
   "kosten": {
     "stufe": "patch",

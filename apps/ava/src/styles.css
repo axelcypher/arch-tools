@@ -547,6 +547,81 @@
   padding: 0 var(--s3) var(--s4);
 }
 
+/* Vergabe: Öffnungstermin, rechnerische Prüfung, Vorschlag */
+.ava-vergabe {
+  padding: var(--s2) var(--karte-pad) var(--s4);
+}
+
+.ava-vergabe-tabelle .ava-vergabe-eingang {
+  flex-wrap: nowrap;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder .ava-vergabe-eingang > input[type='date'] {
+  flex: none;
+  width: 9.5em;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder .ava-vergabe-eingang > input[type='time'] {
+  flex: none;
+  width: 6.5em;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder td.num input {
+  width: 8.5em;
+  text-align: right;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder td.ava-vergabe-anzahl input {
+  width: 4em;
+  min-width: 0;
+}
+
+.ava-vergabe-tabelle td:first-child {
+  min-width: 12em;
+}
+
+.ava-vergabe-hinweise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+}
+
+/* nicht gewertete Angebote: Text gedämpft, Felder bleiben lesbar und bedienbar */
+.ava-vergabe-aus > td {
+  color: var(--muted);
+}
+
+/* im Modus Vergabe beginnt die Vergabe unter der Bietertabelle mit einer Linie */
+.ava-angebote-vergabe .ava-vergabe {
+  border-top: 1px solid var(--line-soft);
+  margin-top: var(--s2);
+}
+
+/* Druck: Niederschrift und Vergabevorschlag */
+.ava-vergabe-fakten {
+  margin-bottom: var(--s3);
+}
+
+.ava-vergabe-druck {
+  font-size: var(--fs-xs);
+  margin-bottom: var(--s2);
+}
+
+/* Ankreuzfeld im Druck */
+.ava-kaestchen {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.2em 0 0.6em;
+  border: 1px solid currentColor;
+  vertical-align: -0.1em;
+}
+
+.ava-vergabe-begruendung {
+  white-space: pre-line;
+}
+
 .ava-erfassen-kopf {
   display: flex;
   align-items: center;

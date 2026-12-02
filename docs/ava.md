@@ -253,7 +253,7 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   (vom Planer bepreistes LV) steht als erste Zeile, ohne Nachlass.
 - **Unvollständige Angebote** (fehlende Preise) sind mit „unvollständig (n fehlende Preise)“ gekennzeichnet und
   stehen in der Rangfolge hinter den vollständigen – auch im Druck und in der Vergabe, die vorher nachfragt
-  (Ausschluss prüfen, § 16a VOB/A). Fehlende Bieterpreise werden nicht aus dem Kostenansatz aufgefüllt.
+  (Ausschluss prüfen, § 16a Abs. 2 VOB/A). Fehlende Bieterpreise werden nicht aus dem Kostenansatz aufgefüllt.
 - **Preise erfassen:** Bieter oben im Kopf wählen; die Einheitspreise in LV-Reihenfolge, Enter springt zur
   nächsten Position; Abweichung zum Kostenansatz, über 30 % hervorgehoben.
 - **Angebot aus GAEB (X84)** übernimmt die Einheitspreise einer Angebotsdatei als neuen Bieter – Zuordnung über
@@ -265,7 +265,40 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Vergleich, Mittelwert; günstigster grün, teuerster rot, auffällige (± 30 % vom Mittel bei mindestens drei
   Preisen) umrandet – mit Legende über der Tabelle –, Filter „nur auffällige“; Abschnittssummen, Summe, Nachlass,
   USt, brutto. Druck A4 quer mit Rangfolge („Preisspiegel drucken …“, Hauptknopf rechts in der Leiste; „Angebot
-  aus GAEB (X84) …“ steht in „Mehr“). Ohne Bieter erklärt ein Hinweis, wie Angebote hineinkommen.
+  aus GAEB (X84) …“ steht in „Mehr“). Ohne Bieter erklärt ein Hinweis, wie Angebote hineinkommen. „nur Abschnitte“
+  zeigt und druckt einen kurzen Preisspiegel mit den Summen der Abschnitte.
+- **Vergabe** (dritte Ansicht, `lv/vergabe.ts`, `components/lv/Vergabe.tsx`):
+  - **Öffnungstermin:** Ablauf der Angebotsfrist (aus den LV-Eigenschaften), Ort (leer = Ort der Angebotsabgabe),
+    Verhandlungsleitung, Schriftführung, Anwesende und die Feststellung nach § 14a Abs. 3 VOB/A („Verschluss
+    unversehrt, elektronische Angebote verschlüsselt“).
+  - **Angebote und rechnerische Prüfung:** je Bieter Eingang (Zugang beim Auftraggeber: Datum, Uhrzeit), Endbetrag
+    laut Angebot (brutto, vor Nachlass – so, wie er verlesen wird) und Zahl der Nebenangebote; daneben der geprüfte
+    Betrag (Einheitspreis × Menge aus den erfassten Preisen, brutto vor Nachlass), die Differenz, der Betrag nach
+    Nachlass (nur Nachlässe ohne Bedingungen, kein Skonto), der Rang verlesen (Endbeträge nach Nachlass) und der Rang
+    nach Prüfung. Verspätete Angebote bekommen keinen Rang. Kurze Marken unter der Zeile, der volle Satz daneben:
+    „verspätet“ (nach VOB/A nicht zu öffnen und auszuschließen, § 14a Abs. 2, § 16 Abs. 1 Nr. 1, außer § 14a Abs. 6;
+    ohne Uhrzeit in Eingang oder Frist wird nach Tagen verglichen), „unvollständig“ (§ 16a Abs. 2, außer unwesentliche
+    Positionen ohne Einfluss auf Wettbewerb und Rangfolge), „Endbetrag weicht ab“ (Positionen prüfen; bei
+    Gesamtbetrag ≠ Menge × Einheitspreis gilt der Einheitspreis, § 16c Abs. 2 Nr. 1; bis 5 Cent gilt als Rundung)
+    und „Angaben prüfen“ (die Angaben wurden für einen anderen Bieternamen erfasst, etwa nach Löschen eines Bieters).
+    Die Hinweise nennen die VOB/A; für private Auftraggeber gilt sie nur, wenn sie vereinbart ist.
+  - **Angaben zum Bieter:** Anschrift, E-Mail, Telefon, Bemerkung für die Niederschrift.
+  - **Vergabevorschlag:** vorgeschlagen wird das günstigste vollständige, rechtzeitig eingegangene Angebot (änderbar;
+    ein gespeicherter Vorschlag für ein Angebot ohne Rang fällt auf die Vorgabe zurück), mit Datum und Begründung.
+    „Begründung vorschlagen“ setzt eine Vorlage ein, die nur die rechnerische Prüfung als erledigt nennt und Lücken
+    für Eignung (Fachkunde, Leistungsfähigkeit, Zuverlässigkeit), technische und wirtschaftliche Prüfung,
+    Angemessenheit und Zuschlagskriterien lässt. „Vergabe an … vermerken“ trägt den Bieter wie auf dem Tab „Auftrag &
+    Nachträge“ ein (bei verspätetem, unvollständigem oder nicht gewertetem Angebot nach Rückfrage).
+  - **Drucken** (A4 hoch): „Vergabevorschlag drucken …“ mit rechnerischer Prüfung, Vergleich zum Kostenansatz,
+    Begründung und Unterschriften; „Niederschrift über die Öffnung drucken …“ (in „Mehr“) mit den Angaben des
+    Termins, je rechtzeitigem Angebot Eingang, Endbetrag, Nachlass, Nebenangebote und Bemerkung, auf Wunsch („mit
+    Ergebnis der Prüfung“) den Endsummen nach rechnerischer Prüfung (§ 16c Abs. 3 VOB/A), und einem eigenen Abschnitt
+    für verspätete Angebote (Eingang, Bemerkung; § 14a Abs. 5). Den Auftrag erteilt der Auftraggeber; die Vordrucke
+    öffentlicher Auftraggeber ersetzt das nicht.
+
+  Gespeichert wird in der Projektdatei (`ava.vergaben`), nicht in der LV-Datei – so bleibt die `.aslv` für das
+  Originalprogramm unverändert, und die Angaben gelten für beide Formate. Die Bieter werden über ihre Nummer im LV
+  zugeordnet.
 
 **Auftrag & Nachträge**
 
@@ -587,7 +620,7 @@ Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
   Bieters erneut eingelesen, lässt sich der vorhandene Bieter ersetzen (`gleicherBieter`); dabei verlieren
   Positionen ohne Preis in der neuen Datei ihren alten Preis.
 - **Rangfolge:** Unvollständige Angebote (fehlende Preise) stehen hinter den vollständigen und sind
-  gekennzeichnet (§ 16a VOB/A prüfen); ihre Summe ist nicht vergleichbar.
+  gekennzeichnet (§ 16a Abs. 2 VOB/A prüfen); ihre Summe ist nicht vergleichbar.
 
 ### Abschnitt `ava` der Projektdatei
 
@@ -595,7 +628,8 @@ Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
 Zahler, Kostengruppe), `rechnungen` (Prüfungen: Gewerk, Nummer, Art, laufende Nummer, Firma, Daten, Korrektur,
 Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`, `aufmasse` (je Gewerk und LV-Datei die
 Abrechnungsstände mit Nummer, Bezeichnung, Datum, Schlussrechnung und die Aufmaßzeilen mit OZ, Stand, Ort und
-Rechenansatz). Geändert wird
+Rechenansatz), `vergaben` (je Gewerk und LV-Datei Öffnungstermin, je Bieter Eingang, Endbetrag laut Angebot,
+Nebenangebote, Anschrift, Kontakt, Bemerkung sowie der Vergabevorschlag). Geändert wird
 immer auf dem frisch gelesenen Stand der Datei (`avaDaten.ts`), damit Änderungen anderer Apps erhalten bleiben;
 Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines Kollegen), bleiben erhalten.
 

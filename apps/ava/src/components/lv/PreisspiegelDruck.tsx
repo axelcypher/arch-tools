@@ -7,7 +7,7 @@ import { Druck } from '../Druck';
 import { Preisspiegel } from './Angebote';
 
 /** Preisspiegel zum Drucken (A4 quer) mit Rangfolge und Vergabevorschlag */
-export function PreisspiegelDruck({ onClose }: { onClose: () => void }) {
+export function PreisspiegelDruck({ onClose, nurAbschnitte = false }: { onClose: () => void; nurAbschnitte?: boolean }) {
   const offen = useAva((s) => s.lv)!;
   const projekt = useAva((s) => s.projekt)!;
   const lv = offen.lv;
@@ -20,11 +20,13 @@ export function PreisspiegelDruck({ onClose }: { onClose: () => void }) {
           <div className="muted">
             {projekt.meta.projektcode} {projekt.meta.vorhaben || projekt.name}
           </div>
-          <h1>Preisspiegel {lv.kopf.bezeichnung}</h1>
+          <h1>
+            {nurAbschnitte ? 'Preisspiegel (Abschnitte)' : 'Preisspiegel'} {lv.kopf.bezeichnung}
+          </h1>
         </div>
         <div className="muted">Stand {datumDE(heuteIso())}</div>
       </div>
-      <Preisspiegel druck />
+      <Preisspiegel druck nurAbschnitte={nurAbschnitte} />
       <h3>Rangfolge</h3>
       <table className="summary-table text ava-rang-tabelle">
         <thead>
@@ -52,7 +54,7 @@ export function PreisspiegelDruck({ onClose }: { onClose: () => void }) {
         </tbody>
       </table>
       {rang.some((r) => r.unvollstaendig) && (
-        <p className="small-text">Unvollständige Angebote (fehlende Preise) stehen hinter den vollständigen; ihre Summe ist nicht vergleichbar – Ausschluss prüfen (§ 16a VOB/A).</p>
+        <p className="small-text">Unvollständige Angebote (fehlende Preise) stehen hinter den vollständigen; ihre Summe ist nicht vergleichbar – Ausschluss prüfen (§ 16a Abs. 2 VOB/A).</p>
       )}
       {s.bieter.get(0) && <p className="muted small-text">Kostenansatz (bepreistes LV): {euro(s.bieter.get(0)!.brutto)} brutto</p>}
     </Druck>

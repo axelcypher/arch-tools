@@ -113,10 +113,10 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     await zeige(createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'angebote' }));
     await warte(() => host.querySelector('.toolbar.werkzeugleiste[aria-label="Werkzeuge Angebote"]'));
     const l = leiste('Werkzeuge Angebote');
-    expect(knoepfe(l)).toEqual(['Preisspiegel', 'Preise erfassen', 'Bieter …', 'Preisspiegel drucken …', 'Mehr']);
+    expect(knoepfe(l)).toEqual(['Preisspiegel', 'Preise erfassen', 'Vergabe', 'Bieter …', 'Preisspiegel drucken …', 'Mehr']);
     // die Ausgabe des Bildschirms ist der einzige Hauptknopf (Bernstein)
     expect([...l.querySelectorAll('button.primary')].map((b) => b.textContent?.trim())).toEqual(['Preisspiegel drucken …']);
-    expect(await menue(mehr(l))).toEqual(['Angebot aus GAEB (X84) …']);
+    expect(await menue(mehr(l))).toEqual(['Angebot aus GAEB (X84) …', '—', 'Niederschrift über die Öffnung drucken …', 'Vergabevorschlag drucken …']);
   });
 
   it('Rechnungen: Hauptknopf rechts, „Kostenkontrolle öffnen“ in „Mehr“; Deckblatt und Mail im Zeilenknopf „Aktionen“', async () => {

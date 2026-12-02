@@ -6,6 +6,7 @@ import { KOSTENGRUPPEN } from '@core/din276';
 import type { GewerkAngaben } from '../../avaDaten';
 import { auftragEintragen } from '../../abrechnung/kostenkontrolle';
 import { kgAus } from '../../abrechnung/kostengruppen';
+import { mitAuftrag } from '../../lv/vergabe';
 import { datumDE, euro } from '../../abrechnung/pruefung';
 import type { Nachtrag } from '../../lv/modell';
 import { heuteIso } from '../../lv/modell';
@@ -35,8 +36,8 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
   /** Vergabe vermerken – bei einem unvollständigen Angebot erst nach Rückfrage */
   const vergeben = async (id: number) => {
     const r = rang.find((x) => x.id === id);
-    if (r?.unvollstaendig && !(await bestaetigen('Unvollständiges Angebot', `Im Angebot von „${lv!.bieter.find((b) => b.id === id)?.name}“ fehlen ${r.ohnePreis} Preis(e). Angebote ohne alle geforderten Preise sind in der Regel auszuschließen (§ 16a VOB/A) – trotzdem die Vergabe an diesen Bieter vermerken?`, 'Trotzdem vermerken'))) return;
-    aendern((l) => ({ ...l, auftrag: { bieterId: id, ...(nurAslv ? (l.auftrag?.datum ? { datum: l.auftrag.datum } : {}) : { datum: l.auftrag?.datum ?? heuteIso() }) } }));
+    if (r?.unvollstaendig && !(await bestaetigen('Unvollständiges Angebot', `Im Angebot von „${lv!.bieter.find((b) => b.id === id)?.name}“ fehlen ${r.ohnePreis} Preis(e). Angebote ohne alle geforderten Preise sind in der Regel auszuschließen (§ 16a Abs. 2 VOB/A) – trotzdem die Vergabe an diesen Bieter vermerken?`, 'Trotzdem vermerken'))) return;
+    aendern((l) => mitAuftrag(l, id, nurAslv));
   };
 
   const angabenSetzen = (patch: Partial<GewerkAngaben>) =>
@@ -76,7 +77,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           <p className="muted">Kein LV geöffnet – Vergabe und Nachträge stehen im LV. Die Kostenkontrolle lässt sich unten trotzdem pflegen.</p>
         ) : (
           <>
-            <p className="muted small-text">Bieter wählen, an den vergeben wird. Den Auftrag erteilt der Bauherr; hier wird die Vergabe vermerkt.</p>
+            <p className="muted small-text">Bieter wählen, an den vergeben wird. Den Auftrag erteilt der Auftraggeber; hier wird die Vergabe vermerkt.</p>
             <table className="summary-table text">
               <thead>
                 <tr>
@@ -99,7 +100,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       <td>
                         {b.name}
                         {r.unvollstaendig && (
-                          <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A)">
+                          <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a Abs. 2 VOB/A)">
                             unvollständig ({r.ohnePreis} fehlende Preise)
                           </span>
                         )}

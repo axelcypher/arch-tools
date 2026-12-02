@@ -13,17 +13,20 @@ import { DatumEingabe, TextEingabe, zahlDE, ZahlEingabe } from '../eingaben';
 import { zeilenVon } from './LvEditor';
 import { PreisspiegelDruck } from './PreisspiegelDruck';
 import { angebotEinlesen } from './Gaeb';
+import { NiederschriftDruck, VergabeAnsicht, VergabevorschlagDruck } from './Vergabe';
 
-type Modus = 'spiegel' | 'erfassen';
+type Modus = 'spiegel' | 'erfassen' | 'vergabe';
+type DruckArt = 'spiegel' | 'niederschrift' | 'vorschlag';
 
-/** Angebotsprüfung: Bieter verwalten, Einheitspreise erfassen, Preisspiegel mit Rangfolge */
+/** Angebotsprüfung: Bieter verwalten, Einheitspreise erfassen, Preisspiegel mit Rangfolge, Vergabe (Niederschrift, Prüfung, Vorschlag) */
 export function Angebote() {
   const offen = useAva((s) => s.lv)!;
   const lv = offen.lv;
   const [modus, setModus] = useState<Modus>('spiegel');
   const [bieterId, setBieterId] = useState<number>(() => lv.bieter.find((b) => b.id !== 0)?.id ?? 0);
-  const [druck, setDruck] = useState(false);
+  const [druck, setDruck] = useState<DruckArt | null>(null);
   const [nurAuffaellige, setNurAuffaellige] = useState(false);
+  const [nurAbschnitte, setNurAbschnitte] = useState(false);
   const s = useMemo(() => summen(lv), [lv]);
   const rang = useMemo(() => rangfolge(lv, s), [lv, s]);
   const gewertet = gewerteteBieter(lv);
@@ -78,6 +81,9 @@ export function Angebote() {
               <button className={modus === 'erfassen' ? 'active' : ''} aria-pressed={modus === 'erfassen'} onClick={() => setModus('erfassen')}>
                 Preise erfassen
               </button>
+              <button className={modus === 'vergabe' ? 'active' : ''} aria-pressed={modus === 'vergabe'} onClick={() => setModus('vergabe')}>
+                Vergabe
+              </button>
             </div>
           ),
         },
@@ -101,16 +107,31 @@ export function Angebote() {
                 ),
                 menue: { text: 'Nur auffällige Preise (±30 % vom Mittel)', haken: nurAuffaellige, aktion: () => setNurAuffaellige(!nurAuffaellige) },
               },
+              {
+                id: 'abschnitte',
+                rang: 2,
+                inhalt: (
+                  <label className="toggle" title="Kurzer Preisspiegel: nur die Summen der Abschnitte">
+                    <input type="checkbox" checked={nurAbschnitte} onChange={(e) => setNurAbschnitte(e.target.checked)} /> nur Abschnitte
+                  </label>
+                ),
+                menue: { text: 'Nur Abschnitte (Summen)', haken: nurAbschnitte, aktion: () => setNurAbschnitte(!nurAbschnitte) },
+              },
             ]
           : []),
         { abstand: true },
         {
           id: 'drucken',
-          inhalt: (
-            <button className="primary" onClick={() => setDruck(true)} disabled={!gewertet.length} title={gewertet.length ? 'Preisspiegel drucken bzw. als PDF' : 'Erst Preise erfassen'}>
-              Preisspiegel drucken …
-            </button>
-          ),
+          inhalt:
+            modus === 'vergabe' ? (
+              <button className="primary" onClick={() => setDruck('vorschlag')} disabled={!gewertet.length} title={gewertet.length ? 'Vergabevorschlag mit rechnerischer Prüfung drucken bzw. als PDF' : 'Erst Preise erfassen'}>
+                Vergabevorschlag drucken …
+              </button>
+            ) : (
+              <button className="primary" onClick={() => setDruck('spiegel')} disabled={!gewertet.length} title={gewertet.length ? 'Preisspiegel drucken bzw. als PDF' : 'Erst Preise erfassen'}>
+                Preisspiegel drucken …
+              </button>
+            ),
         },
       ]}
       mehr={() => [
@@ -122,6 +143,9 @@ export function Angebote() {
               if (id !== null) setBieterId(id);
             }),
         },
+        { trenner: true as const },
+        { text: 'Niederschrift über die Öffnung drucken …', titel: 'Niederschrift über die Öffnung der Angebote drucken bzw. als PDF', aktion: () => setDruck('niederschrift'), deaktiviert: lv.bieter.every((x) => x.id === 0), hinweis: lv.bieter.every((x) => x.id === 0) ? 'keine Bieter' : undefined },
+        ...(modus === 'vergabe' ? [{ text: 'Preisspiegel drucken …', aktion: () => setDruck('spiegel'), deaktiviert: !gewertet.length }] : [{ text: 'Vergabevorschlag drucken …', aktion: () => setDruck('vorschlag'), deaktiviert: !gewertet.length }]),
       ]}
     />
   );
@@ -168,7 +192,7 @@ export function Angebote() {
                       )}
                       {lv.auftrag?.bieterId === x.id && <span className="marke ok ava-nach-text">Auftrag</span>}
                       {r?.unvollstaendig && (
-                        <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A); steht hinter den vollständigen Angeboten">
+                        <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a Abs. 2 VOB/A); steht hinter den vollständigen Angeboten">
                           unvollständig ({r.ohnePreis} fehlende Preise)
                         </span>
                       )}
@@ -298,17 +322,21 @@ export function Angebote() {
               </tbody>
             </table>
           </div>
+        ) : modus === 'vergabe' ? (
+          <VergabeAnsicht />
         ) : (
-          <Preisspiegel nurAuffaellige={nurAuffaellige} />
+          <Preisspiegel nurAuffaellige={nurAuffaellige} nurAbschnitte={nurAbschnitte} />
         )}
       </AnsichtKarte>
-      {druck && <PreisspiegelDruck onClose={() => setDruck(false)} />}
+      {druck === 'spiegel' && <PreisspiegelDruck onClose={() => setDruck(null)} nurAbschnitte={nurAbschnitte} />}
+      {druck === 'niederschrift' && <NiederschriftDruck onClose={() => setDruck(null)} />}
+      {druck === 'vorschlag' && <VergabevorschlagDruck onClose={() => setDruck(null)} />}
     </>
   );
 }
 
 /** Preisspiegel: Einheitspreise und Gesamtbeträge je Position und Bieter, günstigster grün, auffällige markiert */
-export function Preisspiegel({ nurAuffaellige = false, druck = false }: { nurAuffaellige?: boolean; druck?: boolean }) {
+export function Preisspiegel({ nurAuffaellige = false, nurAbschnitte = false, druck = false }: { nurAuffaellige?: boolean; nurAbschnitte?: boolean; druck?: boolean }) {
   const offen = useAva((s) => s.lv)!;
   const lv = offen.lv;
   const s = useMemo(() => summen(lv), [lv]);
@@ -354,7 +382,7 @@ export function Preisspiegel({ nurAuffaellige = false, druck = false }: { nurAuf
                 {id !== 0 && rang.find((r) => r.id === id) ? (
                   <span className="ava-rang">
                     {' '}
-                    {rang.find((r) => r.id === id)!.rang}.{rang.find((r) => r.id === id)!.unvollstaendig ? <span title="Angebot ohne alle geforderten Preise (§ 16a VOB/A)"> unvollständig</span> : null}
+                    {rang.find((r) => r.id === id)!.rang}.{rang.find((r) => r.id === id)!.unvollstaendig ? <span title="Angebot ohne alle geforderten Preise (§ 16a Abs. 2 VOB/A)"> unvollständig</span> : null}
                   </span>
                 ) : null}
               </th>
@@ -378,7 +406,7 @@ export function Preisspiegel({ nurAuffaellige = false, druck = false }: { nurAuf
           {zeilen.map((z) => {
             const el = z.el;
             if (el.art === 'abschnitt') {
-              if (nurAuffaellige) return null;
+              if (nurAuffaellige && !nurAbschnitte) return null;
               return (
                 <tr key={el.id} className="gruppe ava-z-abschnitt">
                   <td>{z.oz}</td>
@@ -393,7 +421,7 @@ export function Preisspiegel({ nurAuffaellige = false, druck = false }: { nurAuf
                 </tr>
               );
             }
-            if (el.art !== 'position') return null;
+            if (el.art !== 'position' || nurAbschnitte) return null;
             const sz = spiegelzeile(el, ids);
             if (nurAuffaellige && !ids.some((id) => auffaellig(sz, id))) return null;
             const ohne = el.positionsart === 'bedarf' || el.positionsart === 'wahl';

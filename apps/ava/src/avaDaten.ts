@@ -162,6 +162,8 @@ export interface AvaProjekt {
   notizen: Notiz[];
   /** Mengenermittlung und Aufmaß je LV-Datei (die LV-Datei selbst bleibt unverändert) */
   aufmasse?: Aufmass[];
+  /** Öffnungstermin, Angaben der Bieter und Vergabevorschlag je LV-Datei (lv/vergabe.ts; roh, gelesen mit `vergabeVon`) */
+  vergaben?: unknown[];
 }
 
 export const leeresAvaProjekt = (): AvaProjekt => ({ gewerke: {}, rechnungen: [], beteiligte: [], bautagebuch: [], protokolle: [], maengel: [], notizen: [] });
