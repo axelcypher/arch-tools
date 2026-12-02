@@ -87,6 +87,22 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
   return absaetze;
 }
 
+/** Tabulator an der Schreibmarke einfügen – im Editor als Geviertleerzeichen (alsHtml/ausHtml wandeln es in \t) */
+function tabulatorEinfuegen() {
+  // insertText hält den Rückgängig-Stapel des Editors (Strg+Z im Feld); ohne den Befehl über die Auswahl
+  if (typeof document.execCommand === 'function' && document.execCommand('insertText', false, '\u2003')) return;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  r.deleteContents();
+  const t = document.createTextNode('\u2003');
+  r.insertNode(t);
+  r.setStartAfter(t);
+  r.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
 export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattext; onChange: (f: Formattext) => void; nurLesen?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const zuletzt = useRef<Formattext>(wert);
@@ -153,6 +169,7 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
         role="textbox"
         aria-multiline="true"
         aria-label="Langtext"
+        title={nurLesen ? undefined : 'Tab setzt einen Tabulator, Umschalt+Tab bzw. Esc verlässt das Feld'}
         aria-readonly={nurLesen || undefined}
         onKeyUp={zustandLesen}
         onMouseUp={zustandLesen}
@@ -165,6 +182,12 @@ export function Langtext({ wert, onChange, nurLesen = false }: { wert: Formattex
         onBlur={uebernehmen}
         onKeyDown={(e) => {
           if (e.key === 'Escape') ref.current?.blur();
+          // Tab setzt einen Tabulator (wie in der LV-Datei); Umschalt+Tab und Esc verlassen das Feld
+          else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !nurLesen) {
+            e.preventDefault();
+            tabulatorEinfuegen();
+            ref.current && entwurfSetzen(!gleicherText(ausHtml(ref.current), zuletzt.current));
+          }
         }}
       />
     </div>
