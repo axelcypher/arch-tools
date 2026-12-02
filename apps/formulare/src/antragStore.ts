@@ -13,7 +13,7 @@ import { klammer } from './ausstehend';
 import { saveBinaryFile } from '@core/platform/files';
 import { logger } from '@core/platform/log';
 import type { Ausnahme } from './ausnahmen';
-import { ausnahmeGesetzt, ausnahmenFuer } from './ausnahmen';
+import { ausnahmeGesetzt, ausnahmenFuer, tagText } from './ausnahmen';
 import type { Abschnitt, AntragDaten, AntragStatusManuell } from './antrag';
 import type { AntragsVorlage, ExportEinstellungen, ExportUeberschreibung, Fassung, Fuellstand, KatalogEintrag, ProjektDatei, ProjektStatus, Status, UmfangEintrag } from './antrag';
 import {
@@ -373,7 +373,6 @@ export function aktiverEingereicht(s: Pick<AntragState, 'projektdatei' | 'fassun
   return eingereichtVon(s.projektdatei?.antraege?.[aktiveFassung(s, p)]);
 }
 
-const tagText = (iso: string) => iso.split('-').reverse().join('.');
 
 /**
  * Ist der aktive Antrag eingereicht, ist er für die Bearbeitung gesperrt: Formulare nur ansehen, Antragsdaten, Export
@@ -1139,9 +1138,10 @@ export const useAntrag = create<AntragState>((set, get) => {
         const ausnahmen = ausnahmeGesetzt(alt.ausnahmen, schluessel, id, ausnahme);
         const neu: ProjektDatei = { ...alt, ausnahmen };
         if (!Object.keys(ausnahmen).length) delete neu.ausnahmen;
-        await projektdateiSchreiben(neu);
-        get().neuBerechnen();
-        return true;
+        // nicht geschrieben (Projektdatei nicht lesbar, anderes Projekt …): melden – der Dialog bleibt mit der Begründung offen
+        const ok = await projektdateiSchreiben(neu);
+        if (ok) get().neuBerechnen();
+        return ok;
       } catch (e) {
         fehler(ausnahme ? 'Angabe ausnehmen' : 'Ausnahme zurücknehmen', e);
         return false;

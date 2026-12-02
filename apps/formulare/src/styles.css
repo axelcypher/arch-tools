@@ -3103,22 +3103,19 @@ button.icon.fo-gl-bed.gesetzt {
 .fo-pruef-zeile.ausgenommen {
   border-left-color: var(--border);
 }
-.fo-pruef-ausnehmen {
+.fo-pruef-knoepfe {
   margin-left: auto;
+  display: inline-flex;
+  gap: var(--s1);
 }
 .fo-ausnahme-grund {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.fo-ausnahme-dialog {
-  width: min(520px, 100%);
-}
 .fo-ausnahme-dialog textarea {
-  display: block;
   width: 100%;
   resize: vertical;
-  margin-top: 4px;
 }
 .st-punkt.entfaellt {
   background: transparent;
@@ -3143,19 +3140,23 @@ button.icon.fo-gl-bed.gesetzt {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1);
 }
 .pu-ausnahmen-liste > li {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 8px;
+  gap: var(--s3);
+  padding: var(--s1) var(--s2);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
 }
 .pu-ausnahmen-liste > li > div {
   min-width: 0;
+}
+.pu-ausnahmen-liste > li > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .pu-merkmal {
   display: flex;

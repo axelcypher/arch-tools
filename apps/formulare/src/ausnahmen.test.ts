@@ -141,4 +141,11 @@ describe('Ausnahmen in der Projektdatei', () => {
     expect(abschnittAus(abschnitt).antraege.BAUA.ausnahmen).toEqual({ '002-Bauantrag.frmsjf': { '0:Flurstück': verzicht } });
     expect(alsAngaben(abschnittAus(abschnitt)).antraege!.BAUA.ausnahmen).toBeDefined();
   });
+
+  it('gibt es unter dem neuen Namen schon Ausnahmen, werden sie zusammengeführt', () => {
+    const zweite: Ausnahme = { grund: 'Telefon entbehrlich', am: '2026-12-01' };
+    const mitZiel = { ...roh, antraege: { ...roh.antraege, BAUA: { ...roh.antraege.BAUA, ausnahmen: { ...roh.antraege.BAUA.ausnahmen, '002-Bauantrag.frmsjf': { '0:Telefon': zweite } } } } };
+    const { abschnitt } = formularVerweiseUmbenennen(mitZiel, '001-Bauantrag.frmsjf', '002-Bauantrag.frmsjf');
+    expect(abschnittAus(abschnitt).antraege.BAUA.ausnahmen).toEqual({ '002-Bauantrag.frmsjf': { '0:Telefon': zweite, '0:Flurstück': verzicht } });
+  });
 });

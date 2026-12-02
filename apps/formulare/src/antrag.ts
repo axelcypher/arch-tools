@@ -19,7 +19,7 @@ import { antragKurzAus } from '@core/serialize';
 import { PERMIO_NAMEN, PERMIO_ZIEL } from '@core/einstellungen/variablen';
 import { ersetzen, globaleWerte, platzhalterIn, type GlobaleQuelle, type Variable, type Wert } from '@core/platzhalter';
 import type { Ausnahme, Ausnahmen } from './ausnahmen';
-import { ausnahmenAus } from './ausnahmen';
+import { ausnahmenAus, TAG } from './ausnahmen';
 import type { Zustaende } from './autofill';
 import { zustaendeAus } from './autofill';
 import type { Bedingung } from './bedingung';
@@ -877,7 +877,6 @@ export function projektDateiAus(roh: unknown): ProjektDatei {
   return out;
 }
 
-const TAG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Tag (JJJJ-MM-TT) in Ortszeit */
 export const tagVon = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1751,7 +1750,11 @@ export function formularVerweiseUmbenennen(
       if (k !== undefined) {
         const wert = ausnahmen[k];
         delete ausnahmen[k];
-        ausnahmen[neu] = wert;
+        // gab es unter dem neuen Namen schon Ausnahmen: zusammenführen, keine Begründung geht verloren
+        const ziel = Object.keys(ausnahmen).find((x) => x.toLowerCase() === neu.toLowerCase());
+        const vorhanden = ziel !== undefined ? ausnahmen[ziel] : undefined;
+        if (ziel !== undefined) delete ausnahmen[ziel];
+        ausnahmen[neu] = vorhanden && typeof vorhanden === 'object' && wert && typeof wert === 'object' ? { ...vorhanden, ...wert } : wert;
         anzahl++;
       }
     }

@@ -123,6 +123,13 @@ const tippen = (el: HTMLTextAreaElement, value: string) =>
   });
 const offeneZeilen = (host: Element) => [...host.querySelectorAll('.fo-pruef-zeile:not(.ausgenommen):not(.warnung)')].map((z) => z.querySelector('strong')!.textContent!);
 
+/** Rückfrage „Ausnahme zurücknehmen“ mit „Wieder aufnehmen“ bestätigen */
+async function bestaetigeRueckfrage() {
+  const d = dialogMit('Ausnahme zurücknehmen')!;
+  expect(d.textContent).toContain('Die Begründung wird gelöscht');
+  await klick([...d.querySelectorAll('button')].find((b) => b.textContent === 'Wieder aufnehmen')!);
+}
+
 async function musterOffen(): Promise<HTMLElement> {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -186,6 +193,7 @@ describe('Pflichtangabe bewusst ausnehmen', () => {
     expect(liste.textContent).toContain(titel);
     expect(liste.textContent).toContain('001-Muster');
     await klick(knopf(liste, 'Wieder aufnehmen'));
+    await bestaetigeRueckfrage();
     expect(host.querySelector('.pu-ausnahmen')).toBeNull();
     expect(antragIn()!.ausnahmen).toBeUndefined();
   });
@@ -199,9 +207,76 @@ describe('Pflichtangabe bewusst ausnehmen', () => {
     await warte();
     await klick([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Ausnehmen')!);
     expect(offeneZeilen(host)).not.toContain(titel);
+    // mit Rückfrage – Abbrechen lässt die Ausnahme stehen
     await klick(knopf(host.querySelector('.fo-pruef-zeile.ausgenommen')!, 'Wieder aufnehmen'));
+    await klick(knopf(dialogMit('Ausnahme zurücknehmen')!, 'Abbrechen'));
+    expect(host.querySelector('.fo-pruef-zeile.ausgenommen')).not.toBeNull();
+    await klick(knopf(host.querySelector('.fo-pruef-zeile.ausgenommen')!, 'Wieder aufnehmen'));
+    await bestaetigeRueckfrage();
     expect(offeneZeilen(host)[0]).toBe(titel);
     expect(host.querySelector('.fo-pruef-zeile.ausgenommen')).toBeNull();
+  });
+
+  it('Esc im Begründungsfeld leert zuerst das Feld, erst das zweite Esc schließt den Dialog', async () => {
+    const host = await musterOffen();
+    await klick(knopf(host.querySelector('.fo-pruef-zeile')!, 'Ausnehmen …'));
+    const feld = dialogMit('Angabe bewusst ausnehmen')!.querySelector('textarea')!;
+    tippen(feld, 'Bauamt verzichtet');
+    await warte();
+    const esc = () => act(() => void feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    esc();
+    await warte();
+    expect(dialogMit('Angabe bewusst ausnehmen')).not.toBeNull();
+    expect(feld.value).toBe('');
+    esc();
+    await warte();
+    expect(dialogMit('Angabe bewusst ausnehmen')).toBeNull();
+  });
+
+  it('Projektdatei nicht lesbar: nichts gespeichert – der Dialog bleibt mit der Begründung offen', async () => {
+    const host = await musterOffen();
+    await klick(knopf(host.querySelector('.fo-pruef-zeile')!, 'Ausnehmen …'));
+    const dialog = dialogMit('Angabe bewusst ausnehmen')!;
+    tippen(dialog.querySelector('textarea')!, 'Bauamt verzichtet');
+    await warte();
+    ds.dateien.set(OAP, new Uint8Array([1, 2, 3]));
+    await klick([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Ausnehmen')!);
+    expect(dialogMit('Angabe bewusst ausnehmen')).not.toBeNull();
+    expect(dialog.querySelector('textarea')!.value).toBe('Bauamt verzichtet');
+    expect(host.querySelector('.fo-pruef-zeile.ausgenommen')).toBeNull();
+  });
+
+  it('eingereichter Antrag: Ausnehmen und Wieder aufnehmen sind gesperrt, der Store schreibt nichts', async () => {
+    const host = await musterOffen();
+    await klick(knopf(host.querySelector('.fo-pruef-zeile')!, 'Ausnehmen …'));
+    const dialog = dialogMit('Angabe bewusst ausnehmen')!;
+    tippen(dialog.querySelector('textarea')!, 'Bauamt verzichtet');
+    await warte();
+    await klick([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Ausnehmen')!);
+    await act(() => useAntrag.getState().statusSetzen({ eingereicht: true, datum: '2026-12-01' }));
+    await warte();
+    const ausnehmen = knopf(host.querySelector('.fo-pruef-zeile:not(.ausgenommen):not(.warnung)')!, 'Ausnehmen …');
+    expect(ausnehmen.disabled).toBe(true);
+    expect(ausnehmen.title).toContain('eingereicht');
+    expect(knopf(host.querySelector('.fo-pruef-zeile.ausgenommen')!, 'Wieder aufnehmen').disabled).toBe(true);
+    const vorher = JSON.stringify(antragIn()!.ausnahmen);
+    expect(await act(() => useAntrag.getState().ausnahmeSetzen('001-Muster.frmsjf', '0:x', { grund: 'x', am: '2026-12-02' }))).toBe(false);
+    expect(JSON.stringify(antragIn()!.ausnahmen)).toBe(vorher);
+  });
+
+  it('vorhandene Schreibweise des Formularschlüssels bleibt: kein zweiter Eintrag für dasselbe Formular', async () => {
+    const p = readProjectFile(ds.dateien.get(OAP)!);
+    p.formulare = { antraege: { BAUA: { ausnahmen: { '001-MUSTER.frmsjf': { '0:alt': { grund: 'früher', am: '2026-11-30' } } } } } };
+    ds.dateien.set(OAP, writeArchive(p));
+    const host = await musterOffen();
+    await klick(knopf(host.querySelector('.fo-pruef-zeile')!, 'Ausnehmen …'));
+    const dialog = dialogMit('Angabe bewusst ausnehmen')!;
+    tippen(dialog.querySelector('textarea')!, 'Bauamt verzichtet');
+    await warte();
+    await klick([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Ausnehmen')!);
+    const gespeichert = antragIn('BAUA')!.ausnahmen as Record<string, Record<string, unknown>>;
+    expect(Object.keys(gespeichert)).toEqual(['001-MUSTER.frmsjf']);
+    expect(Object.keys(gespeichert['001-MUSTER.frmsjf'])).toHaveLength(2);
   });
 
   it('Abbrechen speichert nichts', async () => {

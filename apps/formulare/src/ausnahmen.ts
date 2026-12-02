@@ -1,11 +1,13 @@
 /**
- * Bewusst ausgenommene Angaben: Eine Pflichtangabe, auf die die Behörde im Einzelfall verzichtet (etwa nach
- * Rücksprache mit der Bauaufsicht), lässt sich je Antrag aus der Vollständigkeitsprüfung nehmen – mit Begründung.
+ * Bewusst ausgenommene Angaben: Eine Pflichtangabe, auf die die Bauaufsichtsbehörde im Einzelfall verzichtet, weil
+ * sie zur Beurteilung nicht erforderlich ist (§ 1 Abs. 2 Satz 3 BauPrüfVO NRW; nicht beim Brandschutzkonzept großer
+ * Sonderbauten, § 1 Abs. 2 Satz 4), lässt sich je Antrag aus der Vollständigkeitsprüfung nehmen – mit Begründung.
  * Sie zählt dann weder im Füllstand noch in „Was fehlt noch?“ und erscheint dort als „bewusst ausgenommen“. Gespeichert
  * wird im Antrag der Projektdatei (`antraege.<Fassung>.ausnahmen`), je Formular (Schlüssel nach formularSchluessel)
  * und Angabe (Kennung der Zähleinheit, siehe `Einheit.id` in profil.ts). Zurücknehmen löscht den Eintrag.
  *
- * Der Vordruck selbst bleibt unverändert (§ 1 Abs. 3 BauPrüfVO NRW): Druck und PDF zeigen die Ausnahme nicht. Die
+ * Der Vordruck selbst bleibt unverändert (§ 1 Abs. 3 BauPrüfVO NRW i. V. m. Nr. 1.31 VV BauPrüfVO: Inhalt und
+ * graphische Anordnung verbindlich): Druck und PDF zeigen die Ausnahme nicht. Die
  * Abstimmung mit der Behörde gehört deshalb ins Anschreiben bzw. in die Akte – die Begründung hier hält sie fest.
  */
 
@@ -24,7 +26,8 @@ export type Ausnahmen = Record<string, Record<string, Ausnahme>>;
 /** Höchstlänge einer Begründung (ein Absatz – mehr gehört in die Akte) */
 export const GRUND_MAX = 500;
 
-const TAG = /^\d{4}-\d{2}-\d{2}$/;
+/** Tag als JJJJ-MM-TT (auch für die übrigen Tage der Projektdatei) */
+export const TAG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Eine Ausnahme prüfen: ohne Begründung oder Tag keine */
 export function ausnahmeAus(roh: unknown): Ausnahme | null {

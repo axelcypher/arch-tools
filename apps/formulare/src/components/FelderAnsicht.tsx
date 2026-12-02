@@ -13,7 +13,7 @@ import { ausgenommeneAngaben, offeneAngaben } from '../pruefliste';
 import { ausnahmeSetzen, useAusnahmen } from '../ausnahmenAntrag';
 import { tagText } from '../ausnahmen';
 import { antragSperre, useAntrag } from '../antragStore';
-import { AusnahmeDialog } from './Ausnahme';
+import { AusnahmeDialog, wiederAufnehmen } from './Ausnahme';
 import type { OffenesFormular } from '../store';
 import { useFormulare, useProfil, wertVon } from '../store';
 import { EntfallInfo, grundSignatur, hinweisPerF1, useEntfallen } from './EntfallInfo';
@@ -179,8 +179,9 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
                 )}
                 {offen.projekt && (
                   <button
-                    className="small fo-pruef-ausnehmen"
+                    className="small fo-pruef-knoepfe"
                     disabled={!!sperre}
+                    aria-label={`„${o.titel}“ ausnehmen …`}
                     title={sperre ?? 'Die Behörde verzichtet auf diese Angabe? Mit Begründung aus der Vollständigkeitsprüfung des Antrags nehmen'}
                     onClick={() => setAusnehmen(o)}
                   >
@@ -191,34 +192,6 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
               <div className="fo-zeile">{o.felder.map((f) => eingabe(f))}</div>
             </div>
           ))}
-          {ausgenommenGefiltert.length > 0 && (
-            <>
-              <h3>
-                Bewusst ausgenommen <span className="muted">{anzahl(ausgenommenGefiltert.length, 'Angabe', 'Angaben')}</span>
-              </h3>
-              {ausgenommenGefiltert.map((o) => (
-                <div key={o.id} className="fo-pruef-zeile ausgenommen" data-ausnahme={o.id}>
-                  <div className="fo-pruef-kopf">
-                    <strong>{o.titel}</strong>
-                    <span className="muted small-text">
-                      Seite {o.seite + 1} · {o.abschnitt}
-                    </span>
-                    <span className="marke info fo-gl-ausgenommen">ausgenommen</span>
-                    <button className="small" onClick={() => springeZuFeld(o.felder[0].schluessel)}>
-                      Zum Feld
-                    </button>
-                    <button className="small" disabled={!!sperre} title={sperre ?? 'Die Angabe zählt wieder für die Vollständigkeit'} onClick={() => void ausnahmeSetzen(offen, o.id, null)}>
-                      Wieder aufnehmen
-                    </button>
-                  </div>
-                  <p className="small-text fo-ausnahme-grund">
-                    {o.ausnahme.grund} <span className="muted">· eingetragen am {tagText(o.ausnahme.am)}</span>
-                    {o.voll && <span className="muted"> · trotzdem ausgefüllt</span>}
-                  </p>
-                </div>
-              ))}
-            </>
-          )}
           {hinweise.length > 0 && (
             <>
               <h3>
@@ -243,6 +216,41 @@ export function FelderAnsicht({ offen, gesperrt }: { offen: OffenesFormular; ges
                         .map((f) => eingabe(f))}
                     </div>
                   )}
+                </div>
+              ))}
+            </>
+          )}
+          {ausgenommenGefiltert.length > 0 && (
+            <>
+              <h3>
+                Bewusst ausgenommen <span className="muted">{anzahl(ausgenommenGefiltert.length, 'Angabe', 'Angaben')}</span>
+              </h3>
+              {ausgenommenGefiltert.map((o) => (
+                <div key={o.id} className="fo-pruef-zeile ausgenommen" data-ausnahme={o.id}>
+                  <div className="fo-pruef-kopf">
+                    <strong>{o.titel}</strong>
+                    <span className="muted small-text">
+                      Seite {o.seite + 1} · {o.abschnitt}
+                    </span>
+                    <span className="fo-pruef-knoepfe">
+                      <button className="small" aria-label={`Zum Feld „${o.titel}“`} onClick={() => springeZuFeld(o.felder[0].schluessel)}>
+                        Zum Feld
+                      </button>
+                      <button
+                        className="small"
+                        disabled={!!sperre}
+                        aria-label={`„${o.titel}“ wieder aufnehmen`}
+                        title={sperre ?? 'Die Angabe zählt wieder für die Vollständigkeit; die Begründung wird gelöscht'}
+                        onClick={() => void wiederAufnehmen(o.titel, () => ausnahmeSetzen(offen, o.id, null))}
+                      >
+                        Wieder aufnehmen
+                      </button>
+                    </span>
+                  </div>
+                  <p className="small-text fo-ausnahme-grund">
+                    {o.ausnahme.grund} <span className="muted">· eingetragen am {tagText(o.ausnahme.am)}</span>
+                    {o.voll && <span className="muted"> · trotzdem ausgefüllt</span>}
+                  </p>
                 </div>
               ))}
             </>

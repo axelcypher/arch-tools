@@ -138,14 +138,18 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
         {!anpassen && (
           <div className="fo-gl-pruefliste" role="group" aria-label="Prüfliste">
             {liste.length || hinweise.length || ausgenommen ? (
-              <button className="fo-gl-pruef-zahl" title="Was fehlt noch? – offene Angaben, Hinweise und ausgenommene Angaben in der Feldansicht zeigen" onClick={zeigeOffene}>
+              <button
+                className="fo-gl-pruef-zahl"
+                title={`Was fehlt noch? – offene Angaben, Hinweise und ausgenommene Angaben in der Feldansicht zeigen${ausgenommen ? `. ${ausgenommen} ausgenommen: Pflichtangaben, auf die die Behörde verzichtet – sie zählen nicht` : ''}`}
+                onClick={zeigeOffene}
+              >
                 {(liste.length > 0 || hinweise.length > 0) && `${fehlen} offen`}
                 {liste.length > fehlen && <span className="marke warnung fo-gl-offen">{liste.length - fehlen} ungeklärt</span>}
                 {hinweise.length > 0 && (
                   <span className={`marke pille fo-gl-hinweise ${hinweise.some((h) => h.art === 'fehler') ? 'fehler' : 'warnung'}`}>{hinweise.length === 1 ? '1 Hinweis' : `${hinweise.length} Hinweise`}</span>
                 )}
                 {ausgenommen > 0 && (
-                  <span className="marke info fo-gl-ausgenommen" title="Pflichtangaben, auf die die Behörde verzichtet – im Antrag mit Begründung ausgenommen; sie zählen nicht">
+                  <span className="marke info fo-gl-ausgenommen">
                     {ausgenommen} ausgenommen
                   </span>
                 )}
@@ -157,7 +161,6 @@ export function Gliederung({ offen }: { offen: OffenesFormular }) {
               </button>
             )}
             {!liste.length && <span className="muted small-text">Nach den Vorgaben der App keine offenen Angaben</span>}
-
           </div>
         )}
 

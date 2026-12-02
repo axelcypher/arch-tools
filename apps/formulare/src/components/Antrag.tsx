@@ -11,6 +11,7 @@ import { ART_HINWEIS, NAMENS_VARIABLEN, ZIEL_VARIABLEN, vorlageArtWarnung, STATU
 import { bedingungText, hatBedingung, MERKMAL_ERKLAERUNG } from '../bedingung';
 import { ausnahmenAnzahl, tagText } from '../ausnahmen';
 import { BedingungEditor } from './BedingungEditor';
+import { wiederAufnehmen } from './Ausnahme';
 import type { DokZustand, SchreibInfo } from '../antragStore';
 import { aktiveFassung, antragSperre, antragsarten, antragsOrdner, artVonFassung, nachtragName, namensschemaVon, quelleVonEintrag, useAntrag, wechselLaeuft, wirksameEinstellungen, zeilenFassung } from '../antragStore';
 import type { PlansatzErgebnis } from '../plansatz';
@@ -422,13 +423,16 @@ function Ausnahmen({ gesperrt }: { gesperrt: boolean }) {
   const ausnahmen = useAntrag((s) => s.projektdatei?.ausnahmen);
   const ausnahmeSetzen = useAntrag((s) => s.ausnahmeSetzen);
   const formulare = useFormulare((s) => s.formulare);
+  const kopf = useId();
   if (!ausnahmenAnzahl(ausnahmen)) return null;
   const name = (schluessel: string) => formulare.find((f) => formularDatei(f.pfad).toLowerCase() === schluessel.toLowerCase())?.name ?? schluessel;
   return (
-    <section className="pu-ausnahmen" aria-label="Bewusst ausgenommene Angaben">
+    <section className="pu-ausnahmen" aria-labelledby={kopf}>
       <div className="pu-abschnitt-kopf">
-        <h3>Bewusst ausgenommene Angaben</h3>
-        <span className="muted small-text">Pflichtangaben, auf die die Behörde verzichtet – sie zählen nicht für die Vollständigkeit. Der Vordruck bleibt unverändert.</span>
+        <h3 id={kopf}>Bewusst ausgenommene Angaben</h3>
+        <span className="muted small-text">
+          Pflichtangaben, auf die die Behörde verzichtet (§ 1 Abs. 2 Satz 3 BauPrüfVO NRW) – sie zählen nicht für die Vollständigkeit. Der Vordruck bleibt unverändert.
+        </span>
       </div>
       <ul className="pu-ausnahmen-liste">
         {Object.entries(ausnahmen ?? {}).flatMap(([formular, je]) =>
@@ -440,7 +444,13 @@ function Ausnahmen({ gesperrt }: { gesperrt: boolean }) {
                   {a.grund} <span className="muted">· eingetragen am {tagText(a.am)}</span>
                 </p>
               </div>
-              <button className="small" disabled={gesperrt} title={gesperrt ? GESPERRT_TITEL : 'Die Angabe zählt wieder für die Vollständigkeit'} onClick={() => void ausnahmeSetzen(formular, id, null)}>
+              <button
+                className="small"
+                disabled={gesperrt}
+                aria-label={`„${a.titel || id}“ wieder aufnehmen`}
+                title={gesperrt ? GESPERRT_TITEL : 'Die Angabe zählt wieder für die Vollständigkeit; die Begründung wird gelöscht'}
+                onClick={() => void wiederAufnehmen(a.titel || id, () => ausnahmeSetzen(formular, id, null))}
+              >
                 Wieder aufnehmen
               </button>
             </li>
