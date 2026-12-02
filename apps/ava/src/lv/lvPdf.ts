@@ -11,13 +11,15 @@
  * Die Angaben des Deckblatts stehen im LV-Kopf und damit in der LV-Datei; Büro, Logo und Bieterfelder kommen aus den
  * Einstellungen des Büros.
  *
- * Zwei Stile: **Klassisch** (Helvetica, Kopfzeile mit Projekt und LV-Bezeichnung) und **Modern** (großes
- * Projektkürzel, gesperrter Titel in Versalien und Überschriften in Poppins, Menge und Preise unter dem Text, jeder
- * Titel der obersten Ebene auf einer neuen Seite, Deckblatt mit Bild). Die Vorbemerkungen stehen in beiden Stilen
- * vor dem eigentlichen LV auf eigenen Seiten.
+ * Zwei Stile: **Klassisch** (Kopfzeile mit Projekt und LV-Bezeichnung, Mengen mit drei Nachkommastellen) und
+ * **Modern** nach der Vorlage eines Büros (großes Projektkürzel, gesperrter Titel in Versalien, Menge ohne Nullen am
+ * Ende und Preise unter dem Text, jeder Titel der obersten Ebene auf einer neuen Seite, Deckblatt mit Bild). Die
+ * Vorbemerkungen stehen in beiden Stilen vor dem eigentlichen LV auf eigenen Seiten.
  *
- * Text schreibt Helvetica (Standardschrift); Zeichen, die sie nicht kennen, ersetzt `pdfText`. Poppins (SIL Open
- * Font License, `schriften/OFL.txt`) wird nur für den Stil „Modern“ geladen und eingebettet.
+ * Schriften: Den Text des LV (Positionen, Abschnitte, Spaltenköpfe, Summen) schreibt in beiden Stilen Helvetica
+ * (Standardschrift, wie in der Vorlage Arial); Zeichen, die sie nicht kennen, ersetzt `pdfText`. Im Stil „Modern“
+ * setzt Poppins (SIL Open Font License, `schriften/OFL.txt`, nur dann geladen und eingebettet) den Kopf
+ * (Projektkürzel, Titel), das Deckblatt mit seinen Überschriften und die Seitenzahl.
  */
 
 import type { PDFFont, PDFImage, PDFPage, RGB } from 'pdf-lib';
@@ -805,7 +807,7 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     const f = unten ? s.fett : s.normal;
     if (unten) txt(seite, [menge !== null && menge !== undefined ? mengeKurz(menge) : '', el.einheit].filter(Boolean).join(' '), sp.text, grund, KT, s.fett);
     else {
-      if (menge !== null && menge !== undefined) rechtsbuendig(seite, zahl(menge, 3), sp.einheit - 1.5 * MM, grund, KT);
+      if (menge !== null && menge !== undefined) rechtsbuendig(seite, modern ? mengeKurz(menge) : zahl(menge, 3), sp.einheit - 1.5 * MM, grund, KT);
       txt(seite, el.einheit, sp.einheit + 1 * MM, grund, KT);
     }
     if (!sp.mitPreisen) return;
@@ -854,8 +856,6 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
     const lt = lang && el.langtext.length > 0 && alsText(el.langtext).trim() !== el.kurztext.trim() ? langtextZeilen(el.langtext, s, LT, sp.langEnde - sp.text) : [];
     const gb = bieterId !== null && zaehltFuerUebertrag(el) ? sum.positionen.get(el.id)?.get(bieterId) : undefined;
     const bloecke: Block[] = [];
-    // Stil „Modern“: Merkmal klein über der Position
-    if (m && modern) bloecke.push({ h: zh(6.8), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.oz, oben - 6.8, 6.8, s.fett, GRAU) });
     kurz.forEach((z, i) =>
       bloecke.push({
         h: zh(KT),
@@ -868,7 +868,7 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
         },
       }),
     );
-    if (m && !modern) bloecke.push({ h: zh(7.5), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.text, oben - 7.5, 7.5, s.kursiv, GRAU) });
+    if (m) bloecke.push({ h: zh(7.5), mitNaechstem: true, zeichne: (seite, oben) => txt(seite, m, sp.text, oben - 7.5, 7.5, s.kursiv, GRAU) });
     if (lang) {
       if (lt.length) bloecke.push(abstand(ab.vorLangtext));
       // Kurztext mit den ersten beiden Zeilen zusammen; die letzte Zeile mit der Preiszeile
@@ -956,7 +956,9 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
       else if (o.hinweise) hinweis(el);
     }
   }
-  // Vorbemerkungen (Hinweise vor der Gliederung) auf eigenen Seiten vor dem eigentlichen LV – wenn danach etwas folgt
+  // Vorbemerkungen auf eigenen Seiten vor dem eigentlichen LV – wenn danach etwas folgt. Maßgeblich ist die Lage: alle
+  // Hinweise vor dem ersten Abschnitt bzw. der ersten Position (so stehen Vorbemerkungen in der LV-Datei); ein später
+  // im LV stehender Hinweis bleibt an seiner Stelle, auch wenn er als Vorbemerkung markiert ist
   let erstes = lv.elemente.findIndex((el) => el.art !== 'hinweis');
   if (erstes < 0) erstes = lv.elemente.length;
   hinweisX = LINKS;
@@ -1079,7 +1081,7 @@ export async function lvPdf(d: LvPdfDaten): Promise<Uint8Array> {
       h: 11 * MM,
       mitNaechstem: true,
       zeichne: (seite, oben) => {
-        txt(seite, t, LINKS, oben - 7 * MM, 11, s.fett);
+        txt(seite, t, LINKS, oben - 7 * MM, 11, pop?.fett ?? s.fett);
         seite.drawLine({ start: { x: LINKS, y: oben - 9 * MM }, end: { x: RECHTS, y: oben - 9 * MM }, thickness: 0.5, color: LINIE });
       },
     };

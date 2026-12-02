@@ -23,6 +23,7 @@ const useDruckOptionen = create<{ o: LvDruckOptionen; stil: LvDruckStil | null }
 /** Bild auf dem Deckblatt je Projekt – auf diesem Rechner gemerkt (kein Feld der LV-Datei) */
 const BILD_SCHLUESSEL = 'fabrio:lv-pdf-bild:';
 function bildPfadLesen(ordner: string): string {
+  if (!ordner) return '';
   try {
     return localStorage.getItem(BILD_SCHLUESSEL + ordner) ?? '';
   } catch {
@@ -30,6 +31,8 @@ function bildPfadLesen(ordner: string): string {
   }
 }
 function bildPfadMerken(ordner: string, pfad: string) {
+  // ohne Projektordner (Demo, Browser) nichts merken – sonst teilten sich alle Projekte ein Bild
+  if (!ordner) return;
   try {
     if (pfad) localStorage.setItem(BILD_SCHLUESSEL + ordner, pfad);
     else localStorage.removeItem(BILD_SCHLUESSEL + ordner);
@@ -95,11 +98,29 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
   const logoPfad = einst.lvDruck.logo.trim();
   const { bild: logo, fehler: logoFehler } = useBild(logoPfad, 'Logo');
   const [bildPfad, setBildPfad] = useState(() => bildPfadLesen(projekt.ordner));
+  /** ohne Pfad gewählt (Browser): Bild nur für diesen Dialog */
+  const [bildDirekt, setBildDirekt] = useState<{ daten: Uint8Array } | null>(null);
   const bildSetzen = (pfad: string) => {
+    setBildDirekt(null);
     setBildPfad(pfad);
     bildPfadMerken(projekt.ordner, pfad);
   };
-  const { bild, fehler: bildFehler } = useBild(stil === 'modern' ? bildPfad : '', 'Bild');
+  const bildWaehlen = async () => {
+    try {
+      const d = await openFileWithPath({ filterName: 'Bild', extensions: ['png', 'jpg', 'jpeg'], defaultDir: projekt.ordner || null });
+      if (!d) return;
+      if (d.pfad) return bildSetzen(d.pfad);
+      const grund = await logoPruefen(d.bytes, 'Das Bild');
+      if (grund) return void (await meldung('Bild nicht übernommen', grund));
+      setBildPfad('');
+      setBildDirekt({ daten: d.bytes });
+    } catch (e) {
+      await meldung('Bild nicht geöffnet', String(e instanceof Error ? e.message : e), e);
+    }
+  };
+  const geladen = useBild(stil === 'modern' && !bildDirekt ? bildPfad : '', 'Bild');
+  const bild = stil === 'modern' ? (bildDirekt ?? geladen.bild) : null;
+  const bildFehler = bildDirekt ? '' : geladen.fehler;
 
   const bauherr = [`${m.bauherr.vorname ?? ''} ${m.bauherr.name}`.trim(), m.bauherr.adresse.strasse, `${m.bauherr.adresse.plz} ${m.bauherr.adresse.ort}`.trim()].filter(Boolean).join('\n');
   const buero = einst.deckblatt.buero || bueroName();
@@ -194,7 +215,7 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
           <h4>Stil</h4>
           <div className="segment" role="group" aria-label="Stil des PDF">
             {DRUCK_STILE.map((st) => (
-              <button key={st.id} type="button" aria-pressed={stil === st.id} onClick={() => useDruckOptionen.setState({ stil: st.id })}>
+              <button key={st.id} type="button" aria-pressed={stil === st.id} title={st.text} onClick={() => useDruckOptionen.setState({ stil: st.id })}>
                 {st.name}
               </button>
             ))}
@@ -265,7 +286,7 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
             <Feld label="Bauherr / Auftraggeber" breit>
               <TextEingabe mehrzeilig zeilen={3} wert={k.auftraggeber} placeholder={bauherr} onChange={(auftraggeber) => kopf({ auftraggeber: auftraggeber || undefined })} />
             </Feld>
-            <Feld label="Aufgestellt von" breit>
+            <Feld label="Aufgestellt von" hinweis={stil === 'modern' ? 'im Stil „Modern“ als „Planung“, leer = Büro mit Anschrift' : undefined} breit>
               <TextEingabe mehrzeilig zeilen={2} wert={k.ersteller} placeholder={buero.split('\n')[0]} onChange={(ersteller) => kopf({ ersteller: ersteller || undefined })} />
             </Feld>
             <Feld label="Vergabeart" breit>
@@ -303,14 +324,8 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
             {stil === 'modern' && (
               <Feld label="Bild (PNG oder JPG)" hinweis="z. B. ein Foto des Gebäudes; gilt für dieses Projekt auf diesem Rechner" breit>
                 <div className="ava-reihe">
-                  <TextEingabe wert={bildPfad} placeholder="ohne Bild" onChange={(p) => bildSetzen(p.trim())} />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const d = await openFileWithPath({ filterName: 'Bild', extensions: ['png', 'jpg', 'jpeg'], defaultDir: projekt.ordner });
-                      if (d?.pfad) bildSetzen(d.pfad);
-                    }}
-                  >
+                  <TextEingabe wert={bildPfad} placeholder={bildDirekt ? 'Bild gewählt (nur für diesen Dialog)' : 'ohne Bild'} onChange={(p) => bildSetzen(p.trim())} />
+                  <button type="button" onClick={() => void bildWaehlen()}>
                     Datei wählen …
                   </button>
                 </div>

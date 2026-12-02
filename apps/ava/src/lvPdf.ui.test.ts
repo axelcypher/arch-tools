@@ -93,6 +93,28 @@ describe('LV als PDF (Dialog)', () => {
     expect(useAva.getState().lv!.lv.kopf.nummer).not.toBe('08-77');
   });
 
+  it('öffnet mit dem Stil aus den Einstellungen; ein fehlendes Bild meldet der Dialog', async () => {
+    useAva.setState((st) => ({ einstellungen: { ...st.einstellungen, lvDruck: { ...st.einstellungen.lvDruck, stil: 'modern' } } }));
+    await dialogOeffnen();
+    expect(knopf('Modern')?.getAttribute('aria-pressed')).toBe('true');
+    const feld = [...document.querySelectorAll<HTMLLabelElement>('.ava-lvpdf-felder label')].find((l) => l.textContent?.startsWith('Bild'))!.querySelector('input')!;
+    await act(async () => {
+      feld.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(feld, '/demo/fehlt.jpg');
+      feld.dispatchEvent(new Event('input', { bubbles: true }));
+      feld.blur();
+    });
+    await warte(() => document.querySelector('.ava-lvpdf .meldung.warnung'));
+    expect(document.querySelector('.ava-lvpdf .meldung.warnung')?.textContent).toContain('Bild nicht gefunden: /demo/fehlt.jpg – das PDF entsteht ohne Bild.');
+    await act(async () => {
+      feld.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(feld, '');
+      feld.dispatchEvent(new Event('input', { bubbles: true }));
+      feld.blur();
+    });
+    useAva.setState((st) => ({ einstellungen: { ...st.einstellungen, lvDruck: { ...st.einstellungen.lvDruck, stil: 'klassisch' } } }));
+  });
+
   it('wechselt den Stil: „Modern“ zeigt das Feld für das Bild und erzeugt die Vorschau', async () => {
     await dialogOeffnen();
     expect(knopf('Klassisch')?.getAttribute('aria-pressed')).toBe('true');

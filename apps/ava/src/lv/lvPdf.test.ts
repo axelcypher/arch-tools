@@ -347,7 +347,7 @@ describe('LV als PDF – Vorbemerkungen und Stile', () => {
     expect(lvSeite).toContain('10 m²');
     expect(lvSeite).toMatch(/Summe 01 Abschnitt 1 [\d.]+,\d\d/);
     // Angebotssumme gehört zur Zusammenstellung; ohne sie steht die Gesamtsumme am Ende
-    expect(seiten.join(' ')).toContain('Gesamtsumme');
+    expect(seiten.join(' ')).toContain('Angebotssumme brutto');
     const ohneBild = await lvPdf(daten(lv, { ...optionenFuer('langtext'), stil: 'modern' }));
     const bilder = async (b: Uint8Array) => ((await roh(b)).match(/\/Subtype \/Image/g) ?? []).length;
     expect(await bilder(pdf)).toBe((await bilder(ohneBild)) + 1);

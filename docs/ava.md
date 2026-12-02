@@ -216,7 +216,7 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   bleiben unberührt. „Als PDF speichern …“ schlägt `<LV-Datei> <Art>[ <Bieter>].pdf` im Ordner des LV vor,
   „Öffnen und drucken“ öffnet das PDF im PDF-Programm.
 
-  **Vorbemerkungen** (Hinweise vor der Gliederung) stehen auf eigenen Seiten ohne Spaltenköpfe; das eigentliche LV
+  **Vorbemerkungen** (alle Hinweise vor dem ersten Abschnitt bzw. der ersten Position) stehen auf eigenen Seiten ohne Spaltenköpfe; das eigentliche LV
   beginnt danach auf einer neuen Seite (nicht, wenn das LV nur aus Vorbemerkungen besteht). Zwei **Stile**, im
   Dialog wählbar, Vorgabe in den Einstellungen: **Klassisch** (wie oben) und **Modern** – großes Projektkürzel und
   Logo oben, gesperrter Titel in Versalien (Leistungsverzeichnis, Auftrags-Leistungsverzeichnis mit den Preisen des
@@ -226,10 +226,10 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   zwischen zwei Linien („Summe 01“), Fußzeile „Seite x / y“ (auf dem Deckblatt mit dem Datum des LV). Das Deckblatt
   im Stil „Modern“ nennt Projekt, Bauherr, ein optionales **Bild** (z. B. Foto des Gebäudes; im Dialog je Projekt
   gewählt und auf dem Rechner gemerkt, nicht in der LV-Datei), Gewerk, LV-Nummer, Unternehmen (Bieter), Planung
-  (Büro), Termine und Ausführungsbeginn / -ende; die Summen stehen dann in der Zusammenstellung. Überschriften und
-  Deckblatt sind in Poppins gesetzt (SIL Open Font License, `apps/ava/src/lv/schriften/OFL.txt`, eingebettet nur im
-  Stil „Modern“), der Text in Helvetica. Beide Stile haben größere Abstände zwischen Positionen, Absätzen und
-  Abschnitten als bisher.
+  (Büro), Termine und Ausführungsbeginn / -ende; die Summen stehen dann in der Zusammenstellung. Kopf, Deckblatt mit
+  seinen Überschriften und Seitenzahl sind in Poppins gesetzt (SIL Open Font License, `apps/ava/src/lv/schriften/OFL.txt`, eingebettet nur im
+  Stil „Modern“), der Text des LV in Helvetica. Zwischen Positionen, Absätzen eines Langtexts, Abschnitten und Summen
+  liegen in beiden Stilen deutliche Abstände (im Stil „Modern“ etwas größere).
 
 **Angebote & Preisspiegel**
 
