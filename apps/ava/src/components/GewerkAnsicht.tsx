@@ -14,9 +14,11 @@ import { LvEditor, lvNeuNummerieren } from './lv/LvEditor';
 import { Angebote } from './lv/Angebote';
 import { AuftragAnsicht } from './lv/Auftrag';
 import { RechnungenAnsicht } from './abrechnung/RechnungenAnsicht';
+import { AufmassAnsicht } from './abrechnung/Aufmass';
 import { Dateiliste } from './Dateiliste';
-import { gaebWaehlen, useGaebExport } from './lv/Gaeb';
+import { gaebWaehlen, phasenName, useGaebExport } from './lv/Gaeb';
 import { LvKopfDialog } from './lv/LvKopfDialog';
+import { useExcelExport } from './lv/ExcelExport';
 import { LvPdfDialog } from './lv/LvPdfDialog';
 import { Textbibliothek } from './lv/Textbibliothek';
 import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
@@ -25,8 +27,9 @@ import { AnsichtKarte, GewerkRahmenKontext, type GewerkRahmen } from './AnsichtK
 /** `kurz`: Beschriftung bei schmalem Fenster; `kopf`: der LV-Kopf (Auswahl, Neues LV, LV-Befehle, Speichern) gehört dazu */
 const TABS: { id: GewerkTab; text: string; kurz: string; title: string; lv?: boolean; kopf?: boolean }[] = [
   { id: 'lv', text: 'Leistungsverzeichnis', kurz: 'LV', title: 'Gliederung, Positionen, Texte, Mengen', lv: true, kopf: true },
-  { id: 'angebote', text: 'Angebote & Preisspiegel', kurz: 'Angebote', title: 'Bieter, Preise erfassen, Preisspiegel, Rangfolge', lv: true, kopf: true },
+  { id: 'angebote', text: 'Angebote & Preisspiegel', kurz: 'Angebote', title: 'Bieter, Preise erfassen, Preisspiegel, Rangfolge, Vergabe', lv: true, kopf: true },
   { id: 'auftrag', text: 'Auftrag & Nachträge', kurz: 'Auftrag', title: 'Vergabe, Auftragssumme, Nachträge, Übernahme in die Kostenkontrolle', kopf: true },
+  { id: 'aufmass', text: 'Aufmaß & Abrechnung', kurz: 'Aufmaß', title: 'Mengenermittlung fürs LV, Aufmaß je Position und Abrechnungsstand, Mengenvergleich', lv: true, kopf: true },
   { id: 'rechnungen', text: 'Rechnungen', kurz: 'Rechnungen', title: 'Rechnungen dieses Gewerks aus allen Quellen, neue Rechnung prüfen' },
   { id: 'dateien', text: 'Dateien & Korrespondenz', kurz: 'Dateien', title: 'Auftrag, Nachträge, Schriftverkehr, Mails' },
 ];
@@ -83,7 +86,7 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
         if (!(await bestaetigen('Als eigene LV-Datei anlegen?', `Die GAEB-Datei enthält Angaben, die eine LV-Datei (.aslv) nicht speichern kann: ${verluste.map((v) => ASLV_NICHT_GESPEICHERT[v]).join(', ')}. Als .aslv würden sie verloren gehen und Summen könnten sich ändern. Stattdessen als eigene LV-Datei (.oalv) anlegen?`, 'Als .oalv anlegen'))) return;
         format = 'oalv';
       }
-      const bez = await frageText('LV aus GAEB anlegen', r.g.lv.kopf.bezeichnung || `${gewerkZweistellig(gewerk)} ${name}`, 'Anlegen', `${r.name} (X${r.g.dp}): ${r.g.lv.elemente.length} Element(e) auf oberster Ebene. Wird als ${format === 'aslv' ? 'LV-Datei (.aslv)' : 'eigene LV-Datei (.oalv)'} angelegt.`);
+      const bez = await frageText('LV aus GAEB anlegen', r.g.lv.kopf.bezeichnung || `${gewerkZweistellig(gewerk)} ${name}`, 'Anlegen', `${r.name} (${phasenName(r.g)}): ${r.g.lv.elemente.length} Element(e) auf oberster Ebene. Wird als ${format === 'aslv' ? 'LV-Datei (.aslv)' : 'eigene LV-Datei (.oalv)'} angelegt.`);
       if (!bez) return;
       await useAva.getState().lvNeu(g, gewerk, format, bez, r.g.lv);
     } catch (e) {
@@ -109,7 +112,8 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           { text: 'LV-Eigenschaften …', titel: 'Bezeichnung, Termine, Vergabeart, Projekt, Auftraggeber (Deckblatt), OZ-Maske, Umsatzsteuer', aktion: () => setDialog('kopf') },
           { text: 'Neu nummerieren …', titel: 'Ordnungszahlen nach der OZ-Maske neu vergeben', aktion: () => void lvNeuNummerieren() },
           { text: 'Als PDF / Drucken …', symbol: 'drucken', titel: 'Langtext-LV, Kurztext-LV oder Blankett als PDF – mit Deckblatt, Seitenzahlen und Summen', aktion: () => setDialog('druck') },
-          { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML für die Bieter bzw. andere AVA-Software (X81, X83, X84, X86)', aktion: () => useGaebExport.getState().oeffnen() },
+          { text: 'GAEB-Export …', symbol: 'export', titel: 'Als GAEB DA XML oder GAEB 90 für die Bieter bzw. andere AVA-Software (X81–X86, D81–D86)', aktion: () => useGaebExport.getState().oeffnen() },
+          { text: 'Excel-Export …', symbol: 'export', titel: 'LV mit Preisen und Preisspiegel als Excel-Mappe (.xlsx)', aktion: () => useExcelExport.getState().oeffnen() },
         ]
       : [];
 
@@ -154,10 +158,10 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
           </span>
         )}
         <MenueKnopf
-          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, PDF und Drucken, GAEB-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
+          title={offenesLv ? 'Befehle für das LV: neu anlegen, Eigenschaften, nummerieren, PDF und Drucken, GAEB- und Excel-Export' : 'Neues LV in diesem Gewerk anlegen – leer oder aus einer GAEB-Datei'}
           punkte={() => [
             { text: 'Neues leeres LV …', titel: 'Neues, leeres LV in diesem Gewerk anlegen', aktion: () => void neu() },
-            { text: 'Neues LV aus GAEB-Datei (X81–X86) …', titel: 'LV aus einer GAEB-Datei als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },
+            { text: 'Neues LV aus GAEB-Datei …', titel: 'LV aus einer GAEB-Datei (GAEB DA XML X81–X86 oder GAEB 90 D81–D86) als neue LV-Datei in diesem Gewerk anlegen', aktion: () => void ausGaeb() },
             { text: 'Vorlagetexte …', titel: 'Vorlagetexte des Büros ansehen und bearbeiten: Positionen, Vorbemerkungen, Hinweise und ihre Gruppen', aktion: () => setVorlagen(true) },
             ...(offenesLv ? ([{ trenner: true }, ...lvBefehle()] satisfies MenuePunkt[]) : []),
           ]}
@@ -224,6 +228,8 @@ export function GewerkAnsicht({ gewerk, tab }: { gewerk: string; tab: GewerkTab 
         <Angebote />
       ) : t.id === 'auftrag' ? (
         <AuftragAnsicht gewerk={gewerk} />
+      ) : t.id === 'aufmass' ? (
+        <AufmassAnsicht />
       ) : t.id === 'rechnungen' ? (
         <RechnungenAnsicht gewerk={gewerk} />
       ) : (

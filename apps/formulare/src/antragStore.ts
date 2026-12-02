@@ -12,6 +12,8 @@ import { create } from 'zustand';
 import { klammer } from './ausstehend';
 import { saveBinaryFile } from '@core/platform/files';
 import { logger } from '@core/platform/log';
+import type { Ausnahme } from './ausnahmen';
+import { ausnahmeGesetzt, ausnahmenFuer, tagText } from './ausnahmen';
 import type { Abschnitt, AntragDaten, AntragStatusManuell } from './antrag';
 import type { AntragsVorlage, ExportEinstellungen, ExportUeberschreibung, Fassung, Fuellstand, KatalogEintrag, ProjektDatei, ProjektStatus, Status, UmfangEintrag } from './antrag';
 import {
@@ -215,6 +217,11 @@ interface AntragState {
   setMerkmalDefinitionen: (m: Merkmal[] | null) => void;
   /** Wert eines Antragsmerkmals im gewählten Projekt setzen (leer = entfernen) – in der Projektdatei */
   merkmalSetzen: (name: string, wert: string) => Promise<void>;
+  /**
+   * Angabe eines Formulars im aktiven Antrag bewusst ausnehmen (mit Begründung) bzw. zurücknehmen (null) – gespeichert
+   * in der Projektdatei; `formular` ist der Schlüssel nach formularSchluessel, `id` die Kennung der Angabe
+   */
+  ausnahmeSetzen: (formular: string, id: string, ausnahme: Ausnahme | null) => Promise<boolean>;
   /** Status des aktiven Antrags von Hand setzen (eingereicht mit Datum bzw. in Arbeit); null = wieder automatisch */
   statusSetzen: (status: AntragStatusManuell | null) => Promise<void>;
   /** den Antragsstand des aktiven Antrags durch die Dateien ersetzen, die jetzt im Ordner liegen (erst lesen, dann in einem Schritt) */
@@ -365,8 +372,6 @@ export const antragsarten = (e: Pick<ExportEinstellungen, 'arten'>, synonyme = t
 export function aktiverEingereicht(s: Pick<AntragState, 'projektdatei' | 'fassungen' | 'einstellungen' | 'ueberschreibungen'>, p: Projekt | null) {
   return eingereichtVon(s.projektdatei?.antraege?.[aktiveFassung(s, p)]);
 }
-
-const tagText = (iso: string) => iso.split('-').reverse().join('.');
 
 /**
  * Ist der aktive Antrag eingereicht, ist er für die Bearbeitung gesperrt: Formulare nur ansehen, Antragsdaten, Export
@@ -1123,6 +1128,24 @@ export const useAntrag = create<AntragState>((set, get) => {
         fehler(`Antragsmerkmal ${name}`, e);
       }
     },
+    ausnahmeSetzen: async (formular, id, ausnahme) => {
+      if (gesperrt()) return false;
+      try {
+        const alt = get().projektdatei ?? {};
+        // vorhandene Schreibweise des Formularschlüssels behalten (Groß-/Kleinschreibung)
+        const schluessel = Object.keys(alt.ausnahmen ?? {}).find((k) => k.toLowerCase() === formular.toLowerCase()) ?? formular;
+        const ausnahmen = ausnahmeGesetzt(alt.ausnahmen, schluessel, id, ausnahme);
+        const neu: ProjektDatei = { ...alt, ausnahmen };
+        if (!Object.keys(ausnahmen).length) delete neu.ausnahmen;
+        // nicht geschrieben (Projektdatei nicht lesbar, anderes Projekt …): melden – der Dialog bleibt mit der Begründung offen
+        const ok = await projektdateiSchreiben(neu);
+        if (ok) get().neuBerechnen();
+        return ok;
+      } catch (e) {
+        fehler(ausnahme ? 'Angabe ausnehmen' : 'Ausnahme zurücknehmen', e);
+        return false;
+      }
+    },
     standNeuFesthalten: async () => {
       const { ds, projekt, basis } = ctx();
       if (!ds || !projekt || !basis || !eingereichtVon(get().projektdatei?.antraege?.[aktiveFassung(get(), projekt)])) return;
@@ -1384,6 +1407,7 @@ export const useAntrag = create<AntragState>((set, get) => {
       if (!projekt) return;
       const formularInfo: Record<string, FormularInfo> = {};
       const merkmale = get().projektdatei?.merkmale ?? {};
+      const ausnahmen = get().projektdatei?.ausnahmen;
       for (const f of s.formulare) {
         const eintrag = formularEintrag(f.pfad);
         const gemerkt = zerlegt.get(`${projekt.root}|${f.pfad}`);
@@ -1396,7 +1420,7 @@ export const useAntrag = create<AntragState>((set, get) => {
           name: f.name,
           kennung: kennung(z.formular) ?? null,
           stand: stand(z.formular) ?? null,
-          fuellstand: fuellstand(z.felder, profilFuer(z.formular, f.name), wert, merkmale),
+          fuellstand: fuellstand(z.felder, profilFuer(z.formular, f.name), wert, merkmale, ausnahmenFuer(ausnahmen, formularSchluessel(f.pfad))),
           letzteAenderung: Math.max(eintrag?.geaendert ?? 0, entwurfZeit ?? 0),
         };
       }

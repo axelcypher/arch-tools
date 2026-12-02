@@ -14,6 +14,7 @@ import { zeigeMenue } from '@core/ui/Menue';
 import type { SymbolName } from '@core/ui/Symbol';
 import { Symbol } from '@core/ui/Symbol';
 import { zeitKurz, zeitLang } from '../zeit';
+import { useNeuesDokument } from '../neuesDokument';
 
 export const SYMBOL: Record<ReturnType<typeof dateiArt>, SymbolName> = {
   pdf: 'datei',
@@ -80,6 +81,7 @@ function ordnerMenue(basis: string, pfad: string): MenuePunkt[] {
       aktion: () => void einfuegen(basis, pfad),
     },
     { text: 'Neuer Ordner …', symbol: 'plus', aktion: () => void ordnerNeu(basis, pfad) },
+    { text: 'Neues Dokument aus Vorlage …', symbol: 'plus', titel: 'Word oder Excel aus dem Vorlagenordner, mit den Projektdaten gefüllt', aktion: () => useNeuesDokument.getState().oeffnen(pfad) },
     { trenner: true },
     {
       text: 'Reihenfolge dieser Ebene zurücksetzen',

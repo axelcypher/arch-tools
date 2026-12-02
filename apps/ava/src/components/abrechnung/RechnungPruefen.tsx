@@ -14,6 +14,8 @@ import type { Pruefung, VorigeZahlung } from '../../abrechnung/pruefung';
 import { datumDE, euro, neuePruefung, pruefen, pruefVorschlag } from '../../abrechnung/pruefung';
 import type { AvaProjekt, RechnungsDatensatz } from '../../avaDaten';
 import { heuteIso } from '../../lv/modell';
+import type { PruefVorschlag } from '../../abrechnung/aufmass';
+import { aufmassVon, pruefVorschlagAusAufmass } from '../../abrechnung/aufmass';
 import { gewerkOrdner, useAva, schreibend } from '../../store';
 import { DatumEingabe, Feld, TextEingabe, zahlDE, ZahlEingabe } from '../eingaben';
 
@@ -101,6 +103,12 @@ export function RechnungPruefen({ gewerk: vorgabeGewerk, onClose, onErfasst }: {
       setGeaendert(true);
       f(x);
     };
+  // Netto-Freigabesumme aus dem Aufmaß des geöffneten LV dieses Gewerks (der Stand passend zu Art und Nummer der Rechnung, kumuliert)
+  const offenesLv = useAva((s) => s.lv);
+  const ausAufmass = useMemo(
+    () => (offenesLv?.gewerk === gewerk ? pruefVorschlagAusAufmass(offenesLv.lv, aufmassVon(projekt.ava.aufmasse, gewerk, offenesLv.datei.pfad), { typ, lfd }) : null),
+    [offenesLv, gewerk, projekt.ava.aufmasse, typ, lfd],
+  );
   const p = (patch: Partial<Pruefung>) => {
     setGeaendert(true);
     setPruefung((x) => ({ ...x, ...patch }));
@@ -281,6 +289,9 @@ export function RechnungPruefen({ gewerk: vorgabeGewerk, onClose, onErfasst }: {
       </div>
       {mitKorrektur ? (
         <div className="ava-korrektur">
+          {ausAufmass && (
+            <AufmassVorschlag v={ausAufmass} pruefung={pruefung} onUebernehmen={() => p({ freigabeNetto: ausAufmass.netto, ...(ausAufmass.nachlassProzent !== undefined ? { nachlassProzent: ausAufmass.nachlassProzent } : {}) })} />
+          )}
           <div className="feldraster">
             <Feld label="Netto-Forderung laut Rechnung" hinweis={artInfo?.abschlag ? 'bei Abschlagsrechnungen kumuliert' : undefined}>
               <ZahlEingabe wert={pruefung.forderungNetto} stellen={2} onChange={(n) => p({ forderungNetto: n, ...(pruefung.freigabeNetto === (pruefung.forderungNetto ?? 0) ? { freigabeNetto: n ?? 0 } : {}) })} />
@@ -448,4 +459,36 @@ function faelligText(typ: ArtTyp, eingang: string | undefined): string | undefin
   const d = new Date(`${eingang.slice(0, 10)}T12:00:00`);
   d.setDate(d.getDate() + tage);
   return `spätestens fällig am ${datumDE(heuteIso(d))} (${tage} Tage nach Zugang, § 16 Abs. ${typ === 'abschlag' ? '1 Nr. 3' : '3 Nr. 1'} VOB/B, wenn vereinbart; fällt der Tag auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag)`;
+}
+
+/** Vorschlag der Netto-Freigabesumme aus dem Aufmaß – mit dem, was darin steckt bzw. fehlt */
+function AufmassVorschlag({ v, pruefung, onUebernehmen }: { v: PruefVorschlag; pruefung: Pruefung; onUebernehmen: () => void }) {
+  const uebernommen = pruefung.freigabeNetto === v.netto && (v.nachlassProzent === undefined || pruefung.nachlassProzent === v.nachlassProzent);
+  const n = (x: number, eins: string, mehr: string) => `${x} ${x === 1 ? eins : mehr}`;
+  const hinweise = [
+    v.summe.bedarfOderWahl && `enthält ${n(v.summe.bedarfOderWahl, 'Bedarfs- oder Wahlposition', 'Bedarfs- oder Wahlpositionen')} (nur, wenn angeordnet bzw. gewählt)`,
+    v.summe.ohnePreis && `${n(v.summe.ohnePreis, 'Position', 'Positionen')} ohne Preis (nicht in der Summe)`,
+    v.summe.ueberSchwelle && `${n(v.summe.ueberSchwelle, 'Position', 'Positionen')} über 10 % Mengenabweichung`,
+    v.summe.pauschalen && `${n(v.summe.pauschalen, 'Pauschale', 'Pauschalen')} prüfen`,
+    v.teilschluss && 'die Summe umfasst alle Positionen – auf den abgeschlossenen Teil beschränken',
+    v.schlussOhneKennzeichen && 'der Stand ist nicht als Schlussrechnung gekennzeichnet – Mindermengen sind nicht markiert',
+  ].filter(Boolean) as string[];
+  return (
+    <div className={`meldung${hinweise.length ? ' warnung' : ''}`}>
+      <div className="ava-aufmass-vorschlag">
+        <span>
+          Aufmaß „{v.stand.bezeichnung}“: {euro(v.netto)} netto kumuliert
+          {v.nachlassProzent ? `, Nachlass laut Angebot ${zahlDE(v.nachlassProzent)} %` : ''}.
+        </span>
+        {uebernommen ? (
+          <span className="muted small-text">übernommen</span>
+        ) : (
+          <button type="button" className="small" onClick={onUebernehmen} title="Als Netto-Freigabesumme (und Nachlass) übernehmen">
+            Übernehmen
+          </button>
+        )}
+      </div>
+      {hinweise.length > 0 && <div className="small-text">Im Aufmaß: {hinweise.join('; ')}.</div>}
+    </div>
+  );
 }

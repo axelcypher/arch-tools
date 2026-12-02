@@ -16,6 +16,8 @@ import { AdressbuchDialog, adressbuchOeffnen } from './components/AdressbuchDial
 import { einstellungenOeffnen, einstellungenPunkt } from '@core/ui/Einstellungen';
 import { ExportDialog, useExportDialog } from './components/ExportDialog';
 import { FormularHinzufuegenDialog, useHinzufuegenDialog } from './components/FormularHinzufuegen';
+import { NeuesDokumentDialog } from './components/NeuesDokument';
+import { useNeuesDokument } from './neuesDokument';
 import type { MenuePunkt } from '@core/ui/Menue';
 import { MenueKnopf } from '@core/ui/Menue';
 import type { LeistenTeil } from '@core/ui/Werkzeugleiste';
@@ -42,7 +44,7 @@ import { springeZuFeld } from './navigation';
 import { zurNaechstenOffenen } from './pruefen';
 import { useVorbelegung } from './merkmalAbgleich';
 import type { Ansicht, OffenesFormular } from './store';
-import { ZOOMSTUFEN, bearbeitungGesperrt, dokumenteMitBearbeitung, gezeigtesDokumentBearbeitet, istGeaendert, kannVor, kannZurueck, karteGeaendert, ungespeichertText, useFormulare } from './store';
+import { ZOOMSTUFEN, bearbeitungGesperrt, dokumenteMitBearbeitung, gezeigtesDokumentBearbeitet, istGeaendert, kannVor, kannZurueck, karteGeaendert, ungespeichertText, useFormulare, ablageVon } from './store';
 import { kannRueckgaengig, kannWiederholen } from './verlauf';
 import { anzahl } from './text';
 
@@ -121,6 +123,8 @@ export function App() {
   useVorbelegung(offen);
   const exportPfad = useExportDialog((s) => s.pfad);
   const hinzufuegen = useHinzufuegenDialog((s) => s.offen);
+  const neuesDokument = useNeuesDokument();
+  const mitProjektordner = useFormulare((s) => !!ablageVon(s, s.projekt));
   // Export-Dialog gehört zum Projekt
   useEffect(() => {
     useExportDialog.getState().schliessen();
@@ -241,6 +245,10 @@ export function App() {
         ]
       : []),
     ...(formularSichtbar && offen.projekt ? [{ text: 'Speichern unter …', symbol: 'datei' as const, aktion: () => void useAntrag.getState().speichernUnter(offen.pfad) }] : []),
+    // Word- oder Excel-Dokument aus dem Vorlagenordner in den Projektordner (wie „Neues Dokument aus Vorlage“ im Projektordner der Seitenleiste)
+    ...(ds && projekt && mitProjektordner
+      ? [{ text: 'Neues Dokument aus Vorlage …', symbol: 'plus' as const, titel: 'Word oder Excel aus dem Vorlagenordner, mit den Projektdaten gefüllt', aktion: () => useNeuesDokument.getState().oeffnen() }]
+      : []),
     // Ausgaben mit Dialog stehen in jeder App unter „Datei → Exportieren“ – auch wenn dieselbe Ausgabe der Hauptknopf ist
     // (bewusste Ausnahme von „Doppelte Einstiege vermeiden“, design.md „Kopf- und Werkzeugleisten“): „PDF …“ öffnet
     // denselben Dialog wie „Als PDF exportieren …“; Strg+E bleibt am Hauptknopf und steht hier zusätzlich
@@ -593,6 +601,7 @@ export function App() {
       </Flaeche>
       {exportPfad && <ExportDialog formularPfad={exportPfad} onClose={() => useExportDialog.getState().schliessen()} />}
       {hinzufuegen && projekt && <FormularHinzufuegenDialog onClose={() => useHinzufuegenDialog.getState().setOffen(false)} />}
+      {neuesDokument.offen && projekt && <NeuesDokumentDialog kontext={neuesDokument.ordner} onClose={() => useNeuesDokument.getState().schliessen()} />}
       {ordnerDialog && projekt && <ProjektordnerDialog grund={ordnerDialog.grund} />}
       {stammdaten && projekt && (
         <StammdatenDialog

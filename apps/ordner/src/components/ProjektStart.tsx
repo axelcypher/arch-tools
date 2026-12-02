@@ -14,9 +14,10 @@ import { KatasterDialog } from './KatasterDialog';
 import { PlanphaseDialog } from './PlanphaseDialog';
 
 /**
- * Startseite des Assistenten: die gemeinsame Projektübersicht aller Apps – zuletzt geöffnet, darunter die
+ * Startseite von ATLAS: die gemeinsame Projektübersicht aller Apps – zuletzt geöffnet, darunter die
  * Projektordner je Stammordner. Titel und Marken kommen aus der Projektdatei (nur projekt.json, im Hintergrund
- * nachgeladen, zuletzt geöffnete zuerst). „Neues Projekt“ steht im Kopf.
+ * nachgeladen, zuletzt geöffnete zuerst). Ein Klick öffnet das Projekt in ATLAS (Projektbrowser); „Neues Projekt“ im
+ * Kopf startet den Assistenten.
  */
 export function ProjektStart({
   fs,
@@ -25,6 +26,7 @@ export function ProjektStart({
   onNeu,
   onLeerNeu,
   onOeffnen,
+  onAbgleich,
   onAndererOrdner,
   onEinstellungen,
   onPruefen,
@@ -41,7 +43,10 @@ export function ProjektStart({
   entwurf: string;
   onNeu: () => void;
   onLeerNeu: () => void;
+  /** Projekt in ATLAS öffnen (Projektbrowser) */
   onOeffnen: (pfad: string) => void;
+  /** Projekt öffnen und gleich abgleichen */
+  onAbgleich: (pfad: string) => void;
   onAndererOrdner: () => void;
   onEinstellungen?: () => void;
   /** ein Projekt in „Ordner prüfen“ prüfen */
@@ -93,15 +98,16 @@ export function ProjektStart({
       await meldung('Planungsphase nicht gesetzt', e instanceof Error ? e.message : String(e));
     }
   };
-  /** Kontextmenü je Projekt: ergänzen, prüfen, Ordner öffnen, Planungsphase, Status, anheften */
+  /** Kontextmenü je Projekt: öffnen, abgleichen, prüfen, Ordner öffnen, Planungsphase, Status, anheften */
   const kontextMenue = (p: UebersichtProjekt): KontextEintrag[] => {
     const dran = angeheftet.some((a) => a.toLowerCase() === p.schluessel.toLowerCase());
     const status = p.projektStatus ?? 'aktiv';
     const kopf = liste.koepfe[p.schluessel];
     return [
-      { label: 'Ergänzen …', aktion: () => onOeffnen(p.schluessel) },
+      { label: 'Öffnen', aktion: () => onOeffnen(p.schluessel) },
+      { label: 'Abgleichen', titel: 'Fehlende Ordner und Vorlagen ergänzen, Stammdaten nachtragen', aktion: () => onAbgleich(p.schluessel) },
       ...(onPruefen ? [{ label: 'Projekt prüfen', aktion: () => onPruefen(p.schluessel) }] : []),
-      ...(onMails ? [{ label: 'Mails prüfen …', titel: 'Mails (.msg) im Projektordner prüfen und nach dem Schema benennen', aktion: () => onMails(p.schluessel) }] : []),
+      ...(onMails ? [{ label: 'Mails prüfen', titel: 'Mails (.msg) im Projektordner prüfen und nach dem Schema benennen', aktion: () => onMails(p.schluessel) }] : []),
       {
         label: 'Katasterpläne …',
         titel: 'Katasterauszüge (PDF) und DXF-Pläne aus der QGIS-Vorlage um die Projektadresse exportieren',
@@ -143,7 +149,7 @@ export function ProjektStart({
           onStammdaten={() => {
             const basis = kataster.basis;
             setKataster(null);
-            onOeffnen(basis);
+            onAbgleich(basis);
           }}
         />
       )}
@@ -173,7 +179,7 @@ export function ProjektStart({
         neu={{ text: entwurf ? `Weiter mit ${entwurf}` : undefined, ohneSymbol: !!entwurf, titel: 'Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen', aktion: onNeu }}
         weitere={[
           ...(entwurf ? [{ text: 'Leer beginnen', titel: 'Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen', aktion: onLeerNeu }] : []),
-          { text: 'Anderen Ordner …', titel: 'Einen Projektordner außerhalb der Stammordner ergänzen', aktion: onAndererOrdner },
+          { text: 'Anderen Ordner öffnen …', titel: 'Einen Projektordner an beliebiger Stelle öffnen', aktion: onAndererOrdner },
         ]}
       />
     </>

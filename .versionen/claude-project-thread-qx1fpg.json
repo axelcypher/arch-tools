@@ -1,0 +1,5 @@
+{
+  "formulare": { "stufe": "minor", "notiz": "Neues Dokument aus Vorlage: Word- und Excel-Vorlagen aus dem Vorlagenordner direkt im Projektordner anlegen – benannt nach dem Schema des Büros, mit den Projektdaten gefüllt und gleich geöffnet." },
+  "ordner": { "stufe": "patch", "notiz": "Vorlagen kennen den Platzhalter {{projekt.aktenzeichen}} und setzen die Stammdaten bereinigt ein (ohne leere Beteiligtenzeilen); das Füllen teilt sich ATLAS jetzt mit PERMIO." },
+  "baurecht": { "stufe": "patch", "notiz": "Gemeinsamer Unterbau aktualisiert (keine sichtbare Änderung)." }
+}

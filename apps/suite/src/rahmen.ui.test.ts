@@ -315,6 +315,33 @@ describe('Rahmen-App', () => {
     expect(useRahmen.getState()).toMatchObject({ tabs: ['flaechenrechner', 'ordner'], aktiv: 'ordner' });
   });
 
+  it('Projektbrowser von ATLAS: Datei öffnen – der Rahmen öffnet die Ziel-App und stellt zu, sobald sie hört; Unbekanntes zählt nicht', () => {
+    const host = render();
+    const frame = (id: string) => {
+      const f = host.querySelector<HTMLIFrameElement>(`iframe[src^="apps/${id}/"]`)!;
+      if (!(f as unknown as { fake?: boolean }).fake) {
+        Object.defineProperty(f, 'contentWindow', { value: { postMessage: () => {} } as unknown as Window, configurable: true });
+        (f as unknown as { fake?: boolean }).fake = true;
+      }
+      return f;
+    };
+    const melden = (id: string, data: object) => act(() => window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame(id).contentWindow })));
+    act(() => useRahmen.getState().oeffnen('ordner'));
+    melden('ordner', { typ: 'arch-tools:bereit', app: 'ordner' });
+    const datei = { ordner: 'P:/Projekte/2026-014 EFH', datei: 'Gewerke/G08 Fenster/Fenster.aslv' };
+    melden('ordner', { typ: 'arch-tools:datei-oeffnen', an: 'ava', ...datei, app: 'ordner' });
+    expect(useRahmen.getState()).toMatchObject({ tabs: ['ordner', 'ava'], aktiv: 'ava' });
+    const anAva = vi.spyOn(frame('ava').contentWindow!, 'postMessage');
+    expect(anAva).not.toHaveBeenCalled();
+    melden('ava', { typ: 'arch-tools:bereit', app: 'ava' });
+    expect(anAva).toHaveBeenCalledWith({ typ: 'arch-tools:datei-oeffnen', ...datei, an: 'ava' }, window.location.origin);
+    // ohne Datei, an sich selbst oder an eine unbekannte App: nichts
+    melden('ordner', { typ: 'arch-tools:datei-oeffnen', an: 'grz', ordner: datei.ordner, app: 'ordner' });
+    melden('ordner', { typ: 'arch-tools:datei-oeffnen', an: 'ordner', ...datei, app: 'ordner' });
+    melden('ordner', { typ: 'arch-tools:datei-oeffnen', an: 'gibtsnicht', ...datei, app: 'ordner' });
+    expect(useRahmen.getState().tabs).toEqual(['ordner', 'ava']);
+  });
+
   it('Startseite: „Neues Projekt anlegen“ öffnet den Tab von ATLAS mit dem Assistenten', () => {
     const host = render();
     act(() => knopfMit(host, 'Neues Projekt anlegen').click());

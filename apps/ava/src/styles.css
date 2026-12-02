@@ -547,6 +547,137 @@
   padding: 0 var(--s3) var(--s4);
 }
 
+/* Vergabe: Öffnungstermin, rechnerische Prüfung, Vorschlag */
+.ava-vergabe {
+  padding: var(--s2) var(--karte-pad) var(--s4);
+}
+
+.ava-vergabe-tabelle .ava-vergabe-eingang {
+  flex-wrap: nowrap;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder .ava-vergabe-eingang > input[type='date'] {
+  flex: none;
+  width: 9.5em;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder .ava-vergabe-eingang > input[type='time'] {
+  flex: none;
+  width: 6.5em;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder td.num input {
+  width: 8.5em;
+  text-align: right;
+}
+
+.ava-flaeche .ava-vergabe-tabelle.felder td.ava-vergabe-anzahl input {
+  width: 4em;
+  min-width: 0;
+}
+
+.ava-vergabe-tabelle td:first-child {
+  min-width: 12em;
+}
+
+.ava-vergabe-hinweise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+}
+
+/* nicht gewertete Angebote: Text gedämpft, Felder bleiben lesbar und bedienbar */
+.ava-vergabe-aus > td {
+  color: var(--muted);
+}
+
+/* im Modus Vergabe beginnt die Vergabe unter der Bietertabelle mit einer Linie */
+.ava-angebote-vergabe .ava-vergabe {
+  border-top: 1px solid var(--line-soft);
+  margin-top: var(--s2);
+}
+
+/* Druck: Niederschrift und Vergabevorschlag */
+.ava-vergabe-fakten {
+  margin-bottom: var(--s3);
+}
+
+.ava-vergabe-druck {
+  font-size: var(--fs-xs);
+  margin-bottom: var(--s2);
+}
+
+/* Ankreuzfeld im Druck */
+.ava-kaestchen {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.2em 0 0.6em;
+  border: 1px solid currentColor;
+  vertical-align: -0.1em;
+}
+
+.ava-vergabe-begruendung {
+  white-space: pre-line;
+}
+
+/* ---------- Auftrags-LV festgeschrieben, Nachträge ---------- */
+
+/* festgeschriebenes Zellenfeld (beauftragte Position im LV): wie Text der Zelle – ohne Rahmen beim Überfahren und Fokus
+   (kein Tab-Stopp, eingaben.tsx); im Formular gilt .berechnet aus base.css */
+.ava-flaeche .summary-table input.zelle.zelle-fest,
+.ava-flaeche .summary-table input.zelle.zelle-fest:is(:hover, :focus) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.ava-vertrag-hinweis {
+  display: flex;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  flex-wrap: wrap;
+}
+
+.ava-vertrag-hinweis > span:first-child {
+  flex: 1 1 20em;
+  min-width: 0;
+}
+
+.ava-hinweis-knoepfe {
+  display: flex;
+  gap: var(--s1);
+}
+
+.ava-panel-fest {
+  margin: 0 0 var(--s2);
+}
+
+.ava-nachtrag-aktionen {
+  white-space: nowrap;
+}
+
+.ava-nachtrag-aktionen > button + button {
+  margin-left: var(--s1);
+}
+
+/* aufgeklappte Prüfung unter der Zeile des Nachtrags */
+.ava-nachtrag-detail > td {
+  padding: var(--s2) var(--s3) var(--s3);
+  background: var(--hover);
+}
+
+.ava-nachtrag-pruefung {
+  font-size: var(--fs-s);
+}
+
+.ava-druck .ava-nachtrag-pruefung {
+  font-size: var(--fs-xs);
+  margin-bottom: var(--s2);
+}
+
 .ava-erfassen-kopf {
   display: flex;
   align-items: center;
@@ -1654,4 +1785,120 @@
 
 .ava-oz-warnsymbol {
   color: var(--warn-text);
+}
+
+/* Ziehen in der LV-Liste: Linie vor bzw. hinter der Zielzeile, gestrichelter Rahmen beim Ablegen in einen Abschnitt
+   (wie das Ziel beim Ziehen von Vorlagen auf eine Gruppe) */
+/* höher gewichtet als die Akzentlinie gewählter bzw. überfahrener Zeilen (core, td:first-child), damit die Ziellinie
+   auch in der OZ-Spalte durchläuft; eine gewählte Zielzeile behält ihre Linie links */
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-vor td,
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-vor td:first-child {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-nach td,
+.ava-flaeche .summary-table.ava-lv-zeilen tr.ava-ziel-nach td:first-child {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.selected.ava-ziel-vor td:first-child {
+  box-shadow:
+    inset 0 2px 0 var(--accent),
+    inset 3px 0 var(--accent);
+}
+
+.ava-flaeche .summary-table.ava-lv-zeilen tr.selected.ava-ziel-nach td:first-child {
+  box-shadow:
+    inset 0 -2px 0 var(--accent),
+    inset 3px 0 var(--accent);
+}
+
+/* gezogene Zeilen, solange gezogen wird: abgeblendet, damit sichtbar ist, was mitwandert */
+.ava-lv-zeilen tr.ava-gezogen td {
+  color: var(--muted);
+}
+
+.ava-lv-zeilen tr.ava-ziel-in {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+/* Suchen & Ersetzen, LV prüfen: Optionen in einer umbrechenden Reihe, Treffer in einer rollenden Liste */
+.ava-suchen-optionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: var(--s2) 0;
+}
+
+.ava-suchen-liste {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-bottom: var(--s3);
+}
+
+.ava-suchen-knoepfe {
+  white-space: nowrap;
+}
+
+.ava-suchen-knoepfe button + button {
+  margin-left: var(--s1);
+}
+
+/* ---------- Aufmaß & Abrechnung ---------- */
+
+.ava-aufmass-frueher {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ava-aufmass-frueher li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ava-aufmass-ansatz td:first-child {
+  min-width: 6em;
+}
+
+.ava-aufmass-ansatz td:nth-child(2) {
+  width: 100%;
+  min-width: 7em;
+}
+
+/* Meldungen über der Tabelle im bündigen Rumpf: mit Abstand zum Kartenrand */
+.ava-aufmass-meldung {
+  margin: var(--s2) var(--karte-pad) 0;
+}
+
+.ava-aufmass-vorschlag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+/* ---------- Kosten nach DIN 276 ---------- */
+
+.ava-kostengruppen-tabelle .ava-kg {
+  width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ava-kosten-hinweis {
+  margin: var(--s2) var(--karte-pad);
+}
+
+.ava-kosten-grundlagen {
+  margin: var(--s2) var(--karte-pad) var(--s3);
+}
+
+.ava-kosten-grundlagen ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s3);
 }

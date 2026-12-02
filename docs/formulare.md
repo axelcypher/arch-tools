@@ -128,6 +128,26 @@ Unveränderte bleibt Byte für Byte erhalten. Was sich nicht verlustfrei zurück
     Prüfliste und am Feld. Kreuzt man von Hand eine andere Gebäudeklasse an, fragt die App, ob sie als Antragsmerkmal
     übernommen werden soll. Verfahren und Antragsart werden nicht verknüpft.
   Am Abschnitt der Gliederung zeigt ⚠ die Hinweise (Titel beim Zeigen).
+- **Bewusst ausgenommen** (`ausnahmen.ts`): Verzichtet die Bauaufsichtsbehörde im Einzelfall auf eine Angabe, weil
+  sie zur Beurteilung nicht erforderlich ist (§ 1 Abs. 2 Satz 3 BauPrüfVO NRW), nimmt „Ausnehmen …“ an der Zeile in „Was fehlt noch?“ sie aus der
+  Vollständigkeitsprüfung – nur mit Projekt, mit **Begründung als Pflicht** (wer hat wann zugestimmt, höchstens 500
+  Zeichen). Gilt **je Antrag** (wie Antragsmerkmale und Antragsumfang) und je Angabe (Zähleinheit: Textfeld, Zeile mit
+  Kästchen oder Gruppe als Ganzes); gespeichert mit Tag und Titel der Angabe im Antrag der Projektdatei
+  (`antraege.<Fassung>.ausnahmen.<Formular>.<Angabe>`), gilt damit für alle im Büro und wandert beim Umbenennen des
+  Formulars mit; zwei Arbeitsplätze, die verschiedene Angaben ausnehmen, überschreiben sich nicht. Eine ausgenommene
+  Angabe zählt weder im Füllstand (Gliederung, Antragsumfang, Status des Dokuments, Projektübersicht) noch als offen,
+  F8 überspringt sie. Sie steht in „Was fehlt noch?“ unter „Bewusst ausgenommen“ (Begründung, Tag, „Zum Feld“,
+  „Wieder aufnehmen“), in der Gliederung als „ausgenommen“ (Begründung im Tooltip, im Kopf „n ausgenommen“), im
+  Antragsumfang als „· n bewusst ausgenommen“ und in den Antragsdaten unter „Bewusst ausgenommene Angaben“ – dort mit
+  allen Formularen, auch für Angaben, die das Formular nach einer Änderung der Einrichtung so nicht mehr hat. Ein
+  eingereichter (gesperrter) Antrag nimmt keine Änderung an. Entfällt eine Angabe ohnehin nach den Bedingungen, hat die
+  Ausnahme keine Wirkung. **Druck und PDF bleiben unverändert** (amtlicher Vordruck, § 1 Abs. 3 BauPrüfVO NRW i. V. m. Nr. 1.31 VV
+  BauPrüfVO: Inhalt und graphische Anordnung verbindlich) – den Verzicht der Behörde im Anschreiben bzw. in der Akte
+  festhalten, am besten schriftlich (E-Mail, Aktenzeichen). Grenzen: Auf das Brandschutzkonzept bei großen Sonderbauten
+  (§ 50 Abs. 2 BauO NRW 2018) darf nicht verzichtet werden (§ 1 Abs. 2 Satz 4 BauPrüfVO NRW) – der Dialog warnt bei
+  Angaben zum Brandschutz; gesetzlich vorgeschriebene Antragsangaben wie die Unterschriften (§ 70 BauO NRW 2018) sind
+  nicht verzichtbar. Die App prüft das nicht, sie hält nur die Entscheidung fest. „Wieder aufnehmen“ fragt nach, weil
+  die Begründung dabei gelöscht wird; Esc im Begründungsfeld leert zuerst das Feld.
 - **Gesetzestext-Fenster:** Schließen (Esc, Knopf, Klick daneben) und Reiterwechsel sind gegen den Absturz
   „destroy is not a function“ (Chromium/WebView2 liefert bei `scrollIntoView` ein Promise) abgesichert
   (`gesetz.ui.test.ts`).
@@ -961,6 +981,40 @@ Projektarchiv von QUADRIO (Flächenrechner), TERRIO (GRZ-Nachweis), NUMIO (Koste
 - **Alte `Projektdaten.xlsx`:** wird noch gelesen (`Organisation\<Kürzel> Projektdaten.xlsx`); weichen ihre
   Angaben von der Projektkarte ab, übernimmt „In die Projektkarte übernehmen“ sie – beim Speichern landen sie dann
   in der Projektdatei.
+
+### Neues Dokument aus Vorlage
+
+Word- und Excel-Dokumente (Erläuterung, Anschreiben, Liste …) entstehen direkt im Projektordner, ohne Umweg über den
+Vorlagenordner und ohne den Kopf von Hand anzupassen:
+
+- **Aufruf:** im Projektordner der Seitenleiste das Plus („Neues Dokument aus Vorlage …“), im Kontextmenü eines Ordners
+  „Neues Dokument aus Vorlage …“ (dieser Ordner ist dann vorgeschlagen) oder „Datei → Neues Dokument aus Vorlage …“.
+- **Vorlage:** Auswahl aus dem **Vorlagenordner** des Büros – derselbe wie in ATLAS (Einstellungen › Pfade und
+  Benennung › Vorlagen › „Vorlagenordner“), mit allen Unterordnern, durchsuchbar. Es zählen Word (`.docx`, `.dotx`)
+  und Excel (`.xlsx`, `.xltx`), Vorlagen mit Makros nicht; Sperrdateien von Office (`~$…`) und versteckte Ordner nicht. Ohne
+  eingestellten Vorlagenordner führt „Vorlagenordner einstellen …“ in die Einstellungen.
+- **Name:** vorgeschlagen ist der Name der Vorlage (ohne Endung und ohne Platzhalter). Der Dateiname folgt dem Schema
+  „Dateinamen der Vorlagen im Projekt“ (Vorgabe `{PROJEKT_KUERZEL} {Name}`, `{Name}` = eingegebener Name) und steht
+  als Vorschau unter dem Feld: „Erläuterung Stellplätze“ → `BS9 Erläuterung Stellplätze.docx`. Beginnt der Name schon
+  mit dem Kürzel, steht es nicht doppelt. Office-Vorlagen werden zu Dokumenten (`.dotx` → `.docx`, `.xltx` → `.xlsx`).
+- **Ablage:** vorgeschlagen ist der erste vorhandene von: Ordner aus dem Kontextmenü, der zuletzt für diese Vorlage
+  gewählte (je Rechner gemerkt), der gleichnamige Ordner der Vorlage (bei einem Vorlagenordner, der wie ein
+  Projektordner aufgebaut ist), der Antragsordner der aktiven Fassung (in der Ansicht „Antrag“ der Seitenleiste
+  zuerst), sonst die oberste Ebene. „Anderer Ordner …“ zeigt den Ordnerbaum des Projekts.
+- **Vorhandener Name:** Der Dialog warnt („… gibt es dort schon“) und legt „Name (2).docx“ an; „Vorhandene öffnen“
+  öffnet die bisherige Datei. Überschrieben wird nie.
+- **Projektdaten:** dieselben Platzhalter wie in den Vorlagen von ATLAS und den Excel-Vorlagen von QUADRIO und TERRIO
+  (`{{projekt.adresse}}`, `{{bauherr.name}}`, `{{projekt.aktenzeichen}}`, `{{grundstueck.flurtext}}`,
+  `{{DATUM:TT.MM.JJJJ}}` …, Liste in [projektordner.md](projektordner.md#inhalte)), aus der Projektdatei (.oap); dazu
+  `{{antrag.fassung}}` (aktive Fassung, z. B. BAUA 2) und `{{antrag.art}}` (BAUA). `{{PROJEKT_KUERZEL}}` ist wie im
+  Dateinamen der Name des Projektordners, `{{projekt.nummer}}` der Projektcode der Projektdatei. In Word gelten Text, Kopf- und
+  Fußzeilen (ein Platzhalter muss in einem Zug getippt sein), in Excel die Vorlagen-Engine mit Wiederholungszeilen.
+  Ohne Projektdatei werden nur Kürzel, Titel, Datum und Antrag eingesetzt; die übrigen Platzhalter bleiben stehen.
+- **Danach:** „danach in Word öffnen“ bzw. „… in Excel öffnen“ (je Rechner gemerkt, Vorgabe an) öffnet das Dokument.
+  Ein Hinweis unten rechts nennt Datei und Ordner („Ordner öffnen“) und meldet Platzhalter, die nicht ersetzt wurden
+  („Nicht ersetzt: {{foo}}“, dann als Warnung).
+- Umsetzung: `neuesDokument.ts`, Dialog `components/NeuesDokument.tsx`; Füllen und Benennen gemeinsam mit ATLAS in
+  `packages/core/src/vorlagen/dokument.ts`.
 
 ### Katasterpläne
 

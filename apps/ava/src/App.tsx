@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { APP_NAMEN } from '@core/appNamen';
 import { isTauri } from '@core/platform/files';
 import { logger } from '@core/platform/log';
-import { projektdateiSchreiben } from '@core/platform/projektordner';
-import { vorDemSchliessen } from '@core/platform/rahmen';
+import type { ProjektordnerZugriff } from '@core/platform/projektordner';
+import { projektdateiFinden, projektdateiKopf, projektdateiSchreiben, tauriProjektordner } from '@core/platform/projektordner';
+import { dateiOeffnenHoeren, vorDemSchliessen } from '@core/platform/rahmen';
 import { dialogOffen, eingabeAbschliessen, istEingabeZiel } from '@core/platform/eingabe';
 import { LogDialog } from '@core/ui/LogDialog';
 import { ProjektEinstieg, ProjektWahl } from '@core/ui/ProjektWahl';
@@ -14,6 +15,7 @@ import { AppLeiste } from './components/AppLeiste';
 import { Flaeche } from '@core/ui/Karte';
 import { Navigation } from './components/Navigation';
 import { Uebersicht } from './components/Uebersicht';
+import { Kostengruppen } from './components/Kostengruppen';
 import { GewerkAnsicht } from './components/GewerkAnsicht';
 import { RechnungenAnsicht } from './components/abrechnung/RechnungenAnsicht';
 import { Eingang } from './components/abrechnung/Eingang';
@@ -28,6 +30,7 @@ import { ausstehendesSchreibenAbwarten, lvGeaendert, schreibend, useAva, type Ge
 import { useEntwurf } from './components/eingaben';
 import type { LvDatei } from './projekt';
 import { GaebExportHost } from './components/lv/Gaeb';
+import { ExcelExportHost } from './components/lv/ExcelExport';
 
 const log = logger('app');
 
@@ -70,6 +73,43 @@ export async function lvWechseln(gewerk: string, d: LvDatei, tab: GewerkTab = 'l
     return { art: 'geoeffnet' };
   } catch (e) {
     return { art: 'fehler', text: `${d.name}: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/**
+ * LV-Datei aus dem Projektbrowser von ATLAS öffnen (Rahmen-App): Gehört sie zu einem anderen Projekt, wird erst dieses
+ * geöffnet (nach Rückfrage bei ungespeicherten Änderungen am LV); dann das LV in seinem Gewerk. Liegt es in keinem
+ * Gewerkeordner, sagt eine Meldung das. Liefert true, wenn das LV offen ist.
+ */
+export async function lvAusAtlas(ordner: string, datei: string, fs: ProjektordnerZugriff = tauriProjektordner): Promise<boolean> {
+  const gleich = (a: string, b: string) => a.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === b.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const name = datei.split('/').pop() ?? datei;
+  const offen = useAva.getState().projekt;
+  try {
+    if (!offen || !gleich(offen.ordner, ordner)) {
+      if (!(await lvWeiter())) return false;
+      const oap = await projektdateiFinden(fs, ordner);
+      const kopf = oap && (await projektdateiKopf(fs, ordner, oap.pfad));
+      if (!oap || !kopf) {
+        await meldung('LV nicht geöffnet', `Der Projektordner von „${name}“ hat keine Projektdatei (.oap). Bitte das Projekt einmal in FABRIO über die Projektübersicht öffnen.`);
+        return false;
+      }
+      await useAva.getState().projektOeffnen({ ordner, oap: oap.pfad, name: kopf.name, meta: kopf.meta });
+    }
+    const gewerke = useAva.getState().projekt?.struktur?.gewerke ?? [];
+    for (const g of gewerke) {
+      const d = g.lvs.find((l) => l.pfad.toLowerCase() === datei.toLowerCase());
+      if (!d) continue;
+      const r = await lvWechseln(g.kennung, d);
+      if (r.art === 'fehler') await meldung('LV ließ sich nicht öffnen', r.text);
+      return r.art === 'geoeffnet';
+    }
+    await meldung('LV nicht geöffnet', `„${name}“ liegt in keinem Gewerkeordner des Projekts – FABRIO öffnet LV-Dateien aus den Gewerkeordnern.`);
+    return false;
+  } catch (e) {
+    log.error('LV aus ATLAS nicht geöffnet', e);
+    await meldung('LV ließ sich nicht öffnen', `„${name}“ ließ sich nicht öffnen.`, e);
+    return false;
   }
 }
 
@@ -119,6 +159,9 @@ export function App() {
 
   // Seite „FABRIO“ im zentralen Einstellungsdialog
   useEffect(() => fabrioSeiteAnmelden(), []);
+
+  // LV-Dateien aus dem Projektbrowser von ATLAS (Rahmen-App)
+  useEffect(() => dateiOeffnenHoeren((ordner, datei) => void lvAusAtlas(ordner, datei).then((ok) => ok && setProjekteOffen(false))), []);
 
   useEffect(() => {
     // Entwicklung: erfundenes Projekt im Speicher (Adresse mit ?demo)
@@ -188,6 +231,8 @@ export function App() {
     switch (ansicht.art) {
       case 'uebersicht':
         return <Uebersicht />;
+      case 'kostengruppen':
+        return <Kostengruppen />;
       case 'gewerk':
         return <GewerkAnsicht key={ansicht.gewerk} gewerk={ansicht.gewerk} tab={ansicht.tab} />;
       case 'rechnungen':
@@ -264,6 +309,7 @@ export function App() {
       )}
       {logOffen && <LogDialog onClose={() => setLogOffen(false)} />}
       <GaebExportHost />
+      <ExcelExportHost />
     </div>
   );
 }

@@ -2,23 +2,70 @@ import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { anschriftEinzeilig } from '@core/model';
 import { bueroName } from '@core/platform/konfig';
-import { saveBinaryFile } from '@core/platform/files';
+import { openFileWithPath, saveBinaryFile } from '@core/platform/files';
 import { Modal } from '@core/ui/Dialog';
 import { einstellungenOeffnen } from '@core/ui/Einstellungen';
 import { meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
 import { liesVollstaendig } from '../../dateien';
 import type { LvKopf } from '../../lv/modell';
-import type { LvDruckArt, LvDruckOptionen, LvPdfDaten } from '../../lv/lvPdf';
-import { DRUCK_ARTEN, logoPruefen, lvPdf, optionenFuer, pdfName, wirksam } from '../../lv/lvPdf';
+import type { LvDruckArt, LvDruckOptionen, LvDruckStil, LvPdfDaten } from '../../lv/lvPdf';
+import { DRUCK_ARTEN, DRUCK_STILE, logoPruefen, lvPdf, optionenFuer, pdfName, wirksam } from '../../lv/lvPdf';
 import { useAva } from '../../store';
 import { pdfZeigen } from '../bauleitung/gemeinsam';
 import { PdfVorschau } from '../PdfVorschau';
 import { DatumEingabe, Feld, TextEingabe } from '../eingaben';
 import { VERGABEARTEN } from './LvKopfDialog';
 
-/** zuletzt gewählte Optionen (für die Sitzung) */
-const useDruckOptionen = create<{ o: LvDruckOptionen }>(() => ({ o: optionenFuer('langtext') }));
+/** zuletzt gewählte Optionen (für die Sitzung); Stil null = Vorgabe aus den Einstellungen */
+const useDruckOptionen = create<{ o: LvDruckOptionen; stil: LvDruckStil | null }>(() => ({ o: optionenFuer('langtext'), stil: null }));
+
+/** Bild auf dem Deckblatt je Projekt – auf diesem Rechner gemerkt (kein Feld der LV-Datei) */
+const BILD_SCHLUESSEL = 'fabrio:lv-pdf-bild:';
+function bildPfadLesen(ordner: string): string {
+  if (!ordner) return '';
+  try {
+    return localStorage.getItem(BILD_SCHLUESSEL + ordner) ?? '';
+  } catch {
+    return '';
+  }
+}
+function bildPfadMerken(ordner: string, pfad: string) {
+  // ohne Projektordner (Demo, Browser) nichts merken – sonst teilten sich alle Projekte ein Bild
+  if (!ordner) return;
+  try {
+    if (pfad) localStorage.setItem(BILD_SCHLUESSEL + ordner, pfad);
+    else localStorage.removeItem(BILD_SCHLUESSEL + ordner);
+  } catch {
+    // ohne Speicher gilt die Wahl nur bis zum Schließen
+  }
+}
+
+/** Bild (Logo oder Deckblattbild) laden und prüfen; ein fehlendes oder unbrauchbares Bild meldet der Dialog, das PDF entsteht ohne */
+function useBild(pfad: string, was: string): { bild: { daten: Uint8Array } | null; fehler: string } {
+  const [bild, setBild] = useState<{ daten: Uint8Array } | null>(null);
+  const [fehler, setFehler] = useState('');
+  useEffect(() => {
+    let aus = false;
+    setBild(null);
+    setFehler('');
+    if (!pfad) return;
+    liesVollstaendig(useAva.getState().fs, pfad)
+      .then(async (d) => {
+        if (aus) return;
+        if (!d) return setFehler(`${was} nicht gefunden: ${pfad} – das PDF entsteht ohne ${was}.`);
+        const grund = await logoPruefen(d, `Das ${was}`);
+        if (aus) return;
+        if (grund) setFehler(`${grund} Das PDF entsteht ohne ${was}.`);
+        else setBild({ daten: d });
+      })
+      .catch((e) => !aus && setFehler(`${was} nicht lesbar: ${e instanceof Error ? e.message : String(e)}`));
+    return () => {
+      aus = true;
+    };
+  }, [pfad, was]);
+  return { bild, fehler };
+}
 
 /** Ordner einer Datei im Projektordner als vollständiger Pfad (Trenner wie im Projektordner) */
 function ordnerVon(projektordner: string, relativ: string): string {
@@ -36,7 +83,9 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
   const offen = useAva((s) => s.lv)!;
   const projekt = useAva((s) => s.projekt)!;
   const einst = useAva((s) => s.einstellungen);
-  const o = useDruckOptionen((s) => s.o);
+  const o0 = useDruckOptionen((s) => s.o);
+  const stil = useDruckOptionen((s) => s.stil) ?? einst.lvDruck.stil;
+  const o = useMemo(() => ({ ...o0, stil }), [o0, stil]);
   const lv = offen.lv;
   const k = lv.kopf;
   const m = projekt.meta;
@@ -46,29 +95,32 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
   const optionen = useMemo(() => ({ ...o, preise }), [o, preise]);
   const w = wirksam(optionen);
 
-  const [logo, setLogo] = useState<{ daten: Uint8Array } | null>(null);
-  const [logoFehler, setLogoFehler] = useState('');
   const logoPfad = einst.lvDruck.logo.trim();
-  useEffect(() => {
-    let aus = false;
-    setLogo(null);
-    setLogoFehler('');
-    if (!logoPfad) return;
-    // ein fehlendes oder unbrauchbares Logo meldet der Dialog; das PDF entsteht dann ohne Logo
-    liesVollstaendig(useAva.getState().fs, logoPfad)
-      .then(async (d) => {
-        if (aus) return;
-        if (!d) return setLogoFehler(`Logo nicht gefunden: ${logoPfad} – das PDF entsteht ohne Logo.`);
-        const grund = await logoPruefen(d);
-        if (aus) return;
-        if (grund) setLogoFehler(`${grund} Das PDF entsteht ohne Logo.`);
-        else setLogo({ daten: d });
-      })
-      .catch((e) => !aus && setLogoFehler(`Logo nicht lesbar: ${e instanceof Error ? e.message : String(e)}`));
-    return () => {
-      aus = true;
-    };
-  }, [logoPfad]);
+  const { bild: logo, fehler: logoFehler } = useBild(logoPfad, 'Logo');
+  const [bildPfad, setBildPfad] = useState(() => bildPfadLesen(projekt.ordner));
+  /** ohne Pfad gewählt (Browser): Bild nur für diesen Dialog */
+  const [bildDirekt, setBildDirekt] = useState<{ daten: Uint8Array } | null>(null);
+  const bildSetzen = (pfad: string) => {
+    setBildDirekt(null);
+    setBildPfad(pfad);
+    bildPfadMerken(projekt.ordner, pfad);
+  };
+  const bildWaehlen = async () => {
+    try {
+      const d = await openFileWithPath({ filterName: 'Bild', extensions: ['png', 'jpg', 'jpeg'], defaultDir: projekt.ordner || null });
+      if (!d) return;
+      if (d.pfad) return bildSetzen(d.pfad);
+      const grund = await logoPruefen(d.bytes, 'Das Bild');
+      if (grund) return void (await meldung('Bild nicht übernommen', grund));
+      setBildPfad('');
+      setBildDirekt({ daten: d.bytes });
+    } catch (e) {
+      await meldung('Bild nicht geöffnet', String(e instanceof Error ? e.message : e), e);
+    }
+  };
+  const geladen = useBild(stil === 'modern' && !bildDirekt ? bildPfad : '', 'Bild');
+  const bild = stil === 'modern' ? (bildDirekt ?? geladen.bild) : null;
+  const bildFehler = bildDirekt ? '' : geladen.fehler;
 
   const bauherr = [`${m.bauherr.vorname ?? ''} ${m.bauherr.name}`.trim(), m.bauherr.adresse.strasse, `${m.bauherr.adresse.plz} ${m.bauherr.adresse.ort}`.trim()].filter(Boolean).join('\n');
   const buero = einst.deckblatt.buero || bueroName();
@@ -83,8 +135,9 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
       fusszeile: einst.lvDruck.fusszeile,
       bieterfelder: einst.lvDruck.bieterfelder,
       erklaerung: einst.lvDruck.erklaerung,
+      bild,
     }),
-    [lv, optionen, m, projekt.name, bauherr, buero, logo, einst.lvDruck],
+    [lv, optionen, m, projekt.name, bauherr, buero, logo, bild, einst.lvDruck],
   );
 
   // Vorschau: kurz nach der letzten Änderung neu erzeugen
@@ -159,6 +212,15 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <p className="muted small-text">{art.text}</p>
+          <h4>Stil</h4>
+          <div className="segment" role="group" aria-label="Stil des PDF">
+            {DRUCK_STILE.map((st) => (
+              <button key={st.id} type="button" aria-pressed={stil === st.id} title={st.text} onClick={() => useDruckOptionen.setState({ stil: st.id })}>
+                {st.name}
+              </button>
+            ))}
+          </div>
+          <p className="muted small-text">{DRUCK_STILE.find((st) => st.id === stil)!.text}</p>
           {o.art !== 'blankett' && (
             <Feld label="Preisspalten">
               <select value={String(preise)} onChange={(e) => setO({ preise: e.target.value === 'felder' || e.target.value === 'ohne' ? e.target.value : Number(e.target.value) })}>
@@ -224,7 +286,7 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
             <Feld label="Bauherr / Auftraggeber" breit>
               <TextEingabe mehrzeilig zeilen={3} wert={k.auftraggeber} placeholder={bauherr} onChange={(auftraggeber) => kopf({ auftraggeber: auftraggeber || undefined })} />
             </Feld>
-            <Feld label="Aufgestellt von" breit>
+            <Feld label="Aufgestellt von" hinweis={stil === 'modern' ? 'im Stil „Modern“ als „Planung“, leer = Büro mit Anschrift' : undefined} breit>
               <TextEingabe mehrzeilig zeilen={2} wert={k.ersteller} placeholder={buero.split('\n')[0]} onChange={(ersteller) => kopf({ ersteller: ersteller || undefined })} />
             </Feld>
             <Feld label="Vergabeart" breit>
@@ -259,7 +321,22 @@ export function LvPdfDialog({ onClose }: { onClose: () => void }) {
             <Feld label="Ausführung bis">
               <DatumEingabe wert={k.ausfuehrungBis} onChange={(ausfuehrungBis) => kopf({ ausfuehrungBis })} />
             </Feld>
+            {stil === 'modern' && (
+              <Feld label="Bild (PNG oder JPG)" hinweis="z. B. ein Foto des Gebäudes; gilt für dieses Projekt auf diesem Rechner" breit>
+                <div className="ava-reihe">
+                  <TextEingabe wert={bildPfad} placeholder={bildDirekt ? 'Bild gewählt (nur für diesen Dialog)' : 'ohne Bild'} onChange={(p) => bildSetzen(p.trim())} />
+                  <button type="button" onClick={() => void bildWaehlen()}>
+                    Datei wählen …
+                  </button>
+                </div>
+              </Feld>
+            )}
           </div>
+          {bildFehler && (
+            <div className="meldung warnung" role="status">
+              {bildFehler}
+            </div>
+          )}
 
           <h4>Büro und Logo</h4>
           <p className="small-text">

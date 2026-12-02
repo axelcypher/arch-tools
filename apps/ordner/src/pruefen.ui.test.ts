@@ -7,6 +7,7 @@ import { VORGABE_ALLGEMEIN } from '@core/platform/konfig';
 import { projektdateiAnlegen } from '@core/platform/projektordner';
 import type { CsvAusgabe } from './components/PruefView';
 import { PruefView } from './components/PruefView';
+import { ladeProjektordner } from './components/AssistentView';
 import { SpeicherDateisystem } from './dateisystem';
 import { leereStammdaten } from './stammdaten';
 import { useOrdner } from './store';
@@ -69,11 +70,15 @@ async function projekt(angelegt?: string) {
   return fs;
 }
 
+/** das aktive Projekt, wie ATLAS es eingelesen hat */
+const aktiv = (fs: SpeicherDateisystem) => ladeProjektordner('P:/Projekte/MUS Haus', fs);
+
 async function pruefen(fs: SpeicherDateisystem) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(PruefView, { fs, onErgaenzen: () => {}, start: 'P:/Projekte/MUS Haus' })));
+  const projekt = await aktiv(fs);
+  act(() => root!.render(createElement(PruefView, { fs, projekt, onAbgleich: () => {} })));
   await warten();
   await warten();
   return host;
@@ -92,11 +97,14 @@ describe('Prüfbericht', () => {
     expect(befund.querySelector('details summary')?.textContent).toBe('7 Ordner anzeigen');
     expect(befund.querySelector('details')?.hasAttribute('open')).toBe(false);
     expect(knopf(befund, '7 fehlende Ordner anlegen')).toBeTruthy();
-    // unten nur noch CSV und Ergänzen, mit derselben Bezeichnung wie in der Übersicht
+    // unten nur noch CSV und der Weg zum Abgleich
     const unten = [...host.querySelectorAll('.button-row')].pop()!;
-    expect([...unten.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Als CSV speichern …', 'Projekt ergänzen …']);
-    // Rückkehr steht oben am Bericht (es gibt eine Projektliste)
-    expect(knopf(host.querySelector('.po-bericht-kopf')!, 'Zur Projektliste')).toBeTruthy();
+    expect([...unten.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Als CSV speichern …', 'Zum Abgleich']);
+    // das aktive Projekt wird ohne erneute Wahl geprüft: keine Projektliste, kein „Ordner wählen“
+    expect(host.querySelector('.po-projektliste')).toBeNull();
+    expect(knopf(host, 'Anderen Ordner')).toBeUndefined();
+    // ohne Übersicht aller Projekte kein Weg dorthin
+    expect(knopf(host.querySelector('.po-bericht-kopf')!, 'Zur Übersicht')).toBeUndefined();
   });
 
   it('meldet den Bericht für „Datei → Exportieren → CSV …“, speichert ihn und meldet beim Verlassen wieder ab', async () => {
@@ -105,7 +113,8 @@ describe('Prüfbericht', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
-    act(() => root!.render(createElement(PruefView, { fs, onErgaenzen: () => {}, onCsv: (c) => meldungen.push(c), start: 'P:/Projekte/MUS Haus' })));
+    const p = await aktiv(fs);
+    act(() => root!.render(createElement(PruefView, { fs, projekt: p, onAbgleich: () => {}, onCsv: (c) => meldungen.push(c) })));
     await warten();
     await warten();
     const bericht = meldungen.at(-1)!;
@@ -123,15 +132,19 @@ describe('Prüfbericht', () => {
     expect(meldungen.at(-1)).toBeNull();
   });
 
-  it('meldet die Übersicht aller Projekte und nach „Zur Projektliste“ nichts mehr', async () => {
+  it('meldet die Übersicht aller Projekte und nach „Zum Bericht“ wieder den Bericht; ein Klick auf ein anderes Projekt öffnet es', async () => {
     const fs = await projekt('2026-03-01');
+    await fs.ordnerAnlegen('P:/Projekte', 'ZWO Haus/00 Projekt');
+    await projektdateiAnlegen(fs, 'P:/Projekte/ZWO Haus', '00 Projekt/ZWO.oap', createProject('Zwei'), 'Test');
     const meldungen: (CsvAusgabe | null)[] = [];
+    const geoeffnet: string[] = [];
     const host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
-    act(() => root!.render(createElement(PruefView, { fs, onErgaenzen: () => {}, onCsv: (c) => meldungen.push(c) })));
+    const p = await aktiv(fs);
+    act(() => root!.render(createElement(PruefView, { fs, projekt: p, onAbgleich: () => {}, onOeffnen: (x: string) => geoeffnet.push(x), onCsv: (c) => meldungen.push(c) })));
     await warten();
-    expect(meldungen.at(-1)).toBeNull();
+    expect(meldungen.at(-1)!.titel).toBe('Prüfbericht „MUS Haus“ als CSV-Datei speichern');
     await act(async () => knopf(host, 'Alle Projekte prüfen').click());
     await warten();
     const uebersicht = meldungen.at(-1)!;
@@ -140,8 +153,12 @@ describe('Prüfbericht', () => {
     expect(gespeichert).toHaveLength(1);
     expect(gespeichert[0].defaultName).toMatch(/^Prüfung aller Projekte \d{4}-\d{2}-\d{2}\.csv$/);
     expect(gespeichert[0].contents).toContain('MUS Haus');
-    act(() => knopf(host, 'Zur Projektliste').click());
-    expect(meldungen.at(-1)).toBeNull();
+    // ein anderes Projekt der Übersicht öffnet es in ATLAS (wird dort das aktive)
+    act(() => knopf(host, 'ZWO Haus').click());
+    expect(geoeffnet).toEqual(['P:/Projekte/ZWO Haus']);
+    act(() => knopf(host, 'Zum Bericht').click());
+    expect(meldungen.at(-1)!.titel).toBe('Prüfbericht „MUS Haus“ als CSV-Datei speichern');
+    expect(knopf(host.querySelector('.po-bericht-kopf')!, 'Zur Übersicht aller Projekte')).toBeTruthy();
   });
 
   it('Marken der Art: Projektdatei vorhanden als .ok, nicht lesbare Projektdatei als .fehler', async () => {

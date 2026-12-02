@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ProjektordnerEintrag } from '@core/platform/projektordner';
-import { projekteAuflisten } from '@core/platform/projektordner';
 import { saveTextFile } from '@core/platform/files';
 import { logger } from '@core/platform/log';
 import { Flaeche, Karte } from '@core/ui/Karte';
 import { Symbol } from '@core/ui/Symbol';
 import type { Dateisystem } from '../dateisystem';
-import { hatDateisystem, oeffneOrdner, tauriDateisystem, waehleOrdner, waehleOrdnerImBrowser } from '../dateisystem';
+import { hatDateisystem, oeffneOrdner, tauriDateisystem } from '../dateisystem';
 import type { GeladenerOrdner } from '../projekt';
 import { projektEinlesen } from '../projekt';
 import type { BefundArt, Pruefergebnis } from '../pruefung';
@@ -44,23 +42,40 @@ export interface CsvAusgabe {
 }
 
 /**
- * Prüfmodus: Projektordner einlesen und Abweichungen von der Struktur melden – einzeln (aus der Projektliste der
- * Stammordner oder per „Ordner wählen …“) oder alle auf einmal mit Übersicht und CSV. Nur lesend; einzig „fehlende
- * Ordner anlegen“ legt auf Wunsch Ordner an. `fs` ersetzt das Dateisystem des Desktops (Tests).
+ * Prüfmodus: das aktive Projekt einlesen und Abweichungen von der Struktur melden – dazu „Alle Projekte prüfen“ mit
+ * Übersicht und CSV (ein Klick auf ein Projekt der Übersicht öffnet es). Nur lesend; einzig „fehlende Ordner anlegen“
+ * legt auf Wunsch Ordner an. `fs` ersetzt das Dateisystem des Desktops (Tests).
  */
 export function PruefView({
-  onErgaenzen,
+  projekt,
+  onAbgleich,
   onMails,
+  onOeffnen,
+  onGeaendert,
+  liest,
   onCsv,
+  uebersicht,
+  onUebersicht,
   fs: fsVorgabe,
-  start,
 }: {
-  onErgaenzen: (o: GeladenerOrdner) => void;
-  onMails?: (pfad: string) => void;
+  /** das aktive Projekt (schon eingelesen) */
+  projekt: GeladenerOrdner;
+  /** zum Abgleich des aktiven Projekts */
+  onAbgleich: () => void;
+  /** zu den Mails des aktiven Projekts */
+  onMails?: () => void;
+  /** ein anderes Projekt öffnen (aus der Übersicht aller Projekte) */
+  onOeffnen?: (pfad: string) => void;
+  /** im Projektordner wurde etwas angelegt (fehlende Ordner) */
+  onGeaendert?: () => void;
+  /** ATLAS liest das aktive Projekt gerade neu ein (etwa nach „Erneut prüfen“) */
+  liest?: boolean;
   /** meldet, welcher Bericht als CSV ausgegeben werden kann – für „Datei → Exportieren → CSV …“ */
   onCsv?: (csv: CsvAusgabe | null) => void;
+  /** Übersicht aller Projekte – von ATLAS gehalten, damit sie den Wechsel des Projekts übersteht (sonst hier) */
+  uebersicht?: SammelZeile[] | null;
+  onUebersicht?: (z: SammelZeile[] | null) => void;
   fs?: Dateisystem;
-  start?: string | null;
 }) {
   const desktop = hatDateisystem();
   const fs = fsVorgabe ?? (desktop ? tauriDateisystem : null);
@@ -69,27 +84,12 @@ export function PruefView({
   const [g, setG] = useState<Geprueft | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
-  const [projekte, setProjekte] = useState<ProjektordnerEintrag[]>([]);
-  const [suche, setSuche] = useState('');
-  const [alle, setAlle] = useState<SammelZeile[] | null>(null);
-
-  // Projektordner aller Stammordner – Klick prüft
-  const rootsSchluessel = roots.join('|');
-  useEffect(() => {
-    if (!fs || !roots.length) return setProjekte([]);
-    let aktuell = true;
-    void projekteAuflisten(fs, roots)
-      .then((r) => aktuell && setProjekte(r.projekte))
-      .catch((e) => aktuell && setFehler(`Die Stammordner lassen sich nicht lesen: ${e instanceof Error ? e.message : String(e)}`));
-    return () => {
-      aktuell = false;
-    };
-  }, [fs, rootsSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // aus der Projektübersicht: dieses Projekt gleich prüfen
-  useEffect(() => {
-    if (start) void pruefenPfad(start);
-  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+  // die Übersicht aller Projekte überdauert den Wechsel des Projekts (ein Klick darin öffnet ein Projekt): ATLAS hält sie
+  const [alleHier, setAlleHier] = useState<SammelZeile[] | null>(null);
+  const alle = uebersicht !== undefined ? uebersicht : alleHier;
+  const setAlle = (z: SammelZeile[] | null) => (onUebersicht ? onUebersicht(z) : setAlleHier(z));
+  /** die Übersicht aller Projekte statt des Berichts zeigen */
+  const [zeigeAlle, setZeigeAlle] = useState(false);
 
   const auswerten = async (o: GeladenerOrdner) => {
     const g = await projektEinlesen(o);
@@ -98,6 +98,15 @@ export function PruefView({
     setG({ ...o, ergebnis });
   };
 
+  // das aktive Projekt gleich prüfen – es ist schon eingelesen
+  useEffect(() => {
+    setLaeuft('Ordner wird geprüft …');
+    auswerten(projekt)
+      .catch((e) => setFehler(e instanceof Error ? e.message : String(e)))
+      .finally(() => setLaeuft(null));
+  }, [projekt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** erneut prüfen: den Projektordner frisch lesen (Desktop) */
   const pruefenPfad = async (pfad: string) => {
     if (!fs) return;
     setLaeuft('Ordner wird gelesen …');
@@ -111,26 +120,15 @@ export function PruefView({
     }
   };
 
-  const waehlen = async () => {
-    setFehler(null);
-    if (desktop) {
-      const p = await waehleOrdner('Projektordner wählen');
-      if (p) await pruefenPfad(p);
-      return;
-    }
-    const o = await waehleOrdnerImBrowser();
-    if (o) await auswerten({ pfad: '', name: o.name, eintraege: o.eintraege, lies: o.lies });
-  };
-
   const allePruefenJetzt = async () => {
     if (!fs) return;
     setFehler(null);
-    setG(null);
     setLaeuft('Projekte werden geprüft …');
     try {
       const zeilen = await allePruefen(fs, roots, struktur, (i, n) => setLaeuft(`Projekte werden geprüft … ${i} / ${n}`));
       log.info('Alle Projekte geprüft', { projekte: zeilen.length, mitAbweichungen: zeilen.filter((z) => z.abweichungen).length });
       setAlle(zeilen);
+      setZeigeAlle(true);
     } catch (e) {
       setFehler(e instanceof Error ? e.message : String(e));
     } finally {
@@ -148,12 +146,17 @@ export function PruefView({
         angelegt++;
       }
       log.info(`Fehlende Ordner angelegt: ${g.name}`, g.ergebnis.fehlendeOrdner);
-      await pruefenPfad(g.pfad);
+      // neu prüfen – über das aktive Projekt, wenn ATLAS es neu liest (dann prüft die Ansicht von selbst), sonst hier
+      if (onGeaendert) {
+        onGeaendert();
+        setLaeuft(null);
+      } else await pruefenPfad(g.pfad);
     } catch (e) {
       // Teilstand: neu prüfen, damit der Bericht zeigt, was schon angelegt ist – dann den Fehler nennen
       const text = `${angelegt} von ${g.ergebnis.fehlendeOrdner.length} Ordnern angelegt, dann Fehler: ${e instanceof Error ? e.message : String(e)}`;
       log.warn(`Fehlende Ordner nur teilweise angelegt: ${g.name}`, text);
       await pruefenPfad(g.pfad);
+      onGeaendert?.();
       setFehler(text);
     }
   };
@@ -172,10 +175,10 @@ export function PruefView({
   useEffect(() => {
     const melden = csvRef.current;
     if (!melden) return;
-    if (g) melden({ titel: `Prüfbericht „${g.name}“ als CSV-Datei speichern`, aktion: () => berichtSpeichern(g) });
-    else if (alle) melden({ titel: 'Übersicht aller Projekte als CSV-Datei speichern', aktion: () => uebersichtSpeichern(alle) });
+    if (zeigeAlle && alle) melden({ titel: 'Übersicht aller Projekte als CSV-Datei speichern', aktion: () => uebersichtSpeichern(alle) });
+    else if (g) melden({ titel: `Prüfbericht „${g.name}“ als CSV-Datei speichern`, aktion: () => berichtSpeichern(g) });
     else melden(null);
-  }, [g, alle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [g, alle, zeigeAlle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => csvRef.current?.(null), []);
 
   const zaehlung = g
@@ -184,37 +187,33 @@ export function PruefView({
         .map(([n, eins, mehr]) => `${n} ${n === 1 ? eins : mehr}`)
         .join(' · ')
     : '';
-  const zurueck = alle ? 'Zur Übersicht' : 'Zur Projektliste';
-  const gefiltert = suche.trim() ? projekte.filter((p) => `${p.gruppe ?? ''} ${p.name}`.toLowerCase().includes(suche.trim().toLowerCase())) : projekte;
 
   return (
     <Flaeche>
-      <Karte als="main" titel="Projektordner prüfen" className="po-pruefen">
+      <Karte als="main" titel="Ordner prüfen" className="po-pruefen">
         <p className="muted small-text">
-          Vergleicht vorhandene Projektordner mit der Struktur „{struktur.name}“: Projektdatei (.oap) mit den Stammdaten, fehlende und zusätzliche Ordner, Dateinamen in den Planordnern, lose Dateien
-          und überlange Pfade. Das Tool meldet nur – es verschiebt, benennt und löscht nichts.
+          Vergleicht den Projektordner mit der Struktur „{struktur.name}“: Projektdatei (.oap) mit den Stammdaten, fehlende und zusätzliche Ordner, Dateinamen in den Planordnern, lose Dateien und
+          überlange Pfade. Das Tool meldet nur – es verschiebt, benennt und löscht nichts.
           {!desktop && ' Im Browser werden leere Ordner nicht erkannt.'}
         </p>
         <div className="button-row">
-          <button className={projekte.length ? '' : 'primary'} disabled={!!laeuft} onClick={() => void waehlen()}>
-            {projekte.length ? 'Anderen Ordner wählen …' : 'Projektordner wählen …'}
-          </button>
-          {projekte.length > 0 && (
-            <button disabled={!!laeuft} onClick={() => void allePruefenJetzt()} title="Alle Projektordner der Stammordner prüfen – nur lesend – mit Übersicht und CSV">
-              Alle Projekte prüfen
-            </button>
-          )}
           {g?.pfad && (
             <>
-              <button disabled={!!laeuft} onClick={() => void pruefenPfad(g.pfad)}>
+              {/* das aktive Projekt: ATLAS liest es frisch ein (die Prüfung folgt dem neuen Stand) – sonst nur den Bericht */}
+              <button disabled={!!laeuft || liest} onClick={() => (onGeaendert && g.pfad === projekt.pfad ? onGeaendert() : void pruefenPfad(g.pfad))}>
                 Erneut prüfen
               </button>
               <button onClick={() => void oeffneOrdner(g.pfad).catch((e) => setFehler(String(e)))}>
-                <Symbol name="ordnerOffen" /> Ordner öffnen
+                <Symbol name="ordnerOffen" /> Projektordner öffnen
               </button>
             </>
           )}
-          {laeuft && <span className="busy">{laeuft}</span>}
+          {fs && roots.length > 0 && (
+            <button disabled={!!laeuft || liest} onClick={() => void allePruefenJetzt()} title="Alle Projektordner der Stammordner prüfen – nur lesend – mit Übersicht und CSV">
+              Alle Projekte prüfen
+            </button>
+          )}
+          {(laeuft || liest) && <span className="busy">{laeuft ?? 'Projektordner wird gelesen …'}</span>}
         </div>
         {fehler && (
           <p className="meldung fehler" role="alert">
@@ -222,24 +221,7 @@ export function PruefView({
           </p>
         )}
 
-        {projekte.length > 0 && !g && !alle && (
-          <>
-            <input className="po-suche" value={suche} placeholder="Projekt suchen …" aria-label="Projekt suchen" onChange={(e) => setSuche(e.target.value)} />
-            <ul className="list po-projektliste">
-              {gefiltert.slice(0, 300).map((p) => (
-                <li key={p.pfad} title={p.pfad}>
-                  <button className="po-projekt-knopf" disabled={!!laeuft} onClick={() => void pruefenPfad(p.pfad)}>
-                    {p.gruppe && <span className="muted small-text">{p.gruppe} › </span>}
-                    {p.name}
-                  </button>
-                </li>
-              ))}
-              {!gefiltert.length && <li className="muted">Kein Projekt passt zur Suche.</li>}
-            </ul>
-          </>
-        )}
-
-        {alle && !g && (
+        {zeigeAlle && alle && (
           <>
             <h3>
               Alle Projekte
@@ -265,7 +247,11 @@ export function PruefView({
                   .map((z) => (
                     <tr key={z.pfad}>
                       <td>
-                        <button className="po-projekt-knopf" title={`${z.pfad} – Einzelbericht`} onClick={() => void pruefenPfad(z.pfad)}>
+                        <button
+                          className="po-projekt-knopf"
+                          title={`${z.pfad} – öffnen und den Bericht zeigen`}
+                          onClick={() => (z.pfad.toLowerCase() === projekt.pfad.toLowerCase() ? setZeigeAlle(false) : onOeffnen?.(z.pfad))}
+                        >
                           {z.projekt}
                         </button>
                       </td>
@@ -278,14 +264,14 @@ export function PruefView({
             </table>
             <div className="button-row">
               <button onClick={() => uebersichtSpeichern(alle)}>{CSV_KNOPF}</button>
-              <button onClick={() => setAlle(null)}>
-                <Symbol name="pfeilLinks" /> Zur Projektliste
+              <button onClick={() => setZeigeAlle(false)}>
+                <Symbol name="pfeilLinks" /> Zum Bericht „{projekt.name}“
               </button>
             </div>
           </>
         )}
 
-        {g && (
+        {g && !zeigeAlle && (
           <>
             <div className="po-bericht-kopf">
               <h3>
@@ -295,9 +281,9 @@ export function PruefView({
                   – {g.ergebnis.ordner} Ordner, {g.ergebnis.dateien} Dateien · {zaehlung || 'keine Abweichungen'}
                 </span>
               </h3>
-              {(projekte.length > 0 || alle) && (
-                <button className="small" onClick={() => setG(null)}>
-                  <Symbol name="pfeilLinks" /> {zurueck}
+              {alle && (
+                <button className="small" onClick={() => setZeigeAlle(true)}>
+                  <Symbol name="pfeilLinks" /> Zur Übersicht aller Projekte
                 </button>
               )}
             </div>
@@ -322,7 +308,7 @@ export function PruefView({
                     {b.aktion === 'ordnerAnlegen' && fs && g.pfad && g.ergebnis.fehlendeOrdner.length > 0 && (
                       <button
                         className="small po-befund-aktion"
-                        disabled={!!laeuft}
+                        disabled={!!laeuft || liest}
                         onClick={() => void fehlendeAnlegen()}
                         title="Legt nur die fehlenden Ordner der Struktur an – sonst wird nichts verändert"
                       >
@@ -330,8 +316,8 @@ export function PruefView({
                       </button>
                     )}
                     {b.aktion === 'mailsBenennen' && onMails && g.pfad && g.ergebnis.falscheMails.length > 0 && (
-                      <button className="small po-befund-aktion" onClick={() => onMails(g.pfad)} title="Die Mails lesen und nach dem Schema benennen">
-                        {g.ergebnis.falscheMails.length} {g.ergebnis.falscheMails.length === 1 ? 'Mail' : 'Mails'} benennen …
+                      <button className="small po-befund-aktion" onClick={() => onMails()} title="Zu den Mails: lesen und nach dem Schema benennen">
+                        {g.ergebnis.falscheMails.length} {g.ergebnis.falscheMails.length === 1 ? 'Mail' : 'Mails'} benennen
                       </button>
                     )}
                   </div>
@@ -340,8 +326,8 @@ export function PruefView({
             </ul>
             <div className="button-row">
               <button onClick={() => berichtSpeichern(g)}>{CSV_KNOPF}</button>
-              <button onClick={() => onErgaenzen(g)} title="Im Assistenten fehlende Ordner, Vorlagen und die Projektdatei ergänzen – vorhandene Dateien bleiben unverändert">
-                Projekt ergänzen …
+              <button onClick={onAbgleich} title="Im Abgleich fehlende Ordner, Vorlagen und die Projektdatei ergänzen – vorhandene Dateien bleiben unverändert">
+                Zum Abgleich
               </button>
             </div>
           </>

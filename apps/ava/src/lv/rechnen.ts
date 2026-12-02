@@ -142,7 +142,7 @@ export interface Rang {
   abstand: number;
   /** zählende Positionen ohne Preis */
   ohnePreis: number;
-  /** Angebot unvollständig (fehlende Preise): nicht ohne Prüfung werten (§ 16a VOB/A) */
+  /** Angebot unvollständig (fehlende Preise): nicht ohne Prüfung werten (§ 16a Abs. 2 VOB/A) */
   unvollstaendig: boolean;
 }
 

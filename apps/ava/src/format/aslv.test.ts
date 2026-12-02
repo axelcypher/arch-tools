@@ -145,7 +145,7 @@ describe('LV-Datei (.aslv)', () => {
       nachtraege: [{ nr: 1, titel: 'Mehrmengen', status: 'angeboten' as const }],
       bieter: datei.bieter.map((b) => (b.id === 10 ? { ...b, ausgeschlossen: true, angebotsdatum: '2026-01-02' } : b)),
     };
-    expect(aslvVerluste(datei, geaendert).sort()).toEqual(['bieterAngebotsdatum', 'bieterStatus', 'nachtraege']);
+    expect(aslvVerluste(datei, geaendert).sort()).toEqual(['bieterAngebotsdatum', 'bieterStatus']);
     // Gegenprobe: nach dem Speichern als .aslv sind sie tatsächlich weg
     const zurueck = aslvLesen(aslvSchreiben(aslvNeu(lv), geaendert)).lv;
     expect(zurueck.nachtraege).toEqual([]);

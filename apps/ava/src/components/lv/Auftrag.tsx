@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { AnsichtKarte } from '../AnsichtKarte';
 import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
+import { KOSTENGRUPPEN } from '@core/din276';
 import type { GewerkAngaben } from '../../avaDaten';
 import { auftragEintragen } from '../../abrechnung/kostenkontrolle';
+import { kgAus } from '../../abrechnung/kostengruppen';
+import { mitAuftrag } from '../../lv/vergabe';
 import { datumDE, euro } from '../../abrechnung/pruefung';
 import type { Nachtrag } from '../../lv/modell';
 import { heuteIso } from '../../lv/modell';
@@ -11,6 +14,8 @@ import { brutto, rangfolge, summen } from '../../lv/rechnen';
 import { ASLV_NICHT_GESPEICHERT } from '../../format/aslv';
 import { vollerPfad } from '../../dateien';
 import { gewerkOrdner, useAva } from '../../store';
+import { vergabeWechselOk } from './Vergabe';
+import { NachtragPruefungDruck, NachtragPruefungTabelle, nachtragPositionAnlegen } from './Nachtrag';
 import { Angabe, DatumEingabe, Feld, TextEingabe, ZahlEingabe } from '../eingaben';
 
 /** Vergabe, Auftragssumme, Nachträge – und die Übernahme in den Kostenanschlag der Kostenkontrolle */
@@ -23,6 +28,9 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
   const angaben: GewerkAngaben = projekt.ava.gewerke[gewerk] ?? {};
   const g = gewerkOrdner(projekt, gewerk);
   const [laeuft, setLaeuft] = useState(false);
+  /** Nachtrag, dessen Prüfung aufgeklappt ist bzw. gedruckt wird */
+  const [offenerNt, setOffenerNt] = useState<number | null>(null);
+  const [druckNt, setDruckNt] = useState<number | null>(null);
   const aendern = useAva.getState().lvAendern;
   const ust = lv?.kopf.mwst ?? 19;
   const nurAslv = offen?.format === 'aslv';
@@ -33,8 +41,9 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
   /** Vergabe vermerken – bei einem unvollständigen Angebot erst nach Rückfrage */
   const vergeben = async (id: number) => {
     const r = rang.find((x) => x.id === id);
-    if (r?.unvollstaendig && !(await bestaetigen('Unvollständiges Angebot', `Im Angebot von „${lv!.bieter.find((b) => b.id === id)?.name}“ fehlen ${r.ohnePreis} Preis(e). Angebote ohne alle geforderten Preise sind in der Regel auszuschließen (§ 16a VOB/A) – trotzdem die Vergabe an diesen Bieter vermerken?`, 'Trotzdem vermerken'))) return;
-    aendern((l) => ({ ...l, auftrag: { bieterId: id, ...(nurAslv ? (l.auftrag?.datum ? { datum: l.auftrag.datum } : {}) : { datum: l.auftrag?.datum ?? heuteIso() }) } }));
+    if (!(await vergabeWechselOk(lv!, id))) return;
+    if (r?.unvollstaendig && !(await bestaetigen('Unvollständiges Angebot', `Im Angebot von „${lv!.bieter.find((b) => b.id === id)?.name}“ fehlen ${r.ohnePreis} Preis(e). Angebote ohne alle geforderten Preise sind in der Regel auszuschließen (§ 16a Abs. 2 VOB/A) – trotzdem die Vergabe an diesen Bieter vermerken?`, 'Trotzdem vermerken'))) return;
+    aendern((l) => mitAuftrag(l, id, nurAslv));
   };
 
   const angabenSetzen = (patch: Partial<GewerkAngaben>) =>
@@ -64,6 +73,11 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
   const auftragNetto = lv?.auftrag ? (lv.auftrag.summeNetto ?? s?.bieter.get(lv.auftrag.bieterId)?.netto ?? 0) : 0;
   const rang = lv && s ? rangfolge(lv, s) : [];
 
+  /** Beauftragung zurücknehmen gibt die Positionen des Nachtrags wieder frei – erst nachfragen */
+  const statusSetzen = async (n: Nachtrag, status: Nachtrag['status']) => {
+    if (n.status === 'beauftragt' && status !== 'beauftragt' && !(await bestaetigen('Beauftragung zurücknehmen?', `Nachtrag ${n.nr} ist beauftragt und gehört zum Auftrags-LV. Als „${status}“ vermerken? Seine Positionen sind danach nicht mehr festgeschrieben.`, 'Zurücknehmen', true))) return;
+    nachtragSetzen(n.nr, { status });
+  };
   const nachtragSetzen = (nr: number, patch: Partial<Nachtrag>) => aendern((l) => ({ ...l, nachtraege: l.nachtraege.map((n) => (n.nr === nr ? { ...n, ...patch } : n)) }));
 
   return (
@@ -74,7 +88,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           <p className="muted">Kein LV geöffnet – Vergabe und Nachträge stehen im LV. Die Kostenkontrolle lässt sich unten trotzdem pflegen.</p>
         ) : (
           <>
-            <p className="muted small-text">Bieter wählen, an den vergeben wird. Den Auftrag erteilt der Bauherr; hier wird die Vergabe vermerkt.</p>
+            <p className="muted small-text">Bieter wählen, an den vergeben wird. Den Auftrag erteilt der Auftraggeber; hier wird die Vergabe vermerkt.</p>
             <table className="summary-table text">
               <thead>
                 <tr>
@@ -97,7 +111,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       <td>
                         {b.name}
                         {r.unvollstaendig && (
-                          <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a VOB/A)">
+                          <span className="marke warnung ava-nach-text" title="Angebot ohne alle geforderten Preise – Ausschluss prüfen (§ 16a Abs. 2 VOB/A)">
                             unvollständig ({r.ohnePreis} fehlende Preise)
                           </span>
                         )}
@@ -138,7 +152,12 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                   <button disabled={laeuft} onClick={() => void inKostenkontrolle(`${auftragBieter?.name ?? ''} Auftrag`.trim(), lv.auftrag!.datum, brutto(auftragNetto, ust), auftragBieter?.name)} title="Auftrag als neue Zeile in den Kostenanschlag des Gewerkblatts eintragen">
                     In die Kostenkontrolle übernehmen …
                   </button>
-                  <button onClick={() => aendern((l) => ({ ...l, auftrag: null }))} title="Vergabe zurücknehmen">
+                  <button
+                    onClick={async () => {
+                      if (await bestaetigen('Vergabe aufheben?', `Die Vergabe an „${auftragBieter?.name ?? ''}“ zurücknehmen? Das Auftrags-LV ist danach nicht mehr festgeschrieben.`, 'Vergabe aufheben', true)) aendern((l) => ({ ...l, auftrag: null }));
+                    }}
+                    title="Vergabe zurücknehmen; das Auftrags-LV ist danach nicht mehr festgeschrieben"
+                  >
                     Vergabe aufheben
                   </button>
                 </div>
@@ -151,7 +170,12 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
       {lv && (
         <section className="ava-abschnitt">
           <h3>Nachträge</h3>
-          {nurAslv && <p className="warning-text small-text">{aslvHinweis(ASLV_NICHT_GESPEICHERT.nachtraege)}. Nachtragspositionen im LV (Feld „Nachtrag“) bleiben erhalten.</p>}
+          {nurAslv && <p className="muted small-text">Die LV-Datei (.aslv) kennt keine Nachträge: Nummer, Bezeichnung, Datum und Status stehen deshalb in der Projektdatei. Die Positionen stehen im LV.</p>}
+          {lv.auftrag ? (
+            <p className="muted small-text">Neue oder geänderte Leistungen nach der Vergabe: Nachtrag anlegen, mit „+ Position“ seine Positionen im LV erfassen, unter „Prüfen“ die angebotenen gegen die geprüften Preise stellen.</p>
+          ) : (
+            <p className="muted small-text">Nachträge gibt es nach der Vergabe – vorher gehört eine Änderung ins LV.</p>
+          )}
           <table className="summary-table text felder">
             <thead>
               <tr>
@@ -161,14 +185,18 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                 <th>Status</th>
                 <th className="num">netto</th>
                 <th className="num">brutto</th>
-                <th />
+                <th>
+                  <span className="nur-vorlesen">Aktionen</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {lv.nachtraege.map((n) => {
                 const netto = n.betrag ?? s?.nachtraege.get(n.nr) ?? 0;
+                const offenHier = offenerNt === n.nr;
                 return (
-                  <tr key={n.nr}>
+                  <Fragment key={n.nr}>
+                  <tr>
                     <td>{n.nr}</td>
                     <td>
                       <TextEingabe label={`Bezeichnung Nachtrag ${n.nr}`} wert={n.titel} onChange={(titel) => nachtragSetzen(n.nr, { titel })} />
@@ -177,7 +205,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       <DatumEingabe label={`Datum Nachtrag ${n.nr}`} wert={n.datum} onChange={(datum) => nachtragSetzen(n.nr, { datum })} />
                     </td>
                     <td>
-                      <select aria-label={`Status Nachtrag ${n.nr}`} value={n.status} onChange={(e) => nachtragSetzen(n.nr, { status: e.target.value as Nachtrag['status'] })}>
+                      <select aria-label={`Status Nachtrag ${n.nr}`} value={n.status} onChange={(e) => void statusSetzen(n, e.target.value as Nachtrag['status'])}>
                         <option value="angeboten">angeboten</option>
                         <option value="beauftragt">beauftragt</option>
                         <option value="abgelehnt">abgelehnt</option>
@@ -187,7 +215,13 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       <ZahlEingabe label={`Betrag netto Nachtrag ${n.nr}`} wert={n.betrag ?? null} stellen={2} onChange={(betrag) => nachtragSetzen(n.nr, { betrag: betrag ?? undefined })} placeholder={s?.nachtraege.get(n.nr) ? euro(s.nachtraege.get(n.nr)) : 'aus Positionen'} />
                     </td>
                     <td className="num">{euro(brutto(netto, ust))}</td>
-                    <td>
+                    <td className="ava-nachtrag-aktionen">
+                      <button className="small" onClick={() => nachtragPositionAnlegen(gewerk, n)} title={`Neue Position in Nachtrag ${n.nr} – im LV, im Abschnitt des Nachtrags am Ende`}>
+                        <Symbol name="plus" /> Position
+                      </button>
+                      <button className="small" aria-expanded={offenHier} aria-controls={`ava-nt-pruefung-${n.nr}`} onClick={() => setOffenerNt(offenHier ? null : n.nr)} title="Angebotene gegen geprüfte Preise">
+                        <Symbol name={offenHier ? 'pfeilUnten' : 'pfeilRechts'} /> Prüfen
+                      </button>
                       {n.status === 'beauftragt' && (
                         <button className="small" disabled={laeuft} onClick={() => void inKostenkontrolle(`Nachtrag ${n.nr} ${n.titel}`.trim(), n.datum, brutto(netto, ust))}>
                           In die Kostenkontrolle …
@@ -195,6 +229,19 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
                       )}
                     </td>
                   </tr>
+                  {offenHier && (
+                    <tr className="ava-nachtrag-detail" id={`ava-nt-pruefung-${n.nr}`}>
+                      <td colSpan={7}>
+                        <NachtragPruefungTabelle n={n} />
+                        <div className="button-row">
+                          <button className="small" onClick={() => setDruckNt(n.nr)}>
+                            <Symbol name="drucken" /> Prüfung drucken …
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
               {!lv.nachtraege.length && (
@@ -208,8 +255,8 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           </table>
           <div className="button-row">
             <button
-              disabled={nurAslv}
-              title={nurAslv ? aslvHinweis(ASLV_NICHT_GESPEICHERT.nachtraege) : 'Nachtrag hinzufügen'}
+              disabled={!lv.auftrag}
+              title={lv.auftrag ? 'Nachtrag hinzufügen' : 'Erst die Vergabe vermerken – Nachträge ändern oder ergänzen den Auftrag'}
               onClick={() => {
                 const nr = Math.max(0, ...lv.nachtraege.map((n) => n.nr), ...[...(s?.nachtraege.keys() ?? [])]) + 1;
                 aendern((l) => ({ ...l, nachtraege: [...l.nachtraege, { nr, titel: `Nachtrag ${nr}`, datum: heuteIso(), status: 'angeboten' }] }));
@@ -220,6 +267,7 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           </div>
         </section>
       )}
+      {druckNt !== null && <NachtragPruefungDruck nr={druckNt} onClose={() => setDruckNt(null)} />}
 
       <section className="ava-abschnitt">
         <h3>Kostenkontrolle {blatt ? `(Blatt „${blatt.blattName.trim()}“)` : ''}</h3>
@@ -282,6 +330,25 @@ export function AuftragAnsicht({ gewerk }: { gewerk: string }) {
           </Feld>
           <Feld label="Rechnungen zahlt (E-Mail)" hinweis={`leer = für das Projekt: ${projekt.ava.zahler || projekt.meta.bauherr.kontakte.find((k) => k.art === 'email')?.wert || 'Bauherr'}`}>
             <TextEingabe wert={angaben.zahler} onChange={(zahler) => angabenSetzen({ zahler })} />
+          </Feld>
+          <Feld label="Kostengruppe (DIN 276)" hinweis={angaben.kostengruppe && !kgAus(angaben.kostengruppe) ? undefined : 'für Positionen ohne eigene Kostengruppe, z. B. 334'}>
+            <TextEingabe
+              wert={angaben.kostengruppe}
+              onChange={(kostengruppe) => angabenSetzen({ kostengruppe: kostengruppe.trim() || undefined })}
+              ungueltig={!!angaben.kostengruppe && !kgAus(angaben.kostengruppe)}
+              liste="ava-kg-gewerk"
+              className={!!angaben.kostengruppe && !kgAus(angaben.kostengruppe) ? 'feld-fehler' : ''}
+            />
+            {!!angaben.kostengruppe && !kgAus(angaben.kostengruppe) && (
+              <span className="feld-meldung">
+                Dreistellige Kostengruppe angeben, z. B. 334
+              </span>
+            )}
+            <datalist id="ava-kg-gewerk">
+              {Object.entries(KOSTENGRUPPEN).map(([kg, name]) => (
+                <option key={kg} value={`${kg} ${name}`} />
+              ))}
+            </datalist>
           </Feld>
         </div>
       </section>

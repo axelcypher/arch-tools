@@ -14,6 +14,7 @@ import { ausUmfangEntfernen, FassungsWahl, formularePunkte, StatusPunkt, umfangZ
 import { nachReihenfolge, passt, STATUS_TEXT } from '../antrag';
 import { useExportDialog } from './ExportDialog';
 import { useHinzufuegenDialog } from './FormularHinzufuegen';
+import { antragsordnerJetzt, useNeuesDokument } from '../neuesDokument';
 import type { MenuePunkt } from '@core/ui/Menue';
 import { zeigeMenue, zeigeMenueAn } from '@core/ui/Menue';
 import { Symbol } from '@core/ui/Symbol';
@@ -471,6 +472,16 @@ export function Seitenleiste({ onProjekte, onSperren }: { onProjekte: () => void
                         Antrag
                       </button>
                     </span>
+                    {ablage && (
+                      <button
+                        className="icon"
+                        title="Neues Dokument aus Vorlage – Word oder Excel aus dem Vorlagenordner, mit den Projektdaten gefüllt"
+                        aria-label="Neues Dokument aus Vorlage …"
+                        onClick={() => useNeuesDokument.getState().oeffnen(ablageAnsicht === 'antrag' ? antragsordnerJetzt() : null)}
+                      >
+                        <Symbol name="plus" />
+                      </button>
+                    )}
                     {ablageAnsicht === 'ordner' && (
                       <button className={`icon${pfadeBearbeiten ? ' active' : ''}`} title="Angezeigte Pfade für dieses Projekt" aria-label="Angezeigte Pfade" onClick={() => setPfadeBearbeiten(!pfadeBearbeiten)}>
                         <Symbol name="zahnrad" />

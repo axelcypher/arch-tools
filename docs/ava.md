@@ -41,7 +41,9 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
 
 ## Bedienung
 
-- **Projektwahl** wie in allen Apps (Projektübersicht aus den Stammordnern, zuletzt geöffnet). Gelesen werden
+- **Projektwahl** wie in allen Apps (Projektübersicht aus den Stammordnern, zuletzt geöffnet). In Arkly öffnet auch ein Doppelklick auf eine
+  LV-Datei (`.aslv`, `.oalv`) im Projektbrowser von ATLAS das LV hier: FABRIO öffnet dazu das Projekt (bei
+  ungespeicherten Änderungen mit Rückfrage) und wechselt zum Gewerk; LV-Dateien außerhalb der Gewerkeordner meldet es. Gelesen werden
   nur die Ordnerliste, die Kostenkontrolle und die Projektdatei; LV-Dateien erst beim Öffnen. „Datei → Aktualisieren“
   liest neu ein – und automatisch, wenn das Fenster wieder in den Vordergrund kommt.
 - **Schließen in Arkly** (Fenster, Tab, Andocken, Herauslösen, Update-Neustart): FABRIO übernimmt vorher die gerade
@@ -61,7 +63,7 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   und die Ansicht als Karten mit Kartenkopf; jede Karte scrollt für sich, Werkzeugleisten stehen fest unter dem
   Kartenkopf. Bautagebuch und Protokolle zeigen links die Liste, rechts den Bericht; der Rechnungseingang Scans,
   Vorschau und Zuordnung als drei Karten (Listen in der Breite ziehbar).
-- **Navigation** (links, Breite ziehbar): Kostenübersicht, Rechnungen, Rechnungseingang; die **Gewerke** aus
+- **Navigation** (links, Breite ziehbar): Kostenübersicht, Kosten nach DIN 276, Rechnungen, Rechnungseingang; die **Gewerke** aus
   Ordnern, Kostenkontrolle und Prüfungen (Zahl der LV-Dateien, wenn es mehr als eine gibt); **Bauleitung**
   (Objektüberwachung nach HOAI Leistungsphase 8); Einstellungen (Strg+,). Die Einträge sind Knöpfe: mit Tab
   erreichbar, Enter öffnet, der aktive Bereich ist für Screenreader markiert.
@@ -72,11 +74,46 @@ Gewerk – in Ordnern, Blattnamen und der Rechnungsliste.
   **Hinweise** (siehe Abrechnung). Ein Klick auf die Zeile (oder Enter) führt zu den Rechnungen des Gewerks, der
   Knopf mit der Kennung öffnet das Gewerk. „Kostenkontrolle öffnen“ im Kopf öffnet die Excel-Datei mit dem
   Standardprogramm.
+- **Kosten nach DIN 276** (`abrechnung/kostengruppen.ts`, `components/Kostengruppen.tsx`): Kostenverfolgung über
+  alle aktuellen LV-Dateien des Projekts (ohne Archiv; das offene LV mit ungespeicherten Änderungen), gegliedert nach
+  Kostengruppen in 1., 2. und 3. Ebene (umschaltbar), netto oder brutto (je LV mit dessen Umsatzsteuer). Spalten:
+  - **Kostenberechnung** – Mittelwert der Bandbreite aus einem in NUMIO festgehaltenen Stand derselben Projektdatei
+    (`kosten.staende`, 1. und 2. Ebene, **ohne Kostenrisiken**, die DIN 276 gesondert ausweist). Vorgeschlagen wird die
+    jüngste Kostenberechnung, sonst die jüngste Kostenschätzung, sonst der jüngste übrige Stand; die Spalte heißt nach
+    der Stufe des gewählten Stands (Kostenvoranschlag bzw. -anschlag mit „(Stand)“). Brutto im Verhältnis
+    brutto/netto des Stands. Ohne Stand entfallen die Vergleichsspalten.
+  - **Voranschlag** (Kostenvoranschlag) – Kostenansatz der Positionen, die in die Summe zählen (ohne Bedarfs- und
+    Wahlpositionen, ohne Nachtragspositionen).
+  - **Anschlag** (Kostenanschlag) – Auftragswert des beauftragten Bieters nach Nachlass, dazu beauftragte Nachträge
+    wie auf dem Tab „Auftrag & Nachträge“: ohne Nachlass, ein von Hand eingetragener Nachtragsbetrag geht der Summe seiner
+    Positionen vor (ein Nachtrag nur mit Betrag zählt zur Kostengruppe des Gewerks). Ob der Nachlass auch für Nachtragspreise gilt,
+    regelt der Vertrag; die App rechnet einheitlich ohne. Ist eine verhandelte
+    Auftragssumme vermerkt, werden die Positionen des Hauptauftrags im Verhältnis zur gerechneten Summe angepasst.
+  - **Abgerechnet** – Aufmaß bis zur Schlussrechnung, sonst bis zum letzten Abrechnungsstand, zu denselben Preisen
+    wie der Anschlag (Nachlass bzw. verhandelte Summe).
+  - **Prognose** – je Position der Auftragswert (solange das LV nicht vergeben ist der Kostenansatz), mindestens aber
+    das Abgerechnete (Mehrmengen); abgerechnete Bedarfs- und Wahlpositionen zählen mit ihrem Auftragswert, eine
+    Grundposition, deren Wahlposition abgerechnet ist, entfällt; mit Schlussrechnung das Abgerechnete (Nachträge nur mit
+    Betrag bleiben mit ihrem Betrag stehen, sie haben keine Aufmaßzeilen). **Gruppen
+    ohne LV** (noch nicht ausgeschrieben, z. B. KG 700) werden aus dem Stand fortgeschrieben: Sie tragen den
+    Vergleichswert als Prognose, die Marke „kein LV“ und keine Abweichung – sonst erschienen sie als Einsparung.
+    Ebenso in der 2. Ebene: Gibt es zu KG 440 ein LV, zu KG 410 nicht, geht KG 410 mit dem Stand in die Prognose der
+    KG 400 ein. Hält der Stand eine Gruppe nur in der 1. Ebene fest, lässt sich das nicht trennen; die Abweichung
+    erhält dann ein Sternchen mit Hinweis.
+  - **Abweichung** – Prognose minus Vergleichswert in Euro und Prozent; die Summe im Fuß vergleicht die ganze
+    Prognose (mit den fortgeschriebenen Gruppen) mit dem ganzen Stand.
+
+  Die Kostengruppe kommt von der Position, sonst vom Gewerk (Feld „Kostengruppe (DIN 276)“ auf dem Tab „Auftrag & Nachträge“, mit
+  Vorschlagsliste und Fehlermeldung bei ungültiger Angabe); gelesen werden die ersten drei Ziffern („345
+  Innenwandbekleidungen“, „330.1“). Positionen ohne Kostengruppe stehen in einer eigenen Zeile, darüber ein Hinweis,
+  wo sie einzutragen ist; gibt es zugleich fortgeschriebene Gruppen, heißt die Abweichung im Fuß „unsicher“ (die
+  Positionen könnten zu einer solchen Gruppe gehören und doppelt zählen). Der Fuß nennt außerdem die LV ohne vermerkten Auftrag. Die Namen der Kostengruppen teilen
+  sich FABRIO und NUMIO (`packages/core/src/din276.ts`).
 
 ### Gewerk
 
 Eine Karte je Tab: im Kartenkopf Kennung und Bezeichnung, darunter die Tabs mit Auftragnehmer und Ordner, darunter
-die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote und Auftrag rechts im Kartenkopf der
+die Werkzeugleiste des Tabs. Auf den Tabs Leistungsverzeichnis, Angebote, Auftrag und Aufmaß rechts im Kartenkopf der
 **LV-Kopf**: die LV-Dateien des Gewerks (aktuelle zuerst, Archiv gekennzeichnet; Format im Tooltip),
 ein Menü „LV ▾“ (neues leeres LV, neues LV aus einer GAEB-Datei X81–X86; bei offenem LV dahinter die Befehle für
 das ganze LV: LV-Eigenschaften, Neu nummerieren, Als PDF / Drucken, GAEB-Export – ein Menü für alles zum LV, auch wenn
@@ -85,11 +122,23 @@ ohne offenes LV nur die zwei Punkte zum Anlegen darin stehen). „Speichern“ s
 Namen „Speichern – ungespeicherte Änderungen“; ohne offenes LV gesperrt – alles andere speichert FABRIO beim Verlassen
 des Felds). Beim Betreten öffnet sich das aktuellste LV. Wer mit ungespeicherten Änderungen das Gewerk
 oder Projekt wechselt, wird gefragt. Die Tabs lassen sich mit ←/→ wechseln; bei schmalem Fenster tragen sie
-kurze Namen (LV, Angebote, Auftrag, Rechnungen, Dateien).
+kurze Namen (LV, Angebote, Auftrag, Aufmaß, Rechnungen, Dateien).
 
-Was eine LV-Datei (.aslv) nicht aufnehmen kann – Nachträge, Auftragsdatum, Bieter gewertet/ausgeschlossen,
+Was eine LV-Datei (.aslv) nicht aufnehmen kann – Auftragsdatum, Bieter gewertet/ausgeschlossen,
 Angebotsdatum, Preisanteile, Grund-, Wahl- und Zulagepositionen –, ist bei einer .aslv gesperrt und mit dem
 Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.oalv) möglich“ gekennzeichnet.
+Nachträge (Nummer, Bezeichnung, Datum, Status, Betrag) einer .aslv stehen in der Projektdatei (`ava.nachtraege`)
+und kommen beim Öffnen wieder ins LV; ihre Positionen stehen in der LV-Datei.
+
+**Zwischenspeicher nach Absturz:** Hat ein LV ungespeicherte Änderungen, sichert FABRIO drei Sekunden nach der
+letzten Änderung den Stand im Speicher des Programms auf diesem Rechner (IndexedDB, je LV-Datei ein Eintrag; nicht in
+der Konfiguration, nicht im gemeinsamen Ordner, nicht im Projekt, `zwischenspeicher.ts`). Lässt er sich nicht
+schreiben (z. B. Speicher voll), wird ein älterer Stand derselben Datei gelöscht statt später veraltet angeboten. Öffnet man die Datei
+wieder und der Zwischenstand weicht von ihr ab, steht über dem LV „Ungespeicherte Änderungen vom … gefunden“ mit
+„Wiederherstellen“ (ungespeichert, Rückgängig führt zum Stand der Datei; wurde die Datei inzwischen anders
+gespeichert, sagt der Hinweis das) und „Verwerfen“ (mit Rückfrage). Speichern, Zurücknehmen bis zum Stand der Datei
+sowie Schließen, Wechseln des LV oder des Projekts ohne Speichern löschen den Zwischenstand. Wird das Fenster ohne
+Speichern geschlossen, bietet FABRIO ihn beim nächsten Öffnen noch einmal an.
 
 **Leistungsverzeichnis**
 
@@ -126,6 +175,26 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue
   Position, Strg+X/C/V ausschneiden, kopieren, einfügen. Die Summen stehen fest
   im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
+- **Mehrfachauswahl:** Strg+Klick nimmt eine Zeile dazu bzw. weg, Umschalt+Klick und Umschalt+↑/↓ wählen den Bereich
+  vom zuletzt einzeln gewählten Element aus, Strg+A alle sichtbaren Zeilen, Esc nur die zuletzt angeklickte.
+  Ausschneiden, Kopieren, Einfügen (die Ablage hält dann mehrere Elemente, eingefügt in LV-Reihenfolge hinter der
+  gewählten Zeile), Duplizieren (jede Kopie hinter ihr Original) und Entfernen (nach Rückfrage) wirken auf alle; ein
+  gewählter Abschnitt nimmt seinen Inhalt mit. Die Karte „Eigenschaften“ zeigt dann die Anzahl sowie Kostengruppe und
+  Art der Position für alle gewählten Positionen (verschiedene Werte bleiben leer). Nach oben/unten und Ein-/Ausrücken
+  gelten nur für ein Element; mehrere werden gezogen.
+- **Ziehen & Ablegen:** Zeilen (bzw. die Mehrfachauswahl) lassen sich mit der Maus verschieben – auf eine Position
+  obere Hälfte davor, untere dahinter, auf einen Abschnitt oberes Drittel davor, sonst ans Ende hinein (Linie bzw.
+  gestrichelter Rahmen zeigt das Ziel). Ziele, die die Gliederung verletzen (Position hinter einem Abschnitt derselben
+  Ebene, mehr Abschnittsebenen als die OZ-Maske, in sich selbst), nehmen nichts an. Aus einem Feld heraus wird Text
+  markiert, nicht gezogen. Die OZ werden wie beim Verschieben nachgeführt, wenn eingeschaltet.
+- **Suchen & Ersetzen** („Mehr“ › „Suchen & Ersetzen …“, Strg+H in der Tabelle; Strg+F springt in die Suche der
+  Leiste): in Kurz- und Langtexten des ganzen LV, mit Groß-/Kleinschreibung und „Nur ganze Wörter“. Die Treffer stehen
+  je Element mit Ausschnitt und Anzahl; „Zeigen“ wählt das Element, „Ersetzen“ ersetzt nur dort, „Alle ersetzen“
+  überall – ein Schritt im Verlauf. Ersetzt wird je Formatlauf, die Formatierung bleibt; eine Fundstelle, die über eine
+  Formatgrenze reicht (z. B. halb fett), wird genannt und bleibt stehen.
+- **LV prüfen** („Mehr“ › „LV prüfen …“): listet Positionen ohne Kurztext, Menge oder Einheit (hervorgehoben – ohne
+  sie können Bieter nicht sinnvoll anbieten) sowie ohne Langtext, Kostengruppe oder Preis im Kostenansatz und leere
+  Abschnitte; „Zeigen“ wählt das Element.
 - **Ordnungszahlen** (Menü „OZ ▾“ in der Werkzeugleiste, auch im Kontextmenü): **OZ automatisch nachführen**
   (persönliche Einstellung je Arbeitsplatz, Vorgabe an) – ist das LV fortlaufend nach der OZ-Maske nummeriert, bleibt
   es das: Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden alle OZ neu vergeben.
@@ -216,6 +285,21 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   bleiben unberührt. „Als PDF speichern …“ schlägt `<LV-Datei> <Art>[ <Bieter>].pdf` im Ordner des LV vor,
   „Öffnen und drucken“ öffnet das PDF im PDF-Programm.
 
+  **Vorbemerkungen** (alle Hinweise vor dem ersten Abschnitt bzw. der ersten Position) stehen auf eigenen Seiten ohne Spaltenköpfe; das eigentliche LV
+  beginnt danach auf einer neuen Seite (nicht, wenn das LV nur aus Vorbemerkungen besteht). Zwei **Stile**, im
+  Dialog wählbar, Vorgabe in den Einstellungen: **Klassisch** (wie oben) und **Modern** – großes Projektkürzel und
+  Logo oben, gesperrter Titel in Versalien (Leistungsverzeichnis, Auftrags-Leistungsverzeichnis mit den Preisen des
+  beauftragten Bieters, Kurztext-Leistungsverzeichnis, Angebotsblankett), auf den LV-Seiten Spaltenköpfe zwischen zwei
+  Linien, auf den Seiten der Vorbemerkungen die Zeile „Vorbemerkungen“; im Langtext-LV Menge und Einheit fett unter
+  dem Text mit Einheitspreis und Gesamtbetrag rechts, jeder Titel der obersten Ebene auf einer neuen Seite, Summen
+  zwischen zwei Linien („Summe 01“), Fußzeile „Seite x / y“ (auf dem Deckblatt mit dem Datum des LV). Das Deckblatt
+  im Stil „Modern“ nennt Projekt, Bauherr, ein optionales **Bild** (z. B. Foto des Gebäudes; im Dialog je Projekt
+  gewählt und auf dem Rechner gemerkt, nicht in der LV-Datei), Gewerk, LV-Nummer, Unternehmen (Bieter), Planung
+  (Büro), Termine und Ausführungsbeginn / -ende; die Summen stehen dann in der Zusammenstellung. Kopf, Deckblatt mit
+  seinen Überschriften und Seitenzahl sind in Poppins gesetzt (SIL Open Font License, `apps/ava/src/lv/schriften/OFL.txt`, eingebettet nur im
+  Stil „Modern“), der Text des LV in Helvetica. Zwischen Positionen, Absätzen eines Langtexts, Abschnitten und Summen
+  liegen in beiden Stilen deutliche Abstände (im Stil „Modern“ etwas größere).
+
 **Angebote & Preisspiegel**
 
 - Bieter: Name, Angebotsdatum, Nachlass in %, gewertet (ausgeschlossene zählen weder im Preisspiegel noch in der
@@ -223,7 +307,7 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   (vom Planer bepreistes LV) steht als erste Zeile, ohne Nachlass.
 - **Unvollständige Angebote** (fehlende Preise) sind mit „unvollständig (n fehlende Preise)“ gekennzeichnet und
   stehen in der Rangfolge hinter den vollständigen – auch im Druck und in der Vergabe, die vorher nachfragt
-  (Ausschluss prüfen, § 16a VOB/A). Fehlende Bieterpreise werden nicht aus dem Kostenansatz aufgefüllt.
+  (Ausschluss prüfen, § 16a Abs. 2 VOB/A). Fehlende Bieterpreise werden nicht aus dem Kostenansatz aufgefüllt.
 - **Preise erfassen:** Bieter oben im Kopf wählen; die Einheitspreise in LV-Reihenfolge, Enter springt zur
   nächsten Position; Abweichung zum Kostenansatz, über 30 % hervorgehoben.
 - **Angebot aus GAEB (X84)** übernimmt die Einheitspreise einer Angebotsdatei als neuen Bieter – Zuordnung über
@@ -235,20 +319,101 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Vergleich, Mittelwert; günstigster grün, teuerster rot, auffällige (± 30 % vom Mittel bei mindestens drei
   Preisen) umrandet – mit Legende über der Tabelle –, Filter „nur auffällige“; Abschnittssummen, Summe, Nachlass,
   USt, brutto. Druck A4 quer mit Rangfolge („Preisspiegel drucken …“, Hauptknopf rechts in der Leiste; „Angebot
-  aus GAEB (X84) …“ steht in „Mehr“). Ohne Bieter erklärt ein Hinweis, wie Angebote hineinkommen.
+  aus GAEB (X84) …“ steht in „Mehr“). Ohne Bieter erklärt ein Hinweis, wie Angebote hineinkommen. „nur Abschnitte“
+  zeigt und druckt einen kurzen Preisspiegel mit den Summen der Abschnitte.
+- **Vergabe** (dritte Ansicht, `lv/vergabe.ts`, `components/lv/Vergabe.tsx`):
+  - **Öffnungstermin:** Ablauf der Angebotsfrist (aus den LV-Eigenschaften), Ort (leer = Ort der Angebotsabgabe),
+    Verhandlungsleitung, Schriftführung, Anwesende und die Feststellung nach § 14a Abs. 3 VOB/A („Verschluss
+    unversehrt, elektronische Angebote verschlüsselt“).
+  - **Angebote und rechnerische Prüfung:** je Bieter Eingang (Zugang beim Auftraggeber: Datum, Uhrzeit), Endbetrag
+    laut Angebot (brutto, vor Nachlass – so, wie er verlesen wird) und Zahl der Nebenangebote; daneben der geprüfte
+    Betrag (Einheitspreis × Menge aus den erfassten Preisen, brutto vor Nachlass), die Differenz, der Betrag nach
+    Nachlass (nur Nachlässe ohne Bedingungen, kein Skonto), der Rang verlesen (Endbeträge nach Nachlass) und der Rang
+    nach Prüfung. Verspätete Angebote bekommen keinen Rang. Kurze Marken unter der Zeile, der volle Satz daneben:
+    „verspätet“ (nach VOB/A nicht zu öffnen und auszuschließen, § 14a Abs. 2, § 16 Abs. 1 Nr. 1, außer § 14a Abs. 6;
+    ohne Uhrzeit in Eingang oder Frist wird nach Tagen verglichen), „unvollständig“ (§ 16a Abs. 2, außer unwesentliche
+    Positionen ohne Einfluss auf Wettbewerb und Rangfolge), „Endbetrag weicht ab“ (Positionen prüfen; bei
+    Gesamtbetrag ≠ Menge × Einheitspreis gilt der Einheitspreis, § 16c Abs. 2 Nr. 1; bis 5 Cent gilt als Rundung)
+    und „Angaben prüfen“ (die Angaben wurden für einen anderen Bieternamen erfasst, etwa nach Löschen eines Bieters).
+    Die Hinweise nennen die VOB/A; für private Auftraggeber gilt sie nur, wenn sie vereinbart ist.
+  - **Angaben zum Bieter:** Anschrift, E-Mail, Telefon, Bemerkung für die Niederschrift.
+  - **Vergabevorschlag:** vorgeschlagen wird das günstigste vollständige, rechtzeitig eingegangene Angebot (änderbar;
+    ein gespeicherter Vorschlag für ein Angebot ohne Rang fällt auf die Vorgabe zurück), mit Datum und Begründung.
+    „Begründung vorschlagen“ setzt eine Vorlage ein, die nur die rechnerische Prüfung als erledigt nennt und Lücken
+    für Eignung (Fachkunde, Leistungsfähigkeit, Zuverlässigkeit), technische und wirtschaftliche Prüfung,
+    Angemessenheit und Zuschlagskriterien lässt. „Vergabe an … vermerken“ trägt den Bieter wie auf dem Tab „Auftrag &
+    Nachträge“ ein (bei verspätetem, unvollständigem oder nicht gewertetem Angebot nach Rückfrage).
+  - **Drucken** (A4 hoch): „Vergabevorschlag drucken …“ mit rechnerischer Prüfung, Vergleich zum Kostenansatz,
+    Begründung und Unterschriften; „Niederschrift über die Öffnung drucken …“ (in „Mehr“) mit den Angaben des
+    Termins, je rechtzeitigem Angebot Eingang, Endbetrag, Nachlass, Nebenangebote und Bemerkung, auf Wunsch („mit
+    Ergebnis der Prüfung“) den Endsummen nach rechnerischer Prüfung (§ 16c Abs. 3 VOB/A), und einem eigenen Abschnitt
+    für verspätete Angebote (Eingang, Bemerkung; § 14a Abs. 5). Den Auftrag erteilt der Auftraggeber; die Vordrucke
+    öffentlicher Auftraggeber ersetzt das nicht.
+
+  Gespeichert wird in der Projektdatei (`ava.vergaben`), nicht in der LV-Datei – so bleibt die `.aslv` für das
+  Originalprogramm unverändert, und die Angaben gelten für beide Formate. Die Bieter werden über ihre Nummer im LV
+  zugeordnet.
 
 **Auftrag & Nachträge**
 
-- Vergabe an einen Bieter vermerken (Spalte „Vergabe“ in der Rangfolge; den Auftrag erteilt der Bauherr), Auftragsdatum, Auftragssumme netto (leer = Angebot nach
+- Vergabe an einen Bieter vermerken (Spalte „Vergabe“ in der Rangfolge; den Auftrag erteilt der Auftraggeber), Auftragsdatum, Auftragssumme netto (leer = Angebot nach
   Nachlass), brutto. **„In die Kostenkontrolle übernehmen …“** trägt den Auftrag als neue Zeile in den
   Kostenanschlag des Gewerkblatts ein (und den Auftragnehmer, falls er fehlt) – nach einer Rückfrage, die sagt,
   wo.
 - Nachträge mit Nummer, Bezeichnung, Datum, Status (angeboten, beauftragt, abgelehnt) und Betrag (leer = Summe
   der Positionen mit dieser Nachtragsnummer); beauftragte lassen sich ebenso in den Kostenanschlag übernehmen.
+  Einen Nachtrag gibt es erst nach der Vergabe. **„+ Position“** legt eine Position des Nachtrags im LV an – im
+  Abschnitt „Nachtrag n: Bezeichnung“ am Ende des LV (wird angelegt; ohne Abschnitte am Ende) – und zeigt sie dort.
+  **„Prüfen“** klappt die Nachtragsprüfung auf: je Position Menge, Einheitspreis und Gesamtbetrag laut Angebot des
+  Auftragnehmers gegen den geprüften Preis, mit Differenz und Summen netto und brutto (ein vertraglich vereinbarter Nachlass ist nicht abgezogen). Beide Preise
+  lassen sich dort erfassen; der geprüfte ist der Kostenansatz der Nachtragsposition (im LV „EP geprüft
+  (Nachtrag)“), der angebotene ist mit der Beauftragung festgeschrieben. **„Prüfung drucken …“** gibt die Prüfung auf
+  A4 hoch aus, mit Unterschriften „Der Höhe nach geprüft (Planung)“ und „Anerkannt (Auftraggeber)“; die Prüfung dem Grunde nach
+  (Anordnung, Anspruchsgrundlage nach § 2 Abs. 5, 6, 8 VOB/B bzw. §§ 650b, 650c BGB) ist nicht Gegenstand des Blatts.
+- **Auftrags-LV festgeschrieben:** Mit der Vergabe gelten die Positionen des Auftrags und beauftragter Nachträge als
+  Vertrag. Ordnungszahl, Kurz- und Langtext, LV-Menge (Vordersatz), Einheit, Art, Nachtragsnummer und der Preis des Auftragnehmers
+  dieser Positionen sowie sein Nachlass lassen sich nicht mehr ändern, die Positionen nicht entfernen; neue Positionen
+  nur mit Nachtragsnummer (`lv/vertrag.ts`, geprüft bei jeder Änderung im Store). Die Felder zeigen die Angaben nur an,
+  über dem LV steht ein Hinweis. Frei bleiben Kostenansatz, Kostengruppe, angebotene Nachträge und alles außerhalb
+  der Positionen. Für die Korrektur eines Fehlers hebt „Für Korrektur freigeben …“ (nach Rückfrage) die
+  Festschreibung bis zum nächsten Öffnen des LV auf; die Vergabe zu ändern oder aufzuheben und eine Beauftragung
+  zurückzunehmen fragt ebenfalls nach. Abweichende Mengen sind kein Nachtrag: Abgerechnet wird nach Aufmaß, die
+  LV-Menge bleibt der Vordersatz (§ 2 Abs. 3 VOB/B); „Neu nummerieren“ und „Ermittelte Mengen ins LV übernehmen“
+  sind nach der Vergabe gesperrt.
 - Stand der Kostenkontrolle für das Gewerk (Aufträge A1 …, Kostenanschlag) mit Hinweis, wenn er von der
   Auftragssumme im LV abweicht.
 - Auftragnehmer & Zahlung: Firma, Ansprechpartner, E-Mail, Telefon, und wer die Rechnungen zahlt (für die
   Mailentwürfe; leer = Vorgabe des Projekts, sonst der Bauherr). Dokumente im Auftragsordner mit Knopf „Öffnen“.
+
+**Aufmaß & Abrechnung** (`abrechnung/aufmass.ts`, `components/abrechnung/Aufmass.tsx`): Mengenermittlung und Aufmaß
+je LV. In der Leiste der **Stand** – „Mengenermittlung fürs LV“ (vor der Vergabe) oder ein Abrechnungsstand
+(„+ Abrechnungsstand“ legt die nächste Abschlagsrechnung an; Datum daneben, Umbenennen, „Schlussrechnung“ – nur an
+einem Stand – und Löschen im Menü „Mehr“). Links alle Positionen mit Abschnitten als Gruppenzeilen: LV-Menge, bisher (Stände davor), dieser Stand,
+gesamt (kumuliert), Abweichung zur LV-Menge, Einheitspreis des Auftragnehmers (ohne Auftrag der Kostenansatz, mit
+Hinweis) und Betrag gesamt; in der Mengenermittlung LV-Menge, ermittelt und Abweichung. Rechts die **Aufmaßzeilen**
+der gewählten Position im gewählten Stand: Ort/Bauteil und Rechenansatz („2 × 3,50 × 2,75“, „(4,20 + 3,10) * 2“,
+Abzüge mit Minus), Ergebnis auf drei Stellen, Summe; frühere Stände als Summe darüber. Eine Zeile mit Ansatz wird erst
+nach Rückfrage gelöscht (in der Projektdatei gibt es kein Rückgängig). Im Fuß bisher, dieser Stand und gesamt (netto
+ohne Nachlass) sowie Marken für Abweichungen über 10 % (§ 2 Abs. 3 VOB/B, sofern vereinbart: bei einer Mehrmenge über
+110 % ein neuer Einheitspreis für die darüber hinausgehende Menge, bei einer Mindermenge über 10 % eine Erhöhung des
+Einheitspreises auf Verlangen; Mehrmengen in jedem Stand, Mindermengen erst in der Schlussrechnung und nur bei
+Positionen, die in die Summe zählen – nicht bei Pauschalen und nicht bei einer Grundposition, deren Wahlposition
+abgerechnet wird), Positionen ohne Preis, gemessene Bedarfs- und Wahlpositionen (nur abrechnen, wenn angeordnet bzw.
+gewählt), Pauschalen zum Prüfen und Zeilen ohne Position. Pauschalen werden nach Leistungsstand anteilig zur LV-Menge
+abgerechnet (0,4 psch = 40 % des Pauschalpreises), höchstens mit der Pauschale (§ 2 Abs. 7 VOB/B); mehr aufgemessen
+heißt „über Pauschale“ (nur mit Nachtrag), in der Schlussrechnung nicht voll abgerechnet „Pauschale offen“ (Teilleistung
+entfallen? § 8 Abs. 1, § 2 Abs. 4 VOB/B). Stundenlohnpositionen sind gekennzeichnet – sie werden nach Stundenzetteln
+abgerechnet (§ 15 VOB/B). „Ermittelte Mengen ins LV
+übernehmen …“ trägt das Ergebnis der Mengenermittlung als LV-Menge ein (ein Schritt im Verlauf), solange das LV nicht
+verschickt ist (dieselben Gründe wie bei festen OZ: Bieter, Angebote, Auftrag, Nachträge). Gespeichert wird in der Projektdatei (Abschnitt `ava`, `aufmasse`), nicht in
+der LV-Datei – die bleibt für das Originalprogramm unverändert; die Zeilen hängen an der vollen OZ. Passt eine OZ zu
+keiner Position mehr (etwa nach „Neu nummerieren“ vor der Vergabe), stehen die Zeilen ohne gewählte Position rechts
+und lassen sich mit der richtigen OZ wieder zuordnen. Das Aufmaß hängt am Pfad der LV-Datei: Wird sie umbenannt oder
+verschoben, meldet der Tab das Aufmaß der verschwundenen Datei und bietet „Diesem LV zuordnen“ an (solange das offene LV
+noch keins hat). In der Rechnungsprüfung schlägt FABRIO die kumulierte Summe des passenden Abrechnungsstands als
+Netto-Freigabesumme vor (Abschlagsrechnung Nr. n → Stand n, Schlussrechnung → der als Schlussrechnung gekennzeichnete,
+sonst der letzte), mit dem Nachlass aus dem Angebot („Übernehmen“) und mit dem, was darin steckt oder fehlt: Bedarfs-
+und Wahlpositionen, Positionen ohne Preis, Abweichungen über 10 %, Pauschalen, fehlendes Kennzeichen „Schlussrechnung“.
 
 **Rechnungen** und **Dateien & Korrespondenz:** siehe unten bzw. alle Dateien des Gewerks (Auftrag,
 Rechnungen, LV-Dateien, Mails mit Vorschau, weitere; feste Spalten Datei, Unterordner, Größe, geändert; Archiv
@@ -447,7 +612,7 @@ Seite **FABRIO** im zentralen Einstellungsdialog („Datei → Einstellungen …
 ausprobieren, Rechnungsarten, Nummer und Deckblatt), Prüfung (Vorgaben für USt, Umlage, Einbehalt der Abschläge,
 Sicherheit für Mängelansprüche bei Schlussrechnungen, Nachlass, Skonto), Deckblatt der Rechnungsprüfung (Briefbogen,
 Büro – auch für die LV-PDF –, Unterschrift, Schlusstext, Fußzeile), Scanordner (Pfad, Endungen), Mailvorlagen,
-Leistungsverzeichnisse (Format neuer LV-Dateien; der Dateiname als Verweis), LV als PDF (Logo als PNG/JPG, Logo in der
+Leistungsverzeichnisse (Format neuer LV-Dateien; der Dateiname als Verweis), LV als PDF (Stil, Logo als PNG/JPG, Logo in der
 Kopfzeile, Fußzeile links, Felder für den Bieter, Erklärung des Bieters; ein fehlendes oder unbrauchbares Logo meldet
 der Dialog, das PDF entsteht dann ohne) und Vorgabe („Alles auf die Vorgabe …“ nach Rückfrage). Gespeichert wie bisher im
 gemeinsamen Konfigurationsordner (`ava.json`), also für das ganze Büro – erst mit „Übernehmen“; Esc, „Abbrechen“
@@ -485,11 +650,11 @@ geändert haben. Neue Elemente bekommen den Aufbau des Originals, eine neue ID, 
 Kennung wie „APNSBVTNVFOUTUCD“; geänderte Elemente ein neues ChangeDate. Komprimiert wird mit zlib (fflate).
 Gesamtbeträge werden wie in der App gerechnet (kaufmännisch auf Cent, Brutto = Netto + USt je auf Cent).
 
-**Was eine LV-Datei nicht aufnimmt** (`ASLV_NICHT_GESPEICHERT` in `format/aslv.ts`): Nachträge (Titel, Status,
-Betrag), Auftragsdatum und -bemerkung, Status „ausgeschlossen“, Angebotsdatum, Anschrift, Skonto, Bemerkung und
+**Was eine LV-Datei nicht aufnimmt** (`ASLV_NICHT_GESPEICHERT` in `format/aslv.ts`): Auftragsdatum und -bemerkung, Status „ausgeschlossen“, Angebotsdatum, Anschrift, Skonto, Bemerkung und
 Kontakt der Bieter, geänderte Preisanteile, Grund-, Wahl- und Zulagepositionen. Für diese Angaben ist im Format kein
 bekanntes Feld vorhanden; beim Speichern als `.aslv` gehen sie verloren (`aslvVerluste` meldet, welche geändert
 sind). Die Oberfläche sperrt bzw. kennzeichnet sie bei LV-Dateien; voll speicherbar sind sie im eigenen Format.
+Nachträge (Titel, Status, Datum, Betrag) speichert FABRIO bei einer LV-Datei in der Projektdatei (`ava.nachtraege`).
 
 ### Projektdatei des Originalprogramms (`.asproj`)
 
@@ -505,13 +670,23 @@ der App (`lv/modell.ts`): Kopf, OZ-Maske, Preisanteile, Bieter (Nachlass, Skonto
 formatierten Texten, Positionsarten, Preisen je Bieter, Nachtragsnummern, Einbehalte, Auftrag, Nachträge.
 Unbekannte Felder späterer Versionen bleiben beim Speichern erhalten.
 
+### Excel-Export (`.xlsx`)
+
+„LV ▾ → Excel-Export …“ (auch „Datei → Exportieren → Excel …“) schreibt eine neue Mappe (`format/excel.ts`, `format/xlsxSchreiben.ts`): Blatt „LV“ mit OZ,
+Kurztext, wahlweise Langtext, Menge, Einheit, Einheitspreis, Gesamtbetrag und Art (Bedarfs-, Wahl-, Grundposition,
+Zulage, Nachtrag, Stundenlohn) mit den Preisen eines Bieters bzw. des Kostenansatzes, darunter Summe, Nachlass, netto,
+Umsatzsteuer, brutto; wahlweise Blatt „Preisspiegel“ mit Einheitspreis und Gesamtbetrag aller gewerteten Bieter und
+des Kostenansatzes je Position und Abschnitt sowie den Summen. Gesamtbeträge der Positionen stehen als Formel
+`ROUND(Menge*EP,2)` (im deutschen Excel `RUNDEN(Menge*EP;2)`) mit dem gerechneten Wert (Pauschalen und abweichende Bietermengen als Wert), Summen als Werte wie in
+FABRIO gerechnet. Kopfzeile fest, A4 auf Seitenbreite, Fußzeile mit Blattname und Seitenzahl.
+
 ### GAEB DA XML 3.3
 
 Export X81, X83 (ohne Preise), X84, X86 (mit den Preisen eines Bieters bzw. des Auftragnehmers); Import aller
 Phasen als neues LV, X84 als Angebot eines Bieters (`format/gaeb.ts`). Abschnitte (`BoQCtgy`), Positionen (`Item`:
 `Qty`, `QU`, `UP`, `IT`, `Provis` für Bedarfspositionen, `ALNGroupNo`/`ALNSerNo` für Grund- und Wahlpositionen,
 `HourIt`, `LumpSumItem`), Hinweise (`Remark`), Texte als `<p>/<span>` mit Auszeichnung, OZ-Maske (`BoQBkdn`),
-Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
+Nachlass (`DiscountPcnt`). GAEB 90 (D8x) siehe unten, GAEB 2000 (P8x) wird nicht gelesen.
 
 - **Export nach dem Schema:** Hinweise stehen nur in Positionslisten (`Itemlist`). Vorbemerkungen vor einer
   Gliederung mit Abschnitten kommen in einen eigenen Abschnitt „0 Vorbemerkungen“, der Langtext eines Abschnitts als
@@ -529,13 +704,52 @@ Nachlass (`DiscountPcnt`). GAEB 90/2000 (D8x/P8x) wird nicht gelesen.
   Bieters erneut eingelesen, lässt sich der vorhandene Bieter ersetzen (`gleicherBieter`); dabei verlieren
   Positionen ohne Preis in der neuen Datei ihren alten Preis.
 - **Rangfolge:** Unvollständige Angebote (fehlende Preise) stehen hinter den vollständigen und sind
-  gekennzeichnet (§ 16a VOB/A prüfen); ihre Summe ist nicht vergleichbar.
+  gekennzeichnet (§ 16a Abs. 2 VOB/A prüfen); ihre Summe ist nicht vergleichbar.
+
+### GAEB 90 (D81–D86)
+
+Für Programme ohne GAEB DA XML: Im GAEB-Export „Format → GAEB 90“, eingelesen wird es am Inhalt erkannt wie DA XML
+(neues LV, D84 als Angebot; `format/gaeb90.ts`). Sätze zu 80 Zeichen, Satzart in Spalte 1–2, Satznummer in 75–80,
+Zeichensatz IBM 850, Zeilenende CR LF. Geschrieben werden 00 (Datenart in 11–12, „L“, OZ-Maske in 63–71, Ausgabejahr
+„90“ in 72–73), 01 Datum, 02 Projekt, 03 Auftraggeber, 08 Währung, 11/12/31 LV-Gruppen, 20/26 Hinweise, 21
+Position (OZ 3–11, Positionsart 12–13: N/G/A und N/E, Menge mit 3 Nachkommastellen ohne Komma in 24–34, Einheit
+35–38), 23 Einheitspreis (13–22 mit 2 Stellen, Zehntelcent in 23) und Gesamtbetrag (25–36), 25 Kurztext, 26
+Langtext (55 Zeichen je Zeile), 32 Summe der Gruppe, 99 Abschluss. Die OZ steht ohne Punkte nach der Maske (z. B.
+`1122PPPP0`); höchstens 9 Stellen, nur Ziffern – sonst sperrt der Dialog den Export mit Grund (`gaeb90Pruefen`).
+Texte ohne Formatierung, Listen als „- “ bzw. „1. “. Lesen nimmt Zahlen auch aus verschobenen Spalten und Dateien
+ohne Füllzeichen; Unterbeschreibungen (Satz 24) werden gemeldet, nicht übernommen. **Nach der Feldbeschreibung
+gebaut, nicht gegen eine Musterdatei geprüft.**
+
+### GAEB X31 und X89 (Aufmaß, Rechnung)
+
+Im Aufmaß unter „Mehr“: „Als GAEB X31 exportieren …“ schreibt die Aufmaßzeilen des gewählten Stands als
+Mengenermittlung (`format/gaebAufmass.ts`): `QtyDeterm` mit `DP` 31 und `MethodDescription` „REB23003-2009“,
+darin das LV mit den gemessenen Positionen (`Item` mit `Qty` = Summe des Stands) und je Aufmaßzeile ein
+`QDetermItem` mit Zeilen `QTakeoff/@Row` im Aufbau der REB-VB 23.003 (Kennzeichen Spalte 13, Erläuterung 14–22,
+Formel 91 in 30–31 mit dem Ansatz in 32–69, Blattnummer, Zeile, Index in 70–75; längerer Ort als Kommentarzeile „*“
+davor, Ansätze über 38 Zeichen als Ergebnis mit dem Ansatz im Kommentar). Die erste Zeile ist der Kommentar „Aufmaß
+am TT MM JJJJ …“ (ohne Datum nur „Aufmaß …“). Zeilen nur mit Text (Überschriften wie „EG“) stehen als Kommentarzeile.
+
+„GAEB-Aufmaß oder -Rechnung einlesen (X31, X89) …“ legt einen neuen Abrechnungsstand an (vor der Vergabe wahlweise
+die Mengenermittlung) und übernimmt die Zeilen über die OZ; Kommentarzeilen werden zum Ort der folgenden Zeile derselben Gruppe
+(`QDetermItem`), allein stehende zu einer Textzeile; die erste Kommentarzeile der Datei gilt als Kopf, wenn sie mit
+„Aufmaß“ beginnt. Positionen, deren OZ im LV nicht vorkommt (etwa Positionen ohne Abschnitt), meldet die Meldung danach.
+Zwischen- und Positionssummen (Z, P) übergangen, Hilfswerte (H) und andere REB-Formeln als 91 gemeldet. Eine
+Rechnung (X89) ohne Aufmaßzeilen bringt ihre Mengen als je eine Zeile; vorher fragt FABRIO, ob sie kumuliert sind
+(dann zählt nur der Zuwachs gegenüber den Ständen davor). Die Meldung danach stellt den Rechnungsbetrag laut Datei
+der Summe nach Aufmaß mit den Preisen des Auftrags gegenüber. X89 gibt es nur zum Lesen, weil FABRIO keine
+Rechnungen ausstellt. **Ohne Schema und Musterdatei gebaut** (Elementnamen nach Fachdokumentation und REB-Buch);
+gekürzte Zeilen anderer Programme („ 910,25= 0001D0“) werden nach ihrem Aussehen gelesen.
 
 ### Abschnitt `ava` der Projektdatei
 
 `kostenkontrolle` (gewählte Mappe), `zahler`, `gewerke` (je Kennung Firma, Ansprechpartner, E-Mail, Telefon,
 Zahler, Kostengruppe), `rechnungen` (Prüfungen: Gewerk, Nummer, Art, laufende Nummer, Firma, Daten, Korrektur,
-Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`. Geändert wird
+Betrag, Datei, Status, Versand), `beteiligte`, `bautagebuch`, `protokolle`, `maengel`, `notizen`, `aufmasse` (je Gewerk und LV-Datei die
+Abrechnungsstände mit Nummer, Bezeichnung, Datum, Schlussrechnung und die Aufmaßzeilen mit OZ, Stand, Ort und
+Rechenansatz), `vergaben` (je Gewerk und LV-Datei Öffnungstermin, je Bieter Eingang, Endbetrag laut Angebot,
+Nebenangebote, Anschrift, Kontakt, Bemerkung sowie der Vergabevorschlag), `nachtraege` (je Gewerk und LV-Datei im
+Format `.aslv` die Nachträge mit Nummer, Bezeichnung, Datum, Status und Betrag). Geändert wird
 immer auf dem frisch gelesenen Stand der Datei (`avaDaten.ts`), damit Änderungen anderer Apps erhalten bleiben;
 Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines Kollegen), bleiben erhalten.
 
@@ -545,9 +759,12 @@ Schlüssel, die diese Version nicht kennt (etwa aus einer neueren Version eines 
 |---|---|
 | `format/xmlDom.ts` | verlustfreies XML (Start-Tags roh, Einrückung neuer Elemente) |
 | `format/rtf.ts` | RTF lesen (Absätze, Auszeichnung, Listen, `\'xx`, `\u`) und im Stil des Originals schreiben |
-| `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts` | Dateiformate |
+| `format/aslv.ts`, `asproj.ts`, `eigen.ts`, `gaeb.ts`, `excel.ts`, `xlsxSchreiben.ts` | Dateiformate, Excel-Export |
 | `lv/modell.ts`, `lv/rechnen.ts`, `lv/textbibliothek.ts` | LV-Modell, Summen, Preisspiegel, Rangfolge, Vorlagetexte |
-| `lv/lvPdf.ts` | LV als PDF: Langtext-LV, Kurztext-LV, Blankett mit Deckblatt, Seitenfluss, Übertrag, Zusammenstellung |
+| `lv/vergabe.ts`, `lv/vertrag.ts` | Öffnung, rechnerische Prüfung, Vergabevorschlag; festgeschriebenes Auftrags-LV, Nachtragspositionen und -prüfung |
+| `lv/lvPdf.ts` | LV als PDF: Langtext-LV, Kurztext-LV, Blankett mit Deckblatt, Seitenfluss, Übertrag, Zusammenstellung; Stile Klassisch und Modern |
+| `lv/druckStile.ts` | Stile der LV-PDF (für Dialog und Einstellungen, ohne pdf-lib) |
+| `lv/schriften/` | Poppins (Bold, Regular, Light) mit Lizenz (SIL OFL 1.1) für den Stil „Modern“ |
 | `abrechnung/kostenkontrolle.ts`, `aggregat.ts`, `ablauf.ts`, `pruefung.ts`, `benennung.ts`, `deckblatt.ts`, `mail.ts` | Kostenkontrolle, Zusammenführung, Prüfablauf, Rechnung, Dateinamen, Deckblatt (pdf-lib), .eml |
 | `bauleitung/mails.ts`, `berichte.ts`, `pdfDokument.ts`, `wetter.ts` | .eml/.msg lesen, PDFs der Bauleitung, Wetter |
 | `projekt.ts`, `avaDaten.ts`, `einstellungen.ts`, `dateien.ts`, `store.ts` | Projektstruktur, Abschnitt `ava`, Einstellungen, Dateizugriff, Zustand |
@@ -592,9 +809,13 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
   Order-Summen) und eine neue LV-Datei aus der Vorlage.
 - **Abrechnung in der LV-Datei:** Aufmaße, Rechnungen und Zahlungen (`Billing`, `Paying`, `Summary`) des
   Originalprogramms werden noch nicht geschrieben, nur unverändert bewahrt – dafür fehlt eine LV-Datei mit
-  erfassten Rechnungen als Muster. Bis dahin stehen die Rechnungen in der Kostenkontrolle und in der Projektdatei.
+  erfassten Rechnungen als Muster. Bis dahin stehen Aufmaß und Rechnungen in der Projektdatei bzw. der
+  Kostenkontrolle.
+- **Aufmaß:** Rechenansätze mit Zahlen und Grundrechenarten (im GAEB-Austausch als freie Formel 91); die übrigen
+  Formelnummern der REB 23.003 und ein gedrucktes Aufmaßblatt fehlen noch.
 - **Nachträge in der LV-Datei:** Nachtragspositionen tragen ihre Nummer (CONo); eigene Order-Einträge je Nachtrag
-  werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist.
+  werden nicht angelegt, bis ihr Aufbau an einer echten Datei geprüft ist. Bis dahin stehen die Nachträge selbst in
+  der Projektdatei.
 - **Grund-, Wahl- und Zulagepositionen** gibt es nur im eigenen Format; ihre Kennzeichnung in der LV-Datei ist
   unbekannt.
 - **Deckblatt:** mit dem Briefbogen des Büros abgleichen (Lage der Felder); die Excel-Vorlage der
@@ -604,7 +825,9 @@ KOSTENKONTROLLE_REF=/pfad/zur/kostenkontrolle.xlsx npx vitest run --project core
 - **Steuern in der Prüfung:** Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG) und Bauabzugsteuer
   (§ 48 EStG, Freistellungsbescheinigung) sind nicht abgebildet – bei Bedarf USt 0 % eintragen und in der
   Anmerkung vermerken.
-- **Zwischenspeicher** (wie in den anderen Apps) für ungespeicherte LV-Änderungen nach einem Absturz.
+- **GAEB X31, X89 und GAEB 90** sind ohne Schemadateien und Musterdateien gebaut (aus der Arbeitsumgebung nicht
+  erreichbar). Sobald echte Dateien anderer Programme vorliegen: dagegen testen, vor allem die Spalten der GAEB-90-
+  Sätze 21/23 und die Elementnamen der Rechnung (X89).
 
 ## Zentrale Einstellungen
 

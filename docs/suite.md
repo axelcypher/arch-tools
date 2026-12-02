@@ -141,7 +141,9 @@ Konfigurationsordner) und Projektdateien sind dieselben.
   Fenster per Tauri-Ereignis `arch-tools:an-rahmen`; der Rahmen stellt per `postMessage` bzw. `arch-tools:an-app`
   (mit Empfänger `an`) zu. Eine App meldet sich mit `arch-tools:bereit`, sobald sie hört – Nachrichten an Apps, die
   noch laden, hält der Rahmen bis dahin zurück; schließt die App vorher, verfallen sie. Aufträge: `arch-tools:projekt-anlegen` → `arch-tools:assistent-neu`
-  (an ATLAS), `arch-tools:zur-app` → `arch-tools:projekt-angelegt` (an die auftraggebende App). Angenommen wird nur
+  (an ATLAS), `arch-tools:zur-app` → `arch-tools:projekt-angelegt` (an die auftraggebende App), `arch-tools:datei-oeffnen`
+  (Projektbrowser von ATLAS → Rahmen → Ziel-App, mit Projektordner und Datei: der Rahmen öffnet die App und stellt zu;
+  QUADRIO, TERRIO, NUMIO öffnen die Projektdatei, FABRIO das LV, siehe docs/projektordner.md). Angenommen wird nur
   vom gleichen Ursprung und von bekannten Apps.
 - **Speicherort der Einstellungen** (`packages/core/src/platform/konfig.ts`, Oberfläche `ui/Speicherort.tsx`): Zeiger
   `%APPDATA%\arch-tools\konfig.json` `{ modus: 'einzelplatz' | 'netzwerk', ordner, netzordner? }` (ältere Fassungen

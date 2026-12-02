@@ -259,6 +259,12 @@ export const ASSISTENT_NEU = 'arch-tools:assistent-neu';
 export const ZUR_APP = 'arch-tools:zur-app';
 /** Rahmen → App: ein neues Projekt wurde angelegt (`ordner`) – Übersicht neu laden, wenn möglich öffnen */
 export const PROJEKT_ANGELEGT = 'arch-tools:projekt-angelegt';
+/**
+ * ATLAS → Rahmen → App: eine Datei des Projektordners in der App öffnen (`an`; Projektbrowser). `ordner` ist der
+ * Projektordner, `datei` der Pfad darin (mit „/“ getrennt). Der Rahmen holt die App nach vorn und stellt die
+ * Nachricht zu – auch, wenn ihr Tab erst noch lädt.
+ */
+export const DATEI_OEFFNEN = 'arch-tools:datei-oeffnen';
 /** App → Rahmen: hört jetzt auf Nachrichten (vorher angekommene stellt der Rahmen danach zu) */
 export const BEREIT = 'arch-tools:bereit';
 /** Kanäle der herausgelösten Fenster (Tauri-Ereignisse) */
@@ -280,6 +286,8 @@ export interface RahmenNachricht {
   kannOeffnen?: boolean;
   /** Projektordner (vollständiger Pfad) */
   ordner?: string;
+  /** Datei im Projektordner (relativ, mit „/“ getrennt) – bei `DATEI_OEFFNEN` */
+  datei?: string;
 }
 
 const istTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -338,6 +346,24 @@ export const projektAnlegenMoeglich = (): boolean => rahmenModus() !== null && r
 /** Assistenten von ATLAS starten; `kannOeffnen`: diese App öffnet das neue Projekt danach selbst */
 export function projektAnlegenStarten(kannOeffnen = false): void {
   anRahmen({ typ: PROJEKT_ANLEGEN, von: rahmenApp(), kannOeffnen });
+}
+
+/** Kann ATLAS Dateien in einer anderen App der Suite öffnen? (nur in der Rahmen-App) */
+export const inAppOeffnenMoeglich = (): boolean => rahmenModus() !== null;
+
+/** Datei des Projektordners in einer anderen App der Suite öffnen (über den Rahmen) */
+export function inAppOeffnen(an: string, ordner: string, datei: string): void {
+  anRahmen({ typ: DATEI_OEFFNEN, an, ordner, datei });
+}
+
+/**
+ * In einer App: Dateien öffnen, die ATLAS über den Rahmen schickt. `f` bekommt den Projektordner und den Pfad der Datei
+ * darin; die App fragt selbst nach ungespeicherten Änderungen. Liefert die Abmeldung.
+ */
+export function dateiOeffnenHoeren(f: (ordner: string, datei: string) => void): () => void {
+  return vomRahmen(DATEI_OEFFNEN, (n) => {
+    if (n.ordner && n.datei) f(n.ordner, n.datei);
+  });
 }
 
 /* ---------- Vor dem Schließen: ausstehendes Schreiben abwarten (z. B. verzögertes Speichern) ---------- */

@@ -42,7 +42,7 @@ beforeEach(async () => {
   document.body.appendChild(host);
   await demoLaden();
   useOzAutomatik.setState({ an: true });
-  useLvAblage.setState({ element: null });
+  useLvAblage.setState({ elemente: [] });
   await act(() => {
     root = createRoot(host);
     root.render(createElement('div', null, createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' }), createElement(MenueHost), createElement(RueckfrageHost)));

@@ -36,7 +36,6 @@ export class AslvFehler extends Error {}
  * die Felder (nur im eigenen Format .oalv speicherbar). Schlüssel → Bezeichnung für Hinweise.
  */
 export const ASLV_NICHT_GESPEICHERT = {
-  nachtraege: 'Nachträge (Titel, Status, Betrag)',
   auftragDatum: 'Auftragsdatum',
   auftragBemerkung: 'Bemerkung zum Auftrag',
   bieterStatus: 'Bieter gewertet/ausgeschlossen',
@@ -58,7 +57,7 @@ export type AslvNichtGespeichert = keyof typeof ASLV_NICHT_GESPEICHERT;
 export function aslvVerluste(datei: Lv, lv: Lv): AslvNichtGespeichert[] {
   const out = new Set<AslvNichtGespeichert>();
   const j = (x: unknown) => JSON.stringify(x ?? null);
-  if (j(datei.nachtraege) !== j(lv.nachtraege)) out.add('nachtraege');
+  // Nachträge stehen in der Projektdatei (store: lvSpeichern)
   if ((datei.auftrag?.datum ?? '') !== (lv.auftrag?.datum ?? '')) out.add('auftragDatum');
   if ((datei.auftrag?.bemerkung ?? '') !== (lv.auftrag?.bemerkung ?? '')) out.add('auftragBemerkung');
   if (j(datei.preisanteile) !== j(lv.preisanteile)) out.add('preisanteile');

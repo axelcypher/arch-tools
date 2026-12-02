@@ -25,6 +25,9 @@ export function useEntwurfAufraeumen(fokus: React.MutableRefObject<boolean>) {
 export const zahlDE = (n: number | null | undefined, stellen?: number) =>
   n === null || n === undefined || !Number.isFinite(n) ? '' : n.toLocaleString('de-DE', stellen === undefined ? { maximumFractionDigits: 4 } : { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 
+/** festgeschriebenes Feld: im Formular wie ein berechnetes (`.berechnet`), in der Tabelle als festes Zellenfeld */
+const nurLesenKlasse = (className: string) => (/\bzelle\b/.test(className) ? ' zelle-fest' : ' berechnet');
+
 /**
  * Zahlenfeld mit deutscher Schreibweise („1.234,5“). Übernommen wird beim Verlassen oder mit Enter; eine
  * ungültige Eingabe bleibt rot stehen, statt still verworfen zu werden. Ein Rechenausdruck („3,5*2,4+1,2“, „2 x 4,5“)
@@ -41,9 +44,12 @@ export function ZahlEingabe({
   autoFocus,
   onEnter,
   label,
+  nurLesen,
+  beschreibung,
 }: {
   wert: number | null | undefined;
-  onChange: (n: number | null) => void;
+  /** `false` zurück = abgewiesen (z. B. festgeschriebenes Auftrags-LV): das Feld zeigt wieder den gespeicherten Wert */
+  onChange: (n: number | null) => unknown;
   stellen?: number;
   leerErlaubt?: boolean;
   className?: string;
@@ -53,6 +59,10 @@ export function ZahlEingabe({
   onEnter?: () => void;
   /** Beschriftung für Screenreader (aria-label), wo kein sichtbares Label steht */
   label?: string;
+  /** nur anzeigen (z. B. festgeschriebene Angaben des Auftrags): wie ein berechnetes Feld, in der Tabelle ohne Tab-Stopp */
+  nurLesen?: boolean;
+  /** `id` eines Hinweises zum Feld (aria-describedby) */
+  beschreibung?: string;
 }) {
   const [text, setText] = useState(zahlDE(wert, stellen));
   const [fehler, setFehler] = useState(false);
@@ -73,7 +83,7 @@ export function ZahlEingabe({
     if (!t) {
       if (leerErlaubt) {
         setFehler(false);
-        if (wert !== null && wert !== undefined) onChange(null);
+        if (wert !== null && wert !== undefined && onChange(null) === false) setText(zahlDE(wert, stellen));
       } else setFehler(true);
       return;
     }
@@ -84,21 +94,27 @@ export function ZahlEingabe({
       return;
     }
     setFehler(false);
-    if (n !== wert) onChange(n);
+    if (n !== wert && onChange(n) === false) {
+      setText(zahlDE(wert, stellen));
+      return;
+    }
     setText(zahlDE(n, stellen));
   };
   return (
     <input
-      className={`num ${className}${fehler ? ' feld-fehler' : ''}`}
+      className={`num ${className}${fehler ? ' feld-fehler' : ''}${nurLesen ? nurLesenKlasse(className) : ''}`}
       value={text}
       title={fehler ? 'Keine gültige Zahl – z. B. „1.234,56“ oder eine Rechnung wie „3,5*2,4+1,2“' : title}
       placeholder={placeholder}
       autoFocus={autoFocus}
       aria-label={label}
+      readOnly={nurLesen}
+      tabIndex={nurLesen && /\bzelle\b/.test(className) ? -1 : undefined}
+      aria-describedby={beschreibung}
       inputMode="decimal"
       onFocus={(e) => {
         fokus.current = true;
-        e.target.select();
+        if (!nurLesen) e.target.select();
       }}
       onBlur={() => {
         fokus.current = false;
@@ -144,9 +160,13 @@ export function TextEingabe({
   label,
   feld,
   startfokus,
+  ungueltig,
+  nurLesen,
+  beschreibung,
 }: {
   wert: string | undefined;
-  onChange: (s: string) => void;
+  /** `false` zurück = abgewiesen: das Feld zeigt wieder den gespeicherten Wert */
+  onChange: (s: string) => unknown;
   className?: string;
   placeholder?: string;
   title?: string;
@@ -160,6 +180,12 @@ export function TextEingabe({
   feld?: string;
   /** erstes Feld eines Dialogs bzw. einer Einstellungsseite (data-startfokus) */
   startfokus?: boolean;
+  /** Inhalt ungültig (aria-invalid) – das Aussehen setzt die Klasse, z. B. `feld-fehler` */
+  ungueltig?: boolean;
+  /** nur anzeigen (z. B. festgeschriebene Angaben des Auftrags): wie ein berechnetes Feld, in der Tabelle ohne Tab-Stopp */
+  nurLesen?: boolean;
+  /** `id` eines Hinweises zum Feld (aria-describedby) */
+  beschreibung?: string;
 }) {
   const [text, setText] = useState(wert ?? '');
   const fokus = useRef(false);
@@ -169,7 +195,7 @@ export function TextEingabe({
   }, [wert]);
   useEntwurfAufraeumen(fokus);
   const props = {
-    className,
+    className: nurLesen ? className + nurLesenKlasse(className) : className,
     value: text,
     placeholder,
     title,
@@ -177,6 +203,10 @@ export function TextEingabe({
     'aria-label': label,
     'data-feld': feld,
     'data-startfokus': startfokus ? '' : undefined,
+    'aria-invalid': ungueltig || undefined,
+    readOnly: nurLesen,
+    tabIndex: nurLesen && /\bzelle\b/.test(className) ? -1 : undefined,
+    'aria-describedby': beschreibung,
     onFocus: () => {
       fokus.current = true;
     },
@@ -187,7 +217,7 @@ export function TextEingabe({
         verworfen.current = false;
         return;
       }
-      if (text !== (wert ?? '')) onChange(text);
+      if (text !== (wert ?? '') && onChange(text) === false) setText(wert ?? '');
     },
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setText(e.target.value);

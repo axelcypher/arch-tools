@@ -10,6 +10,7 @@
 import type { ProjektordnerZugriff } from '@core/platform/projektordner';
 import { projektdateiSchreiben } from '@core/platform/projektordner';
 import type { Pruefung } from './abrechnung/pruefung';
+import type { Aufmass } from './abrechnung/aufmass';
 
 export interface GewerkAngaben {
   /** Auftragnehmer (Firma) */
@@ -159,6 +160,12 @@ export interface AvaProjekt {
   protokolle: Protokoll[];
   maengel: Mangel[];
   notizen: Notiz[];
+  /** Mengenermittlung und Aufmaß je LV-Datei (die LV-Datei selbst bleibt unverändert) */
+  aufmasse?: Aufmass[];
+  /** Öffnungstermin, Angaben der Bieter und Vergabevorschlag je LV-Datei (lv/vergabe.ts; roh, gelesen mit `vergabeVon`) */
+  vergaben?: unknown[];
+  /** Nachträge je LV-Datei im Format .aslv, das sie nicht halten kann (lv/vertrag.ts; roh, gelesen mit `nachtraegeVon`) */
+  nachtraege?: unknown[];
 }
 
 export const leeresAvaProjekt = (): AvaProjekt => ({ gewerke: {}, rechnungen: [], beteiligte: [], bautagebuch: [], protokolle: [], maengel: [], notizen: [] });

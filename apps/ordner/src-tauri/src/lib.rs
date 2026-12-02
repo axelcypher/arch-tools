@@ -8,6 +8,9 @@
 //! Mails benennen: Dateien im Projektordner umbenennen (packages/core/tauri/umbenennen.rs) – nur innerhalb des
 //! Projektordners, nie überschreibend.
 //!
+//! Projektbrowser: Dateien des Projektordners mit ihrem Programm öffnen bzw. im Dateimanager zeigen
+//! (packages/core/tauri/oeffnen.rs) – nur innerhalb des Projektordners, ohne zu schreiben.
+//!
 //! Katasterpläne: QGIS im Hintergrund (qgis_process, packages/core/tauri/qgis.rs) – die Pläne werden nur neu
 //! angelegt, nie überschrieben.
 
@@ -15,6 +18,7 @@ include!("../../../../packages/core/tauri/commands.rs");
 include!("../../../../packages/core/tauri/prozess.rs");
 include!("../../../../packages/core/tauri/qgis.rs");
 include!("../../../../packages/core/tauri/umbenennen.rs");
+include!("../../../../packages/core/tauri/oeffnen.rs");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -49,7 +53,9 @@ pub fn run() {
             write_binary_file,
             qgis_suchen,
             qgis_ausfuehren,
-            projekt_datei_umbenennen
+            projekt_datei_umbenennen,
+            projekt_datei_oeffnen,
+            projekt_datei_zeigen
         ])
         .setup(|app| {
             log::info!("{} {} gestartet", app.package_info().name, app.package_info().version);

@@ -63,7 +63,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root?.unmount());
   root = null;
-  useLvAblage.setState({ element: null });
+  useLvAblage.setState({ elemente: [] });
   document.body.innerHTML = '';
 });
 
@@ -191,7 +191,7 @@ describe('Kontextmenü der LV-Liste', () => {
     const quelle = a.kinder.find((k) => k.art === 'position') as Position;
     await rechtsklick(zeile(quelle.id));
     await act(async () => punkt('Kopieren')!.click());
-    expect(useLvAblage.getState().element?.id).toBe(quelle.id);
+    expect(useLvAblage.getState().elemente[0]?.id).toBe(quelle.id);
     await rechtsklick(zeile(quelle.id));
     await act(async () => punkt('Einfügen')!.click());
     const kopieId = useAva.getState().auswahl!;
