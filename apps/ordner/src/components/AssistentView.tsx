@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { APP_NAMEN } from '@core/appNamen';
 import type { Beteiligter, ProjektStatus } from '@core/model';
 import { anschriftEinzeilig, bebauungsplanText, flurText, LEISTUNGSPHASEN } from '@core/model';
@@ -421,6 +421,22 @@ export function AssistentView({
     setSchritt(id);
     setBesucht((b) => (b.has(id) ? b : new Set(b).add(id)));
   };
+  /** Registerleiste des Abgleichs: ←/→ (ringsum), Pos1/Ende – wählt den Reiter sofort, gesperrte werden übersprungen */
+  const reiterTasten = (ev: React.KeyboardEvent<HTMLDivElement>) => {
+    const frei = schritte.map((s, i) => ({ s, i })).filter((x) => erreichbar(x.i));
+    if (!frei.length) return;
+    const jetzt = frei.findIndex((x) => x.s.id === schritt);
+    let ziel: number | null = null;
+    if (ev.key === 'ArrowRight') ziel = (jetzt + 1) % frei.length;
+    else if (ev.key === 'ArrowLeft') ziel = (jetzt - 1 + frei.length) % frei.length;
+    else if (ev.key === 'Home') ziel = 0;
+    else if (ev.key === 'End') ziel = frei.length - 1;
+    if (ziel === null) return;
+    ev.preventDefault();
+    const id = frei[ziel].s.id;
+    geheZu(id);
+    ev.currentTarget.querySelector<HTMLButtonElement>(`[id="${idBasis}-reiter-${id}"]`)?.focus();
+  };
   const weiterGehen = () => {
     if (!naechster) return;
     if (!kannWeiter(schritt)) {
@@ -436,6 +452,7 @@ export function AssistentView({
 
   // Fokus nach jedem Schrittwechsel: in den Stammdaten das erste offene Feld, sonst die Überschrift des Schritts
   // (nicht, solange der Assistent ausgeblendet ist – dann beim nächsten Wechsel)
+  const idBasis = useId();
   const fokusZiel = `${schritt}${abschluss ? ':fertig' : ''}`;
   useEffect(() => {
     if (!fokusZiel) {
@@ -443,6 +460,11 @@ export function AssistentView({
       return;
     }
     if (!sichtbar || fokusBei.current === fokusZiel || !bereich.current) return;
+    // Abgleich: Registerleiste – der Fokus bleibt auf dem Reiter
+    if (abgleich) {
+      fokusBei.current = fokusZiel;
+      return;
+    }
     let ziel: HTMLElement | null | undefined;
     if (schritt === 'stammdaten' && !abschluss) {
       const felder = bereich.current.querySelectorAll<HTMLInputElement>('.sd-felder input');
@@ -508,18 +530,32 @@ export function AssistentView({
               {schrittTitel}
             </span>
           }
-        >
-          <div className="po-assistent-inhalt" ref={bereich}>
-            {abgleich ? (
-              // Abgleich: Reiter statt Schritte – frei wählbar, ohne Nummern und Häkchen
-              <div className="po-reiter segment" role="group" aria-label="Abgleich">
+          leiste={
+            abgleich ? (
+              // Abgleich: Reiter statt Schritte – frei wählbar, ohne Nummern und Häkchen; Registerleiste mit Pfeiltasten
+              <div className="po-reiter segment" role="tablist" aria-label="Abgleich" onKeyDown={reiterTasten}>
                 {schritte.map((s, i) => (
-                  <button key={s.id} aria-pressed={s.id === schritt} disabled={!erreichbar(i)} title={!erreichbar(i) ? gesperrtGrund : undefined} onClick={() => geheZu(s.id)}>
+                  <button
+                    key={s.id}
+                    id={`${idBasis}-reiter-${s.id}`}
+                    role="tab"
+                    aria-selected={s.id === schritt}
+                    aria-controls={`${idBasis}-inhalt`}
+                    aria-disabled={!erreichbar(i) || undefined}
+                    tabIndex={s.id === schritt ? 0 : -1}
+                    className={s.id === schritt ? 'active' : undefined}
+                    title={!erreichbar(i) ? gesperrtGrund : undefined}
+                    onClick={() => erreichbar(i) && geheZu(s.id)}
+                  >
                     {s.label}
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : undefined
+          }
+        >
+          <div className="po-assistent-inhalt" ref={bereich} {...(abgleich ? { id: `${idBasis}-inhalt`, role: 'tabpanel', 'aria-labelledby': `${idBasis}-reiter-${schritt}` } : {})}>
+            {abgleich ? null : (
               <ol className="po-schritte" aria-label="Schritte">
                 {schritte.map((s, i) => {
                   const aktiv = s.id === schritt;

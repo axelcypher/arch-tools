@@ -79,12 +79,14 @@ export function App() {
   // „Neues Projekt“: leeres Projekt (z. B. nur Lageplan bzw. Mengen von Hand); verwirft auch den Zwischenstand
   const [begonnen, setBegonnen] = useState(false);
   /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  /** Projekt übernehmen (Projektübersicht bzw. aus ATLAS) – false, wenn abgebrochen */
   const projektGewaehlt = async (g: GewaehltesProjekt) => {
-    if (!(await weiterNachRueckfrage())) return;
+    if (!(await weiterNachRueckfrage())) return false;
     useKosten.getState().load(g.project, g.datei, g.project);
     setBericht([]);
     setBegonnen(true);
     setProjekteOffen(false);
+    return true;
   };
   useProjektdateiAusAtlas(APP_NAMEN.kosten.name, projektGewaehlt);
   const onNeu = async () => {
@@ -378,7 +380,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.kosten.name}
           offeneDatei={datei}
-          onGewaehlt={projektGewaehlt}
+          onGewaehlt={(g) => void projektGewaehlt(g)}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);

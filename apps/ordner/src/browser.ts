@@ -122,7 +122,7 @@ export function suiteApps(name: string): SuiteApp[] {
 
 const TYPEN: Record<string, string> = {
   oap: 'Projektdatei',
-  aslv: 'LV (AVAPLAN)',
+  aslv: 'LV-Datei',
   oalv: 'LV (FABRIO)',
   pdf: 'PDF-Dokument',
   doc: 'Word-Dokument',
@@ -137,8 +137,8 @@ const TYPEN: Record<string, string> = {
   eml: 'E-Mail',
   dwg: 'DWG-Zeichnung',
   dxf: 'DXF-Zeichnung',
-  pln: 'Archicad-Projekt',
-  pla: 'Archicad-Archiv',
+  pln: 'CAD-Projekt',
+  pla: 'CAD-Archiv',
   ifc: 'IFC-Modell',
   jpg: 'Bild',
   jpeg: 'Bild',
@@ -156,6 +156,10 @@ const TYPEN: Record<string, string> = {
   frmsjf: 'FORMA-Formular',
   lnk: 'Verknüpfung',
 };
+
+/** Programme und Skripte: ein Doppelklick würde sie ausführen – der Projektbrowser fragt vorher */
+const AUSFUEHRBAR = new Set(['exe', 'com', 'bat', 'cmd', 'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'msi', 'msp', 'scr', 'pif', 'hta', 'cpl', 'jar', 'reg', 'lnk', 'url', 'appref-ms']);
+export const ausfuehrbar = (name: string) => AUSFUEHRBAR.has(endung(name));
 
 /** Typ für die Spalte „Typ“ */
 export function dateiTyp(e: Pick<BrowserEintrag, 'name' | 'ordner'>): string {

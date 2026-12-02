@@ -40,8 +40,11 @@ export function App() {
   });
 
   /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  /** Projekt übernehmen (Projektübersicht bzw. aus ATLAS) – false, wenn abgebrochen */
   const projektGewaehlt = async (g: GewaehltesProjekt) => {
-    if (await projektUebernehmen(g.project, g.datei)) setProjekteOffen(false);
+    if (!(await projektUebernehmen(g.project, g.datei))) return false;
+    setProjekteOffen(false);
+    return true;
   };
   useProjektdateiAusAtlas(APP_NAMEN.flaechenrechner.name, projektGewaehlt);
 
@@ -114,7 +117,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.flaechenrechner.name}
           offeneDatei={datei}
-          onGewaehlt={projektGewaehlt}
+          onGewaehlt={(g) => void projektGewaehlt(g)}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);

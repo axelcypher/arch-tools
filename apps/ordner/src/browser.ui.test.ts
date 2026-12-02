@@ -3,6 +3,7 @@ import { act, createElement, Fragment } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MenueHost } from '@core/ui/Menue';
+import { RueckfrageHost } from '@core/ui/Rueckfrage';
 import type { BrowserAktionen } from './components/ProjektBrowser';
 import { ProjektBrowser } from './components/ProjektBrowser';
 import type { Eintrag } from './dateisystem';
@@ -48,7 +49,7 @@ function aufbauen(opts: { inApp?: boolean; pfad?: string } = {}) {
   document.body.appendChild(host);
   act(() => {
     root = createRoot(host);
-    root.render(createElement(Fragment, null, createElement(ProjektBrowser, { projekt, aktionen, onNeuLesen: () => neu++ }), createElement(MenueHost)));
+    root.render(createElement(Fragment, null, createElement(ProjektBrowser, { projekt, aktionen, onNeuLesen: () => neu++ }), createElement(MenueHost), createElement(RueckfrageHost)));
   });
   return { host, protokoll, neuGelesen: () => neu };
 }
@@ -58,6 +59,8 @@ const zeile = (host: Element, name: string) => [...host.querySelectorAll<HTMLTab
 const doppelklick = (host: Element, name: string) => act(() => void zeile(host, name).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
 const knopf = (host: Element, text: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === text)!;
 const pfad = (host: Element) => [...host.querySelectorAll('.po-pfad li')].map((l) => l.textContent);
+const baumEintrag = (host: Element, name: string) => host.querySelector<HTMLElement>(`[role="tree"] [role="treeitem"][aria-label="${name}"]`)!;
+const baumKlick = (host: Element, name: string) => act(() => baumEintrag(host, name).querySelector<HTMLElement>(':scope > .po-baum-zeile')!.click());
 const taste = (el: Element, key: string, mehr: KeyboardEventInit = {}) => act(() => void el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...mehr })));
 
 describe('Projektbrowser', () => {
@@ -72,6 +75,8 @@ describe('Projektbrowser', () => {
     expect(host.querySelector('.po-browser .karte-kopf h2')?.textContent).toBe('Entwurf');
     // der Baum klappt auf, was zum Ordner führt, und markiert ihn
     expect(host.querySelector('.po-baum-zeile.aktiv')?.textContent).toContain('Entwurf');
+    expect(baumEintrag(host, 'Entwurf').getAttribute('aria-selected')).toBe('true');
+    expect(baumEintrag(host, 'Entwurf').getAttribute('aria-level')).toBe('3');
     act(() => knopf(host, 'Zurück').click());
     expect(pfad(host)).toEqual(['2026-014 EFH', '02 Pläne']);
     act(() => knopf(host, 'Vor').click());
@@ -82,7 +87,7 @@ describe('Projektbrowser', () => {
     act(() => knopf(host.querySelector('.po-pfad')!, '2026-014 EFH').click());
     expect(namen(host)).toEqual(['02 Pläne', '03 Berechnungen', '05 Ausschreibung', 'Notiz.txt']);
     // Ordnerbaum: ein Klick wechselt den Ordner
-    act(() => knopf(host.querySelector('.po-browser-baum')!, '05 Ausschreibung').click());
+    baumKlick(host, '05 Ausschreibung');
     expect(namen(host)).toEqual(['Rohbau.aslv']);
     // Alt+Links in der Karte: zurück
     taste(host.querySelector('.po-browser-name')!, 'ArrowLeft', { altKey: true });
@@ -100,9 +105,9 @@ describe('Projektbrowser', () => {
     expect(host.querySelector('.po-browser-fuss')?.textContent).toContain('„Rohbau.aslv“ wird in FABRIO geöffnet');
   });
 
-  it('Kontextmenü einer Projektdatei: alle Apps, Standardprogramm, Explorer, Pfad kopieren', async () => {
+  it('Kontextmenü einer Projektdatei: alle Apps, Standardprogramm, im Ordner zeigen, Pfad kopieren', async () => {
     const { host, protokoll } = aufbauen();
-    act(() => knopf(host.querySelector('.po-browser-baum')!, '03 Berechnungen').click());
+    baumKlick(host, '03 Berechnungen');
     doppelklick(host, 'Flächen');
     act(() => void zeile(host, '2026-014 EFH.oap').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
     const punkte = () => [...document.querySelectorAll<HTMLButtonElement>('.menue [role="menuitem"]')];
@@ -112,7 +117,7 @@ describe('Projektbrowser', () => {
       'In TERRIO öffnen',
       'In NUMIO öffnen',
       'Mit Standardprogramm öffnen',
-      'Im Explorer zeigen',
+      'Im Ordner zeigen',
       'Pfad kopieren',
     ]);
     expect(punkte()[0].textContent).toMatch(/Enter$/);
@@ -125,7 +130,7 @@ describe('Projektbrowser', () => {
     act(() => void zeile(host, '2026-014 EFH.oap').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
     await act(async () =>
       punkte()
-        .find((b) => b.textContent?.startsWith('Im Explorer zeigen'))!
+        .find((b) => b.textContent?.startsWith('Im Ordner zeigen'))!
         .click(),
     );
     expect(protokoll.at(-1)).toBe('zeigen P:/Projekte/2026-014 EFH 03 Berechnungen/Flächen/2026-014 EFH.oap');
@@ -133,7 +138,7 @@ describe('Projektbrowser', () => {
 
   it('ohne Rahmen-App (einzeln installiertes ATLAS): auch die Projektdatei öffnet das Standardprogramm', () => {
     const { host, protokoll } = aufbauen({ inApp: false });
-    act(() => knopf(host.querySelector('.po-browser-baum')!, '03 Berechnungen').click());
+    baumKlick(host, '03 Berechnungen');
     doppelklick(host, 'Flächen');
     doppelklick(host, '2026-014 EFH.oap');
     expect(protokoll).toEqual(['öffnen P:/Projekte/2026-014 EFH 03 Berechnungen/Flächen/2026-014 EFH.oap']);
@@ -171,8 +176,53 @@ describe('Projektbrowser', () => {
   it('im Browser (ohne Desktop-App): nur ansehen, mit Hinweis – nichts wird geöffnet', () => {
     const { host, protokoll } = aufbauen({ pfad: '' });
     expect(host.querySelector('.po-browser-hinweis')?.textContent).toContain('Dateien öffnet die Desktop-App');
-    expect(knopf(host, 'Im Explorer')).toBeUndefined();
+    expect(knopf(host, 'Ordner öffnen')).toBeUndefined();
     doppelklick(host, 'Notiz.txt');
     expect(protokoll).toEqual([]);
+  });
+
+  it('Ordnerbaum per Tastatur: ein Tab-Stopp, ↑/↓ wandern, → klappt auf und geht hinein, ← zum Elternordner, Enter öffnet', () => {
+    const { host } = aufbauen();
+    const baum = host.querySelector<HTMLElement>('[role="tree"]')!;
+    const tabStopps = () => [...baum.querySelectorAll('[tabindex="0"]')].map((e) => e.getAttribute('aria-label'));
+    expect(tabStopps()).toEqual(['2026-014 EFH']);
+    const wurzel = baumEintrag(host, '2026-014 EFH');
+    act(() => wurzel.focus());
+    taste(wurzel, 'ArrowDown');
+    expect(document.activeElement).toBe(baumEintrag(host, '02 Pläne'));
+    expect(tabStopps()).toEqual(['02 Pläne']);
+    expect(baumEintrag(host, '02 Pläne').getAttribute('aria-expanded')).toBe('false');
+    taste(document.activeElement!, 'ArrowRight');
+    expect(baumEintrag(host, '02 Pläne').getAttribute('aria-expanded')).toBe('true');
+    taste(document.activeElement!, 'ArrowRight');
+    expect(document.activeElement).toBe(baumEintrag(host, 'Entwurf'));
+    taste(document.activeElement!, 'Enter');
+    expect(namen(host)).toEqual(['Grundriss EG.pdf']);
+    taste(baumEintrag(host, 'Entwurf'), 'ArrowLeft');
+    expect(document.activeElement).toBe(baumEintrag(host, '02 Pläne'));
+    taste(document.activeElement!, 'ArrowLeft');
+    expect(baumEintrag(host, '02 Pläne').getAttribute('aria-expanded')).toBe('false');
+    taste(document.activeElement!, 'End');
+    expect(document.activeElement).toBe(baumEintrag(host, '05 Ausschreibung'));
+    taste(document.activeElement!, 'Home');
+    expect(document.activeElement).toBe(wurzel);
+  });
+
+  it('Programme und Skripte startet ein Doppelklick erst nach Rückfrage (Abbrechen startet nichts)', async () => {
+    EINTRAEGE.push({ pfad: 'Anhang.exe', ordner: false, groesse: 1 });
+    try {
+      const { host, protokoll } = aufbauen();
+      await act(async () => void zeile(host, 'Anhang.exe').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+      const frage = () => document.querySelector('.modal.rf')!;
+      expect(frage().querySelector('h3')?.textContent).toBe('Programm starten?');
+      expect(knopf(frage(), 'Starten').className).toContain('danger');
+      await act(async () => knopf(frage(), 'Abbrechen').click());
+      expect(protokoll).toEqual([]);
+      await act(async () => void zeile(host, 'Anhang.exe').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+      await act(async () => knopf(frage(), 'Starten').click());
+      expect(protokoll).toEqual(['öffnen P:/Projekte/2026-014 EFH Anhang.exe']);
+    } finally {
+      EINTRAEGE.pop();
+    }
   });
 });

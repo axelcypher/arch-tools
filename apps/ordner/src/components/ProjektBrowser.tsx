@@ -6,10 +6,10 @@ import { Flaeche, Karte } from '@core/ui/Karte';
 import { BreitenLeiste } from '@core/ui/Leiste';
 import type { MenuePunkt } from '@core/ui/Menue';
 import { zeigeMenue } from '@core/ui/Menue';
-import { meldung } from '@core/ui/Rueckfrage';
+import { bestaetigen, meldung } from '@core/ui/Rueckfrage';
 import { Symbol } from '@core/ui/Symbol';
 import type { BrowserEintrag, Sortierung, Spalte, SuiteApp } from '../browser';
-import { dateiTyp, datumText, groesseText, inhalt, pfadTeile, sortieren, suchen, suiteApps, symbolFuer, unterordner } from '../browser';
+import { ausfuehrbar, dateiTyp, datumText, groesseText, inhalt, pfadTeile, sortieren, suchen, suiteApps, symbolFuer, unterordner } from '../browser';
 import { oeffneOrdner, verbinde } from '../dateisystem';
 import type { GeladenerOrdner } from '../projekt';
 
@@ -72,7 +72,9 @@ export function ProjektBrowser({
   const [sortierung, setSortierung] = useState<Sortierung>({ spalte: 'name', ab: false });
   const [offen, setOffen] = useState<Set<string>>(() => new Set());
   const [status, setStatus] = useState<string | null>(null);
+  const [baumFokus, setBaumFokus] = useState<string | null>(null);
   const liste = useRef<HTMLTableSectionElement>(null);
+  const baumRef = useRef<HTMLUListElement>(null);
 
   // anderes Projekt: von vorn
   useEffect(() => {
@@ -81,6 +83,7 @@ export function ProjektBrowser({
     setAuswahl(null);
     setSuche('');
     setOffen(new Set());
+    setBaumFokus(null);
   }, [projekt.pfad, projekt.name]);
   // der Ordner ist beim neuen Lesen verschwunden (umbenannt, gelöscht): zum nächsten vorhandenen darüber
   useEffect(() => {
@@ -89,6 +92,14 @@ export function ProjektBrowser({
     while (teile.length && !projekt.eintraege.some((e) => e.ordner && e.pfad === teile.join('/'))) teile.pop();
     setOrdner(teile.join('/'));
   }, [projekt.eintraege, ordner]);
+
+  // Rückmeldungen („wird geöffnet …“, „Pfad kopiert“) verschwinden nach einigen Sekunden und beim Ordnerwechsel
+  useEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => setStatus(null), 6000);
+    return () => clearTimeout(t);
+  }, [status]);
+  useEffect(() => setStatus(null), [ordner]);
 
   const sucht = !!suche.trim();
   const roh = useMemo(() => (sucht ? suchen(projekt.eintraege, ordner, suche) : inhalt(projekt.eintraege, ordner)), [projekt.eintraege, ordner, suche, sucht]);
@@ -138,12 +149,21 @@ export function ProjektBrowser({
       setStatus(`„${e.name}“ wird in ${ziel.name} geöffnet …`);
       return;
     }
-    log.info(`Mit dem Standardprogramm öffnen: ${e.pfad}`);
-    setStatus(`„${e.name}“ wird geöffnet …`);
-    aktionen.oeffnen(projekt.pfad, e.pfad).catch((x) => fehler('Datei ließ sich nicht öffnen', x));
+    void (async () => {
+      // Programme und Skripte (etwa aus Mail-Anhängen) startet ein Doppelklick nicht ohne Rückfrage
+      if (
+        ausfuehrbar(e.name) &&
+        !(await bestaetigen('Programm starten?', `„${e.name}“ ist ein Programm bzw. Skript und würde ausgeführt. Nur starten, wenn die Datei vertrauenswürdig ist.`, 'Starten', true))
+      )
+        return;
+      log.info(`Mit dem Standardprogramm öffnen: ${e.pfad}`);
+      setStatus(`„${e.name}“ wird geöffnet …`);
+      aktionen.oeffnen(projekt.pfad, e.pfad).catch((x) => fehler('Datei ließ sich nicht öffnen', x));
+    })();
   };
   const oeffnen = (e: BrowserEintrag) => (e.ordner ? gehe(e.pfad) : dateiOeffnenMit(e));
-  const imExplorer = (e: BrowserEintrag | null) => {
+  /** im Dateimanager: Ordner öffnen bzw. die Datei in ihrem Ordner zeigen (`null` = der aktuelle Ordner) */
+  const imOrdner = (e: BrowserEintrag | null) => {
     if (!desktop) return;
     if (!e) return void aktionen.ordnerOeffnen(ordner ? verbinde(projekt.pfad, ordner) : projekt.pfad).catch((x) => fehler('Ordner ließ sich nicht öffnen', x));
     if (e.ordner) return void aktionen.ordnerOeffnen(verbinde(projekt.pfad, e.pfad)).catch((x) => fehler('Ordner ließ sich nicht öffnen', x));
@@ -162,7 +182,7 @@ export function ProjektBrowser({
     if (e.ordner)
       return [
         { text: 'Öffnen', symbol: 'ordnerOffen', tasten: 'Enter', aktion: () => gehe(e.pfad) },
-        { text: 'Im Explorer öffnen', symbol: 'extern', ...nurDesktop, aktion: () => imExplorer(e) },
+        { text: 'Ordner öffnen', symbol: 'ordnerOffen', ...nurDesktop, aktion: () => imOrdner(e) },
         { trenner: true },
         { text: 'Pfad kopieren', symbol: 'kopie', aktion: () => pfadKopieren(e) },
       ];
@@ -173,8 +193,8 @@ export function ProjektBrowser({
         : [{ text: 'Öffnen', tasten: 'Enter', ...nurDesktop, aktion: () => dateiOeffnenMit(e, null) } as MenuePunkt]),
       ...(apps.length ? [{ text: 'Mit Standardprogramm öffnen', ...nurDesktop, aktion: () => dateiOeffnenMit(e, null) } as MenuePunkt] : []),
       { trenner: true },
-      ...(sucht ? [{ text: 'Ordner der Datei öffnen', symbol: 'ordnerOffen', aktion: () => gehe(e.ort) } as MenuePunkt] : []),
-      { text: 'Im Explorer zeigen', symbol: 'extern', ...nurDesktop, aktion: () => imExplorer(e) },
+      ...(sucht ? [{ text: 'Zum Ordner der Datei', aktion: () => gehe(e.ort) } as MenuePunkt] : []),
+      { text: 'Im Ordner zeigen', symbol: 'ordnerOffen', ...nurDesktop, aktion: () => imOrdner(e) },
       { text: 'Pfad kopieren', symbol: 'kopie', aktion: () => pfadKopieren(e) },
     ];
   };
@@ -218,45 +238,95 @@ export function ProjektBrowser({
 
   const gewaehlt = zeilen.find((z) => z.pfad === auswahl) ?? null;
 
-  /** Ordnerbaum: Unterordner eines Ordners, aufklappbar */
-  const baum = (von: string, tiefe: number) => {
+  /** Ordnerbaum: Unterordner eines Ordners, aufklappbar – als Baum (role="tree") mit einem Tab-Stopp und Pfeiltasten */
+  const hatUnterordner = (p: string) => projekt.eintraege.some((e) => e.ordner && (p ? e.pfad.startsWith(`${p}/`) : !e.pfad.includes('/')));
+  const umschalten = (p: string, auf?: boolean) =>
+    setOffen((o) => {
+      const neu = new Set(o);
+      if (auf ?? !neu.has(p)) neu.add(p);
+      else neu.delete(p);
+      return neu;
+    });
+  // der Eintrag mit dem Tab-Stopp: der zuletzt fokussierte, sonst der offene Ordner
+  const fokusPfad = baumFokus !== null && (baumFokus === '' || projekt.eintraege.some((e) => e.ordner && e.pfad === baumFokus)) ? baumFokus : ordner;
+  const baumTasten = (ev: React.KeyboardEvent) => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]');
+    if (!el || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const p = el.dataset.pfad ?? '';
+    const alle = [...(baumRef.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
+    const i = alle.indexOf(el);
+    const fokus = (z: HTMLElement | undefined) => {
+      if (!z) return;
+      z.focus();
+      setBaumFokus(z.dataset.pfad ?? '');
+    };
+    const auf = el.getAttribute('aria-expanded') === 'true';
+    const hat = el.hasAttribute('aria-expanded');
+    let behandelt = true;
+    if (ev.key === 'ArrowDown') fokus(alle[i + 1]);
+    else if (ev.key === 'ArrowUp') fokus(alle[i - 1]);
+    else if (ev.key === 'Home') fokus(alle[0]);
+    else if (ev.key === 'End') fokus(alle[alle.length - 1]);
+    else if (ev.key === 'ArrowRight') {
+      if (hat && !auf) umschalten(p, true);
+      else if (auf) fokus(alle[i + 1]);
+    } else if (ev.key === 'ArrowLeft') {
+      if (hat && auf && p) umschalten(p, false);
+      else if (p) fokus(alle.find((z) => z.dataset.pfad === p.split('/').slice(0, -1).join('/')));
+    } else if (ev.key === 'Enter' || ev.key === ' ') gehe(p);
+    else behandelt = false;
+    if (behandelt) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  };
+  const baumEintrag = (p: string, name: string, ebene: number, wurzel = false) => {
+    const hat = wurzel || hatUnterordner(p);
+    const auf = wurzel || offen.has(p);
+    const aktiv = p === ordner && !sucht;
+    return (
+      <li
+        key={p || '/'}
+        role="treeitem"
+        data-pfad={p}
+        aria-level={ebene}
+        aria-expanded={hat ? auf : undefined}
+        aria-selected={aktiv}
+        aria-label={name}
+        title={p || projekt.pfad || name}
+        tabIndex={p === fokusPfad ? 0 : -1}
+        onFocus={(ev) => ev.target === ev.currentTarget && setBaumFokus(p)}
+      >
+        <div className={`po-baum-zeile${wurzel ? ' po-baum-wurzel' : ''}${aktiv ? ' aktiv' : ''}`} onClick={() => gehe(p)}>
+          {hat && !wurzel ? (
+            // mit der Maus klickbar; per Tastatur klappen ← und →
+            <span
+              className="po-baum-pfeil"
+              aria-hidden
+              onClick={(ev) => {
+                ev.stopPropagation();
+                umschalten(p);
+              }}
+            >
+              <Symbol name={auf ? 'pfeilUnten' : 'pfeilRechts'} />
+            </span>
+          ) : (
+            <span className="po-baum-pfeil" aria-hidden />
+          )}
+          <span className="po-baum-name" aria-hidden>
+            <Symbol name={wurzel || p === ordner ? 'ordnerOffen' : 'ordner'} /> {name}
+          </span>
+        </div>
+        {hat && auf && unterBaum(p, ebene + 1)}
+      </li>
+    );
+  };
+  const unterBaum = (von: string, ebene: number) => {
     const kinder = unterordner(projekt.eintraege, von);
     if (!kinder.length) return null;
     return (
-      <ul className="po-baum" role={tiefe === 0 ? undefined : 'group'}>
-        {kinder.map((p) => {
-          const name = p.split('/').pop() ?? p;
-          const hatKinder = projekt.eintraege.some((e) => e.ordner && e.pfad.startsWith(`${p}/`));
-          const auf = offen.has(p);
-          return (
-            <li key={p}>
-              <div className={`po-baum-zeile${p === ordner && !sucht ? ' aktiv' : ''}`}>
-                {hatKinder ? (
-                  <button
-                    className="icon po-baum-pfeil"
-                    aria-expanded={auf}
-                    aria-label={`${name} ${auf ? 'zuklappen' : 'aufklappen'}`}
-                    onClick={() =>
-                      setOffen((o) => {
-                        const neu = new Set(o);
-                        if (!neu.delete(p)) neu.add(p);
-                        return neu;
-                      })
-                    }
-                  >
-                    <Symbol name={auf ? 'pfeilUnten' : 'pfeilRechts'} />
-                  </button>
-                ) : (
-                  <span className="po-baum-pfeil" aria-hidden />
-                )}
-                <button className="po-baum-name" aria-current={p === ordner && !sucht ? 'true' : undefined} title={p} onClick={() => gehe(p)}>
-                  <Symbol name={p === ordner ? 'ordnerOffen' : 'ordner'} /> {name}
-                </button>
-              </div>
-              {auf && baum(p, tiefe + 1)}
-            </li>
-          );
-        })}
+      <ul className="po-baum" role="group">
+        {kinder.map((p) => baumEintrag(p, p.split('/').pop() ?? p, ebene))}
       </ul>
     );
   };
@@ -267,12 +337,9 @@ export function ProjektBrowser({
     <Flaeche className="po-browser-view">
       <BreitenLeiste schluessel="ordner:leiste-browser" vorgabe={280} min={200} max={480} titel="Breite des Ordnerbaums" mitteMin={480}>
         <Karte als="aside" titel="Ordner" className="po-browser-baum">
-          <div className={`po-baum-zeile po-baum-wurzel${ordner === '' && !sucht ? ' aktiv' : ''}`}>
-            <button className="po-baum-name" aria-current={ordner === '' && !sucht ? 'true' : undefined} title={projekt.pfad || projekt.name} onClick={() => gehe('')}>
-              <Symbol name="ordnerOffen" /> {projekt.name}
-            </button>
-          </div>
-          {baum('', 0)}
+          <ul className="po-baum po-baum-baum" role="tree" aria-label={`Ordner von „${projekt.name}“`} ref={baumRef} onKeyDown={baumTasten}>
+            {baumEintrag('', projekt.name, 1, true)}
+          </ul>
         </Karte>
       </BreitenLeiste>
       <Karte
@@ -327,7 +394,7 @@ export function ProjektBrowser({
                 {teile.map((t, i) => (
                   <li key={t.pfad}>
                     {i < teile.length - 1 || sucht ? (
-                      <button className="link" onClick={() => gehe(t.pfad)}>
+                      <button className="po-pfad-teil" onClick={() => gehe(t.pfad)}>
                         {t.name}
                       </button>
                     ) : (
@@ -338,24 +405,32 @@ export function ProjektBrowser({
               </ol>
             </nav>
             {desktop && (
-              <button className="small" title="Diesen Ordner im Explorer öffnen" onClick={() => imExplorer(null)}>
-                <Symbol name="extern" /> Im Explorer
+              <button className="small" title="Diesen Ordner im Dateimanager öffnen" onClick={() => imOrdner(null)}>
+                <Symbol name="ordnerOffen" /> Ordner öffnen
               </button>
             )}
           </div>
         }
         fuss={
-          <div className="po-browser-fuss" role="status">
-            {liest ? (
-              <span className="busy">Projektordner wird gelesen …</span>
-            ) : (
-              <span>
-                {anzahl.ordner} Ordner, {anzahl.dateien} {anzahl.dateien === 1 ? 'Datei' : 'Dateien'}
-                {roh.length > MAX_TREFFER && ` – die ersten ${MAX_TREFFER} gezeigt, bitte die Suche eingrenzen`}
-                {gewaehlt && !gewaehlt.ordner && ` · ${gewaehlt.name}, ${groesseText(gewaehlt)}`}
+          <div className="po-browser-fuss">
+            {/* angesagt werden nur Zählung und Rückmeldungen – nicht jeder Schritt der Auswahl */}
+            <span role="status">
+              {liest ? (
+                <span className="busy">Projektordner wird gelesen …</span>
+              ) : (
+                <>
+                  {anzahl.ordner} Ordner, {anzahl.dateien} {anzahl.dateien === 1 ? 'Datei' : 'Dateien'}
+                  {roh.length > MAX_TREFFER && ` – die ersten ${MAX_TREFFER} gezeigt, bitte die Suche eingrenzen`}
+                </>
+              )}
+              {status && <span className="muted"> · {status}</span>}
+            </span>
+            {!liest && gewaehlt && !gewaehlt.ordner && (
+              <span className="po-browser-wahl">
+                {' '}
+                · {gewaehlt.name}, {groesseText(gewaehlt)}
               </span>
             )}
-            {status && <span className="muted"> · {status}</span>}
           </div>
         }
       >

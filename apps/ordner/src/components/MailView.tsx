@@ -4,7 +4,7 @@ import type { MsgKopf } from '@core/mail/msg';
 import { msgKopf } from '@core/mail/msg';
 import { dateiOeffnen } from '@core/platform/projektordner';
 import { logger } from '@core/platform/log';
-import { bestaetigen } from '@core/ui/Rueckfrage';
+import { bestaetigen, meldung as fehlerMelden } from '@core/ui/Rueckfrage';
 import { Flaeche, Karte } from '@core/ui/Karte';
 import { BreitenLeiste } from '@core/ui/Leiste';
 import { Symbol } from '@core/ui/Symbol';
@@ -272,7 +272,16 @@ const herkunftText = (v: MailVorschlag) => (mitAuswahl(v.ursprung) ? weiterleitu
  * selben Ordner, nie überschreibend. Die Mails stehen nach Ordnern gruppiert – so ist klar, was wo liegt. Es gilt das
  * aktive Projekt von ATLAS (`projekt`, schon eingelesen).
  */
-export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; projekt: GeladenerOrdner }) {
+export function MailView({
+  fs: fsVorgabe,
+  projekt: aktiv,
+  onGeaendert,
+}: {
+  fs?: Dateisystem;
+  projekt: GeladenerOrdner;
+  /** nach Umbenennen bzw. Ablegen: ATLAS liest das aktive Projekt neu ein (die Ansicht hier behält ihren Stand) */
+  onGeaendert?: () => void;
+}) {
   const desktop = hatDateisystem();
   const fs = fsVorgabe ?? (desktop ? tauriDateisystem : null);
   const struktur = useOrdner((s) => s.struktur);
@@ -298,7 +307,8 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
     if (!einstellungenGeladen) void useMails.getState().laden();
   }, [einstellungenGeladen]);
 
-  // das aktive Projekt gleich prüfen – es ist schon eingelesen
+  // das aktive Projekt gleich prüfen – es ist schon eingelesen. Nur bei einem anderen Projekt von vorn: liest ATLAS
+  // dasselbe neu ein (etwa nach dem Umbenennen hier), bleiben Zeilen, Eingaben und Rückmeldungen stehen
   useEffect(() => {
     const kennung = ++lauf.current;
     setFehler(null);
@@ -307,7 +317,7 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
       setFehler(e instanceof Error ? e.message : String(e));
       setLaeuft(null);
     });
-  }, [aktiv]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aktiv.pfad, aktiv.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Einlesen ---------- */
 
@@ -489,7 +499,10 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
       }
     }
     setLaeuft(null);
-    if (erfolgreich) log.info(`${erfolgreich} Mails umbenannt in ${projekt.name}`);
+    if (erfolgreich) {
+      log.info(`${erfolgreich} Mails umbenannt in ${projekt.name}`);
+      onGeaendert?.();
+    }
   };
 
   /** Projektcode geändert: Namen neu prüfen, Vorschläge nachführen */
@@ -704,6 +717,7 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
   const ablegen = async (liste: NeueMail[]) => {
     if (!projekt || !fs) return;
     const kennung = lauf.current;
+    let abgelegt = 0;
     for (const m of liste) {
       const t = neuZiel(m);
       if (!t || t.problem || m.status?.art === 'ok') continue;
@@ -734,10 +748,12 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
         setZeilen((alt) => [...alt, zeile]);
         setProjekt((p) => (p ? { ...p, eintraege: [...p.eintraege, { pfad: t.pfad, ordner: false, groesse: m.daten.length, geaendert: Date.now() }] } : p));
         setNeue((alt) => alt.filter((x) => x.id !== m.id));
+        abgelegt++;
       } catch (e) {
         setNeue((alt) => alt.map((x) => (x.id === m.id ? { ...x, status: { art: 'fehler', text: e instanceof Error ? e.message : String(e) } } : x)));
       }
     }
+    if (abgelegt && kennung === lauf.current) onGeaendert?.();
   };
   /** alle bereiten Mails verwerfen – ab zwei mit Rückfrage (in Outlook bleiben sie, aber die Namen von Hand wären weg) */
   const alleVerwerfen = async () => {
@@ -764,7 +780,8 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
   // Themen, die im Projekt schon vorkommen – als Vorschläge für einheitliche Namen
   const themen = useMemo(() => [...new Set(zeilen.filter((z) => z.befund.ok && z.befund.teile).map((z) => z.befund.teile!.thema))].sort((a, b) => a.localeCompare(b, 'de')), [zeilen]);
   const ohneDomain = !eigene.length && zeilen.some((z) => z.vorschlag);
-  // nach Ordnern gruppiert (so ist klar, was wo liegt) – der Projektordner selbst zuerst, dann in der Reihenfolge des Explorers
+  const gruppeId = useId();
+  // nach Ordnern gruppiert (so ist klar, was wo liegt) – der Projektordner selbst zuerst, dann alphabetisch
   const gruppen = useMemo(() => {
     const m = new Map<string, Zeile[]>();
     for (const z of sichtbar) m.set(z.ordner, [...(m.get(z.ordner) ?? []), z]);
@@ -997,10 +1014,10 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
               </p>
             )}
             {!sichtbar.length && <p className="meldung ok">{zeilen.length ? 'Alle Mails sind nach dem Schema benannt.' : 'In diesem Projektordner gibt es keine Mails (.msg).'}</p>}
-            {gruppen.map(([ordner, liste]) => (
-              <section key={ordner} className="po-mail-gruppe" aria-label={`Mails in ${ordner || 'Projektordner (oberste Ebene)'}`}>
+            {gruppen.map(([ordner, liste], gi) => (
+              <section key={ordner} className="po-mail-gruppe" aria-labelledby={`${gruppeId}-${gi}`}>
                 <div className="po-mail-gruppe-kopf">
-                  <h3 title={ordner ? verbinde(projekt.pfad || projekt.name, ordner) : projekt.pfad || projekt.name}>
+                  <h3 id={`${gruppeId}-${gi}`} title={ordner ? verbinde(projekt.pfad || projekt.name, ordner) : projekt.pfad || projekt.name}>
                     <Symbol name="ordner" /> {ordner ? ordner.split('/').join(' › ') : 'Projektordner (oberste Ebene)'}
                     <span className="muted small-text">
                       {' '}
@@ -1008,8 +1025,16 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
                     </span>
                   </h3>
                   {desktop && !fsVorgabe && projekt.pfad && (
-                    <button className="small" title="Diesen Ordner im Explorer öffnen" onClick={() => void oeffneOrdner(ordner ? verbinde(projekt.pfad, ordner) : projekt.pfad).catch(() => undefined)}>
-                      <Symbol name="ordnerOffen" /> Im Explorer
+                    <button
+                      className="small"
+                      title="Diesen Ordner im Dateimanager öffnen"
+                      onClick={() =>
+                        void oeffneOrdner(ordner ? verbinde(projekt.pfad, ordner) : projekt.pfad).catch(
+                          (e) => void fehlerMelden('Ordner ließ sich nicht öffnen', e instanceof Error ? e.message : String(e)),
+                        )
+                      }
+                    >
+                      <Symbol name="ordnerOffen" /> Ordner öffnen
                     </button>
                   )}
                 </div>
@@ -1123,10 +1148,10 @@ export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; 
                             {desktop && !fsVorgabe && projekt.pfad && (
                               <button
                                 className="small"
-                                title="Die Mail in Outlook öffnen"
+                                title="Die Mail mit dem Standardprogramm öffnen"
                                 onClick={() => void dateiOeffnen(projekt.pfad, z.pfad).catch((e) => setFehler(e instanceof Error ? e.message : String(e)))}
                               >
-                                <Symbol name="extern" /> In Outlook öffnen
+                                <Symbol name="extern" /> Mail öffnen
                               </button>
                             )}
                           </details>

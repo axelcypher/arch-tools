@@ -68,12 +68,14 @@ export function App() {
   // Einstiegskarte statt Ansicht: noch nichts geöffnet oder begonnen (Speichern ruht dann)
   const einstieg = !hatGebaeude && !hatFlaechen && !neuBegonnen;
   /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  /** Projekt übernehmen (Projektübersicht bzw. aus ATLAS) – false, wenn abgebrochen */
   const projektGewaehlt = async (g: GewaehltesProjekt) => {
-    if (!(await weiterNachRueckfrage())) return;
+    if (!(await weiterNachRueckfrage())) return false;
     useGrz.getState().load(g.project, g.datei, g.project);
     setBericht(null);
     setNeuBegonnen(true);
     setProjekteOffen(false);
+    return true;
   };
   useProjektdateiAusAtlas(APP_NAMEN.grz.name, projektGewaehlt);
   const onNeu = async () => {
@@ -335,7 +337,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.grz.name}
           offeneDatei={datei}
-          onGewaehlt={projektGewaehlt}
+          onGewaehlt={(g) => void projektGewaehlt(g)}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);

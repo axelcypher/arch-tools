@@ -8,7 +8,8 @@ import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
 import { einstellungenOeffnen, einstellungenPunkt } from '@core/ui/Einstellungen';
 import { zuletztMerken } from '@core/platform/konfig';
 import { logger } from '@core/platform/log';
-import { Flaeche, Karte } from '@core/ui/Karte';
+import { Flaeche } from '@core/ui/Karte';
+import { ProjektEinstieg } from '@core/ui/ProjektWahl';
 import { Symbol } from '@core/ui/Symbol';
 import { atlasSeiteAnmelden } from './components/AtlasEinstellungen';
 import { AssistentView, ladeProjektordner } from './components/AssistentView';
@@ -93,14 +94,23 @@ export function App() {
   };
 
   /** Projekt öffnen (vollständiger Pfad) und zur Ansicht `ziel` – ein offener Abgleich des bisherigen fragt vorher */
+  // Laufkennung des Einlesens: es gilt nur das zuletzt begonnene (Öffnen wie Neueinlesen) – sonst gewänne bei zwei
+  // schnellen Klicks das zuletzt fertige statt des zuletzt gewählten Projekts
+  const lesung = useRef(0);
+  // war die Ansicht zuletzt der Projektbrowser? (beim Hineinwechseln liest er neu ein – nicht nach frischem Öffnen)
+  const warBrowser = useRef(false);
   const projektOeffnen = (pfad: string, ziel: Ansicht = 'browser') => {
     const gleich = !!projekt && projekt.pfad.toLowerCase() === pfad.toLowerCase();
     if (gleich) return setAnsicht(ziel);
     nachRueckfrage('abgleich', () => {
       setStartFehler(null);
       setLiest('Projektordner wird gelesen …');
+      const nr = ++lesung.current;
       void ladeProjektordner(pfad).then(
         (o) => {
+          if (nr !== lesung.current) return;
+          // frisch gelesen: der Projektbrowser liest beim Hineinwechseln nicht gleich noch einmal
+          if (ziel === 'browser') warBrowser.current = true;
           setProjekt(o);
           setAbgleichNr((n) => n + 1);
           setAnsicht(ziel);
@@ -110,6 +120,7 @@ export function App() {
           void zuletztMerken(pfad, APP_NAMEN.ordner.name).catch(() => undefined);
         },
         (e) => {
+          if (nr !== lesung.current) return;
           setLiest(null);
           setStartFehler(`Der Projektordner ließ sich nicht lesen: ${e instanceof Error ? e.message : String(e)}`);
           setAnsicht('start');
@@ -133,7 +144,6 @@ export function App() {
       });
   };
   /** das aktive Projekt frisch einlesen (Projektbrowser, nach dem Abgleich) – der Stand bleibt, bis das Lesen fertig ist */
-  const lesung = useRef(0);
   const projektNeuLesen = () => {
     const p = projekt;
     if (!p?.pfad) return;
@@ -256,7 +266,6 @@ export function App() {
   }, [ansicht, vorlagenordner]);
 
   // zurück in den Projektbrowser: den Projektordner frisch lesen – ein Kollege oder eine andere App kann etwas abgelegt haben
-  const warBrowser = useRef(false);
   useEffect(() => {
     if (ansicht === 'browser' && !warBrowser.current && projekt) projektNeuLesen();
     warBrowser.current = ansicht === 'browser';
@@ -287,7 +296,7 @@ export function App() {
   const dateiPunkte = (): MenuePunkt[] => [
     { text: 'Neues Projekt', symbol: 'plus', titel: 'Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen', aktion: () => setAnsicht('neu') },
     { text: 'Projekt öffnen', symbol: 'ordnerOffen', titel: 'Zur Projektübersicht', aktion: () => setAnsicht('start') },
-    { text: desktop ? 'Anderen Ordner öffnen …' : 'Projektordner einlesen …', titel: 'Einen Projektordner außerhalb der Stammordner öffnen', aktion: () => void andererOrdner() },
+    { text: desktop ? 'Anderen Ordner öffnen …' : 'Projektordner einlesen …', titel: 'Einen Projektordner an beliebiger Stelle öffnen', aktion: () => void andererOrdner() },
     { trenner: true },
     {
       text: 'Exportieren',
@@ -472,14 +481,14 @@ export function App() {
       )}
       {ansicht === 'vorlagen' && <VorlagenView />}
       {ansicht === 'kataster' && <KatasterEinstellungen />}
-      {ansicht === 'mails' && projekt && <MailView key={`${projekt.pfad}-${projekt.name}`} projekt={projekt} />}
+      {ansicht === 'mails' && projekt && <MailView key={`${projekt.pfad}-${projekt.name}`} projekt={projekt} onGeaendert={projektNeuLesen} />}
       {ansicht === 'struktur' && <StrukturView />}
       {logOpen && <LogDialog onClose={() => setLogOpen(false)} />}
     </div>
   );
 }
 
-/** Startseite ohne Stammordner (oder im Browser): neues Projekt bzw. einen Projektordner wählen */
+/** Startseite ohne Stammordner (oder im Browser): der gemeinsame Einstieg – neues Projekt bzw. einen Projektordner öffnen */
 function StartKarten({
   desktop,
   entwurf,
@@ -501,47 +510,38 @@ function StartKarten({
 }) {
   return (
     <Flaeche>
-      <Karte als="main" titel="Projekte">
-        {fehler && (
-          <p className="meldung fehler" role="alert">
-            {fehler}
+      <ProjektEinstieg
+        app="ordner"
+        als="main"
+        text="Ein neues Projekt mit dem Assistenten anlegen oder einen vorhandenen Projektordner öffnen – durchsehen, abgleichen, prüfen und die Mails benennen."
+        meldung={fehler ? { text: fehler, fehler: true } : liest ? { text: liest } : undefined}
+        onNeu={onNeu}
+        onProjekte={liest ? undefined : onWaehlen}
+        fussnote={
+          desktop ? (
+            <>
+              Mit eingestelltem Stammordner stehen hier alle Projektordner zur Auswahl.{' '}
+              <button className="link" onClick={onEinstellungen}>
+                Stammordner einstellen …
+              </button>
+            </>
+          ) : (
+            'Im Browser wird der Projektordner nur gelesen; anlegen und öffnen kann die Desktop-App.'
+          )
+        }
+      >
+        {entwurf && (
+          <p className="po-entwurf">
+            Angefangen: <strong>{entwurf}</strong>{' '}
+            <button className="small" onClick={onNeu}>
+              Weiter mit {entwurf}
+            </button>{' '}
+            <button className="small" title="Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen" onClick={onLeerNeu}>
+              Leer beginnen
+            </button>
           </p>
         )}
-        <div className="po-start">
-          <div className="po-karte">
-            <h3>Neues Projekt anlegen</h3>
-            <p className="muted small-text">Stammdaten erfassen, Umfang und Vorlagen wählen – dann entsteht der Projektordner mit Projektdatei, Ordnern und Vorlagen.</p>
-            <div className="button-row">
-              <button className="primary" onClick={onNeu}>
-                {entwurf ? `Weiter mit ${entwurf}` : 'Neues Projekt'}
-              </button>
-              {entwurf && (
-                <button title="Den angefangenen Entwurf verwerfen und ein neues Projekt mit leerem Formular beginnen" onClick={onLeerNeu}>
-                  Leer beginnen
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="po-karte">
-            <h3>Bestehendes Projekt öffnen</h3>
-            <p className="muted small-text">Den Projektordner durchsehen, abgleichen (fehlende Ordner und Vorlagen, Stammdaten), prüfen und die Mails benennen.</p>
-            <div className="button-row">
-              <button disabled={!!liest} onClick={onWaehlen}>
-                {desktop ? 'Projektordner wählen …' : 'Projektordner einlesen …'}
-              </button>
-              {liest && <span className="busy">{liest}</span>}
-            </div>
-            {desktop && (
-              <p className="muted small-text">
-                Tipp: Unter „Datei“ → „Einstellungen …“ die Stammordner der Projekte eintragen – dann stehen sie hier zur Auswahl.{' '}
-                <button className="link" onClick={onEinstellungen}>
-                  Stammordner einstellen …
-                </button>
-              </p>
-            )}
-          </div>
-        </div>
-      </Karte>
+      </ProjektEinstieg>
     </Flaeche>
   );
 }

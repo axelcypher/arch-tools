@@ -48,9 +48,10 @@ Die Startseite ist die **Projektübersicht** – dieselbe wie in den anderen App
 Benutzer, über alle Apps), darunter die Projektordner je Stammordner als Karten mit Nummer, Bezeichnung und
 Leistungsphasen aus der Projektdatei (im Hintergrund nachgeladen) und der Marke „ohne Projektdatei“, mit Suche. Ein
 Klick auf ein Projekt öffnet es – es wird das **aktive Projekt** und zeigt sich im Projektbrowser. **„Neues Projekt“**
-im Kopf beginnt den Assistenten, „Anderen Ordner …“ öffnet einen Projektordner an beliebiger Stelle (der Ordner muss
-nicht nach dem Schema heißen). Ohne eingestellten Stammordner (und im Browser) stehen hier zwei Karten: neues Projekt
-anlegen (mit „Leer beginnen“, wenn ein Entwurf da ist) bzw. bestehendes Projekt öffnen.
+im Kopf beginnt den Assistenten, „Anderen Ordner öffnen …“ öffnet einen Projektordner an beliebiger Stelle (der Ordner muss
+nicht nach dem Schema heißen). Ohne eingestellten Stammordner (und im Browser) steht hier der gemeinsame Einstieg aller Apps mit „Neues
+Projekt“ und „Projekt wählen …“ (einen Projektordner öffnen); ein angefangener Entwurf steht darunter mit „Weiter mit
+…“ und „Leer beginnen“.
 
 Wer ein anderes Projekt öffnet, während im Abgleich noch nicht Übernommenes steht, wird vorher gefragt („Abgleich
 verwerfen?“ mit *Abbrechen* und *Verwerfen*); dasselbe Projekt erneut zu öffnen oder zur Startseite zu wechseln
@@ -66,23 +67,28 @@ ausgeblendet) und in der Akquise als Akquise; „Wieder aktiv“ schreibt dann �
 „Datei → Einstellungen …“ › „Pfade und Benennung“ mit „Nach oben“/„Nach unten“ – gilt für alle Apps; im ersten entstehen neue Projekte.
 Gibt es genau einen Stammordner, ist er aufgeklappt (ein Archivordner darin nicht). Die Projekte lassen sich sortieren (Ordnername, Nummer –
 neueste zuerst –, zuletzt geändert, Titel) und nach Status filtern (Standard: ohne abgeschlossene; die Wahl gilt
-je Benutzer). Rechtsklick auf ein Projekt: „Öffnen“, „Abgleich“, „Projekt prüfen“, „Mails prüfen“, „Katasterpläne …“, „Im
-Explorer öffnen“, „Planungsphase …“, **„Projekt abschließen“** bzw. „Wieder aktiv“, „Als Akquise kennzeichnen“ und „Anheften“ – angeheftete Projekte stehen ganz
+je Benutzer). Rechtsklick auf ein Projekt: „Öffnen“, „Abgleichen“, „Projekt prüfen“, „Mails prüfen“, „Katasterpläne …“, „Ordner
+Ordner öffnen“, „Planungsphase …“, **„Projekt abschließen“** bzw. „Wieder aktiv“, „Als Akquise kennzeichnen“ und „Anheften“ – angeheftete Projekte stehen ganz
 vorne, in allen Apps. Der Status steht in der Projektdatei (`meta.status`: Akquise, aktiv, abgeschlossen); gesetzt
 wird nur diese Angabe, alles andere in der Datei bleibt. Nummer und Kurzname leitet jede App gleich aus dem
 Ordnernamen ab: Das Schema der Struktur steht dafür in `allgemein.json` (`ordnerSchema`).
 
 ## Projektbrowser
 
-Der Projektordner des aktiven Projekts wie im Explorer: links der **Ordnerbaum** (aufklappbar, mit ziehbarer
+Der Projektordner des aktiven Projekts wie im Dateimanager: links der **Ordnerbaum** (aufklappbar, mit ziehbarer
 Breite), rechts der Inhalt des Ordners mit **Pfadleiste**, *Zurück*, *Vor* und *Nach oben* (Alt+Links, Alt+Rechts,
-Rücktaste), „Im Explorer“ und sortierbaren Spalten Name, Geändert, Typ und Größe (Ordner stehen immer vorn, Namen mit
+Rücktaste), „Ordner öffnen“ und sortierbaren Spalten Name, Geändert, Typ und Größe (Ordner stehen immer vorn, Namen mit
 Zahlen natürlich sortiert: „Plan 9“ vor „Plan 10“). Die **Suche** im Kartenkopf findet Dateien und Ordner im
 aktuellen Ordner samt Unterordnern (jedes Wort muss im Namen vorkommen); die Treffer nennen ihren Ort, Escape leert
 die Suche. Temporäre Dateien von Office und Windows (`~$…`, `Thumbs.db`, `desktop.ini`) blendet er aus. Die Fußzeile
-zählt Ordner und Dateien und zeigt Größe und Namen der gewählten Datei.
+zählt Ordner und Dateien und zeigt Größe und Namen der gewählten Datei; Rückmeldungen („wird geöffnet …“, „Pfad
+kopiert“) verschwinden nach einigen Sekunden.
 
-**Öffnen:** Doppelklick bzw. Enter – wie im Explorer – öffnet einen Ordner im Browser, eine Datei so:
+**Tastatur:** Der Ordnerbaum ist ein Baum mit einem Tab-Stopp: ↑/↓ wandern, → klappt auf bzw. geht in den Ordner, ←
+klappt zu bzw. geht zum übergeordneten, Pos1/Ende, Enter öffnet den Ordner rechts. In der Liste wandern ↑/↓, Enter
+öffnet, die Rücktaste geht nach oben; ↓ im Suchfeld springt in die Treffer.
+
+**Öffnen:** Doppelklick bzw. Enter – wie im Dateimanager – öffnet einen Ordner im Browser, eine Datei so:
 
 | Datei | öffnet |
 |---|---|
@@ -92,8 +98,10 @@ zählt Ordner und Dateien und zeigt Größe und Namen der gewählten Datei.
 
 Die Apps der Suite öffnen die Datei in der Rahmen-App Arkly im jeweiligen Tab (das offene Projekt der App wird
 ersetzt; FABRIO öffnet dazu das Projekt und wechselt zum LV). Das einzeln installierte ATLAS kennt keine anderen Apps:
-Dort öffnet auch eine Projektdatei das Standardprogramm (wenn Windows eines für `.oap` kennt). Rechtsklick auf eine
-Datei: „In … öffnen“, „Mit Standardprogramm öffnen“, „Ordner der Datei öffnen“ (bei Suchtreffern), „Im Explorer
+Dort öffnet auch eine Projektdatei das Standardprogramm (wenn Windows eines für `.oap` kennt). **Programme und
+Skripte** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.msi`, `.lnk` …, etwa aus Mail-Anhängen) startet ein Doppelklick
+erst nach der Rückfrage „Programm starten?“ (*Starten* ist der Gefahr-Knopf). Rechtsklick auf eine
+Datei: „In … öffnen“, „Mit Standardprogramm öffnen“, „Zum Ordner der Datei“ (bei Suchtreffern), „Im Ordner
 zeigen“ und „Pfad kopieren“. „Neu einlesen“ (im Kartenkopf) liest den Projektordner neu, ebenso jeder Wechsel in den
 Browser. Im Browser (ohne Desktop-App) lässt sich der Ordner nur ansehen.
 
@@ -101,7 +109,8 @@ Der Projektbrowser verändert nichts: kein Umbenennen, Verschieben oder Löschen
 
 Technik: Die Befehle `projekt_datei_oeffnen` und `projekt_datei_zeigen`
 ([packages/core/tauri/oeffnen.rs](../packages/core/tauri/oeffnen.rs), in den Hüllen von ATLAS und Arkly) öffnen nur
-Pfade unterhalb des Projektordners, über die Shell des Systems ohne Kommandozeile. Für die Apps der Suite schickt
+Pfade unterhalb des Projektordners – auch nach dem Auflösen von Verknüpfungen bzw. Junctions (kanonisch verglichen) –,
+über die Shell des Systems ohne Kommandozeile. Für die Apps der Suite schickt
 ATLAS `arch-tools:datei-oeffnen` (mit Ziel-App, Projektordner und Datei) an den Rahmen, der die App öffnet und die
 Nachricht zustellt (`packages/core/src/platform/rahmen.ts`); QUADRIO, TERRIO und NUMIO lesen die Projektdatei über
 `useProjektdateiAusAtlas` (`packages/core/src/ui/dateiAusAtlas.ts`), FABRIO über `lvAusAtlas`.
@@ -110,13 +119,13 @@ Nachricht zustellt (`packages/core/src/platform/rahmen.ts`); QUADRIO, TERRIO und
 
 Für bestehende Projekte gibt es keinen Assistenten mehr, sondern den **Abgleich** des aktiven Projekts: dieselben
 Angaben, aber als **Reiter** statt einer Schrittfolge – „Übersicht“ (vorne), „Stammdaten“, „Grundstück“, „Bauherr“,
-„Umfang“, „Beteiligte“ und „Vorlagen“, jeder jederzeit erreichbar. Die Übersicht zeigt, was fehlt und was sich
+„Umfang“, „Beteiligte“ und „Vorlagen“, jeder jederzeit erreichbar (Registerleiste: ←/→, Pos1/Ende wählen sofort). Die Übersicht zeigt, was fehlt und was sich
 ändert (fehlende Ordner und Vorlagen der Struktur, geänderte Angaben der Projektdatei); „Abgleichen“ steht auf jedem
 Reiter und legt das Fehlende an bzw. ergänzt die Projektdatei. Danach liest ATLAS den Projektordner neu. Oben steht
 „Abgleich: <Projekt> · Projektdatei vorhanden“ (bzw. „noch ohne Projektdatei“ oder „nicht lesbar – sie bleibt
 unverändert“). Was für bestehende Projekte unter den Schritten unten steht (Stammdaten aus der Projektdatei, Ordner
 wird nicht umbenannt, nur zeigen, was sich ändert), gilt für den Abgleich. Aus „Ordner prüfen“ führt „Zum Abgleich“
-hierher, ebenso „Abgleich“ im Kontextmenü der Projektübersicht.
+hierher, ebenso „Abgleichen“ im Kontextmenü der Projektübersicht.
 
 ## Neues Projekt (Assistent)
 
@@ -534,7 +543,7 @@ Unbekannte Platzhalter bleiben stehen, damit Tippfehler auffallen.
 ## Ordner prüfen
 
 Das aktive Projekt wird mit der Struktur verglichen – gleich beim Öffnen der Ansicht, ohne erneute Projektwahl
-(„Erneut prüfen“ prüft noch einmal). Gemeldet werden
+(„Erneut prüfen“ liest das Projekt frisch ein und prüft noch einmal). Gemeldet werden
 
 - die **Projektdatei**: vorhanden (mit Nummer, Kurzname, Anlagedatum, Struktur), fehlt (dann gilt die vollständige
   Struktur; stehen Stammdaten noch in einer alten `projekt.json`, gelten deren Leistungsphasen) oder nicht lesbar,
@@ -570,7 +579,8 @@ Vorlagen und die Projektdatei.
 ## Mails
 
 Ansicht **„Mails“** (auch Rechtsklick auf ein Projekt → „Mails prüfen“ und aus „Ordner prüfen“): Mails des aktiven
-Projekts richtig ablegen und benennen – ohne erneute Projektwahl. Das Schema:
+Projekts richtig ablegen und benennen – ohne erneute Projektwahl. Nach dem Umbenennen bzw. Ablegen liest ATLAS das
+Projekt neu ein (Projektbrowser und „Ordner prüfen“ sehen die neuen Namen); die Liste hier bleibt dabei stehen. Das Schema:
 
 ```
 <Projektcode> von|an <Name> <JJMMTT> <Thema>.msg        z. B.  BSP von Muster 261110 Raumaufteilung.msg
@@ -578,8 +588,8 @@ Projekts richtig ablegen und benennen – ohne erneute Projektwahl. Das Schema:
 
 **Prüfen und umbenennen.** Die App sucht im Projektordner mit allen Unterordnern nach Outlook-Mails (.msg)
 und zeigt die, deren Name nicht passt – **nach Ordnern gruppiert** (zuerst die oberste Ebene, dann die Ordner
-alphabetisch, je Gruppe mit Pfad „04 Schriftverkehr › Bauherr“, Anzahl und „Im Explorer“), damit klar ist, was wo
-liegt; „In Outlook öffnen“ an jeder Mail öffnet sie – mit Grund: kein Schema, anderer Projektcode, E-Mail-Adresse statt Nachname,
+alphabetisch, je Gruppe mit Pfad „04 Schriftverkehr › Bauherr“, Anzahl und „Ordner öffnen“), damit klar ist, was wo
+liegt; „Mail öffnen“ (unter „Mail ansehen“) öffnet sie mit dem Standardprogramm. Zu jeder steht der Grund: kein Schema, anderer Projektcode, E-Mail-Adresse statt Nachname,
 Punkt/Unterstrich im Namen, ungültiges Datum, „AW“/„WG“ am Anfang des Themas, Unterstriche, Dateiendungen im Thema
 („.docx“), doppelte Leerzeichen. Für jede schlägt sie den Namen **aus der Mail selbst** vor (gelesen ohne Outlook, auch
 ältere ANSI-Nachrichten):

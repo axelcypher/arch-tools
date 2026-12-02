@@ -190,8 +190,13 @@ describe('ATLAS (Projektordner)', () => {
 
   it('Assistent: neues Projekt Schritt für Schritt – Stammdaten, Umfang, Vorlagen, Anlegen', async () => {
     const host = render();
-    expect(host.textContent).toContain('Neues Projekt anlegen');
-    expect(host.textContent).toContain('Bestehendes Projekt öffnen');
+    // ohne Stammordner: der gemeinsame Einstieg aller Apps mit dem Namen der App
+    const einstieg = host.querySelector('[data-ansicht="start"] .pw-einstieg')!;
+    expect(einstieg.querySelector('h2')?.textContent).toBe('ATLAS');
+    expect([...einstieg.querySelectorAll('.pw-aktionen button')].map((b) => [b.textContent, b.classList.contains('primary')])).toEqual([
+      ['Neues Projekt', false],
+      ['Projekt wählen …', true],
+    ]);
     act(() => knopf(host, 'Neues Projekt').click());
 
     // Stammdaten (P-08): frisch geöffnet keine Fehlerkästen, Pflichtfelder markiert
@@ -291,7 +296,8 @@ describe('ATLAS (Projektordner)', () => {
     expect(neu(host).querySelector('h2')?.textContent).toBe('Stammdaten');
     act(() => host.querySelector<HTMLButtonElement>('.titlebar-projekte')!.click());
     const start = host.querySelector('[data-ansicht="start"]')!;
-    expect(knopf(start, 'Weiter mit 2026-014').className).toContain('primary');
+    expect(start.querySelector('.po-entwurf')?.textContent).toContain('Angefangen: 2026-014');
+    expect(knopf(start, 'Weiter mit 2026-014')).toBeTruthy();
     expect(knopf(start, 'Leer beginnen').title).toContain('Entwurf verwerfen');
     act(() => knopf(start, 'Leer beginnen').click());
     expect(useOrdner.getState().stamm).toMatchObject({ nummer: '', beteiligte: [], bearbeiter: 'TP' });
@@ -880,7 +886,7 @@ describe('ATLAS (Projektordner)', () => {
     expect(lph.map((x) => x.checked)).toEqual([true, true, true, false, false, false, false, false, false]);
     act(() => lph[3].click());
     act(() => knopf(host, 'Übersicht').click());
-    expect(host.querySelector('.po-reiter button[aria-pressed="true"]')?.textContent).toBe('Übersicht');
+    expect(host.querySelector('.po-reiter [role="tab"][aria-selected="true"]')?.textContent).toBe('Übersicht');
     expect(host.querySelector('.po-steckbrief')?.textContent).toContain('Neubau Kita am Park');
     // nur zeigen, was sich ändert: Vorlage, Genehmigungsordner, Projektdatei wird ergänzt
     expect(zeilen(host)).toContain('00 Projekt/2025-007 Notiz.txt');
@@ -1071,14 +1077,14 @@ describe('Startseite mit der gemeinsamen Projektübersicht', () => {
     expect(host.textContent).toContain('LPh 1, 2');
     act(() => knopf(host, 'Neues Projekt').click());
     expect(neu).toBe(1);
-    // Kontextmenü (P-09): öffnen, Abgleich, Katasterpläne, im Explorer öffnen, abschließen (P-15), anheften
+    // Kontextmenü (P-09): öffnen, abgleichen, Katasterpläne, Ordner öffnen, abschließen (P-15), anheften
     const karteVon = (text: string) => [...host.querySelectorAll('.pa-karte')].find((k) => k.textContent?.includes(text)) as HTMLElement;
     act(() => karteVon('Neubau EFH').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 })));
     expect([...host.querySelectorAll('.menue [role="menuitem"]')].map((b) => b.textContent)).toEqual([
       'Öffnen',
-      'Abgleich',
+      'Abgleichen',
       'Katasterpläne …',
-      'Im Explorer öffnen',
+      'Ordner öffnen',
       'Planungsphase …',
       'Projekt abschließen',
       'Als Akquise kennzeichnen',

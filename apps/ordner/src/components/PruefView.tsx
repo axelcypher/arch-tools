@@ -196,11 +196,12 @@ export function PruefView({
         <div className="button-row">
           {g?.pfad && (
             <>
-              <button disabled={!!laeuft} onClick={() => void pruefenPfad(g.pfad)}>
+              {/* das aktive Projekt: ATLAS liest es frisch ein (die Prüfung folgt dem neuen Stand) – sonst nur den Bericht */}
+              <button disabled={!!laeuft} onClick={() => (onGeaendert && g.pfad === projekt.pfad ? onGeaendert() : void pruefenPfad(g.pfad))}>
                 Erneut prüfen
               </button>
               <button onClick={() => void oeffneOrdner(g.pfad).catch((e) => setFehler(String(e)))}>
-                <Symbol name="ordnerOffen" /> Im Explorer öffnen
+                <Symbol name="ordnerOffen" /> Projektordner öffnen
               </button>
             </>
           )}

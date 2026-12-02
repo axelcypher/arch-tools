@@ -32,12 +32,18 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 /** wie in ATLAS: das aktive Projekt wird einmal eingelesen, die Mails gelten ihm */
+/** wie ATLAS: nach Umbenennen bzw. Ablegen liest es das aktive Projekt neu ein (gezählt in `geaendert`) */
+let geaendert = 0;
 function MitProjekt({ fs, pfad }: { fs: SpeicherDateisystem; pfad: string }) {
   const [p, setP] = useState<GeladenerOrdner | null>(null);
   useEffect(() => {
     void ladeProjektordner(pfad, fs).then(setP);
   }, [fs, pfad]);
-  return p ? createElement(MailView, { fs, projekt: p }) : null;
+  const onGeaendert = () => {
+    geaendert++;
+    void ladeProjektordner(pfad, fs).then(setP);
+  };
+  return p ? createElement(MailView, { fs, projekt: p, onGeaendert }) : null;
 }
 const warten = () =>
   act(async () => {
@@ -134,8 +140,11 @@ describe('Mails prüfen und benennen', () => {
     expect(zeile().querySelector('.po-mail-neu')!.textContent).toContain('BSP von Muster 261110 Raumaufteilung.msg');
     // Vorschau der Mail
     expect(zeile().querySelector('.po-mail-vorschau')!.textContent).toContain('Von: Muster, Max');
+    geaendert = 0;
     await act(async () => knopf(zeile(), 'Umbenennen').click());
     await warten();
+    // ATLAS liest das Projekt neu ein – die Zeilen samt Rückmeldung bleiben stehen
+    expect(geaendert).toBe(1);
     const pfade = [...fs.eintraege.keys()].filter((p) => p.endsWith('.msg'));
     expect(pfade).toContain('/p/BSP Sanierung/04 Schriftverkehr/Bauherr/BSP von Muster 261110 Raumaufteilung.msg');
     expect(pfade.some((p) => p.includes('Max.Muster@'))).toBe(false);

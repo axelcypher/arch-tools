@@ -180,6 +180,70 @@ describe('Assistent: Ansichtswechsel', () => {
   });
 });
 
+describe('Aktives Projekt und Abgleich', () => {
+  it('Öffnen liest den Projektordner genau einmal (der Projektbrowser nicht gleich noch einmal); Projektname im Kopf', async () => {
+    await desktopMitProjekt();
+    const liste = vi.spyOn(mock.fs, 'liste');
+    // vollständiges Einlesen des Projektordners (die Übersicht sieht nur flach hinein)
+    const eingelesen = () => liste.mock.calls.filter(([p, tiefe]) => p === 'P:/Projekte/2025-007 Kita' && tiefe > 4).length;
+    const host = render();
+    await projektKarte(host, 'Kita');
+    expect(eingelesen()).toBe(1);
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2025-007 Kita');
+    expect(knopf(host, 'Projektbrowser').getAttribute('aria-pressed')).toBe('true');
+    // erst ein späterer Wechsel in den Browser liest frisch ein
+    act(() => knopf(host, 'Abgleich').click());
+    act(() => knopf(host, 'Projektbrowser').click());
+    await warten();
+    expect(eingelesen()).toBe(2);
+  });
+
+  it('zwei Projekte schnell nacheinander: es gilt das zuletzt gewählte, nicht das zuletzt fertig gelesene', async () => {
+    await desktopMitProjekt();
+    const host = render();
+    for (let i = 0; i < 10 && !karte(host, '2024-001'); i++) await warten();
+    const echt = mock.fs.liste.bind(mock.fs);
+    let freigeben!: () => void;
+    mock.fs.liste = async (wurzel, tiefe) => {
+      if (wurzel === 'P:/Projekte/2025-007 Kita') await new Promise<void>((r) => (freigeben = r));
+      return echt(wurzel, tiefe);
+    };
+    await act(async () => karte(host, 'Kita')!.click());
+    await act(async () => karte(host, '2024-001')!.click());
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2024-001 Altbau');
+    freigeben();
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.titlebar-project')?.textContent).toBe('2024-001 Altbau');
+  });
+
+  it('Abgleich: Registerleiste mit ←/→, Pos1/Ende; Eingaben bleiben, wenn ATLAS den Projektordner neu einliest', async () => {
+    await desktopMitProjekt();
+    const host = render();
+    await zumAbgleich(host);
+    const reiter = () => [...abgleich(host).querySelectorAll<HTMLButtonElement>('[role="tablist"] [role="tab"]')];
+    expect(reiter().map((r) => r.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1]);
+    expect(abgleich(host).querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(reiter()[0].id);
+    act(() => reiter()[0].focus());
+    act(() => void reiter()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    expect(reiter()[1].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(reiter()[1]);
+    act(() => void reiter()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
+    expect(document.activeElement?.textContent).toBe('Vorlagen');
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })));
+    expect(document.activeElement?.textContent).toBe('Übersicht');
+    act(() => knopf(abgleich(host), 'Stammdaten').click());
+    eingabe(feld(abgleich(host), 'Bezeichnung des Vorhabens'), 'Neubau Kita am Park');
+    // inzwischen legt jemand einen Ordner an; der Wechsel in den Browser liest neu ein
+    await mock.fs.ordnerAnlegen('P:/Projekte/2025-007 Kita', '99 Neu von Hand');
+    act(() => knopf(host, 'Projektbrowser').click());
+    for (let i = 0; i < 5; i++) await warten();
+    expect(host.querySelector('.po-browser-tabelle')?.textContent).toContain('99 Neu von Hand');
+    act(() => knopf(host, 'Abgleich').click());
+    expect(feld(abgleich(host), 'Bezeichnung des Vorhabens').value).toBe('Neubau Kita am Park');
+  });
+});
+
 describe('Assistent: Fokus, Schrittleiste, Meldungen', () => {
   it('Fokus nach jedem Schrittwechsel; „Weiter“ trotz Fehler führt zum ersten offenen Feld; Strg+Enter am Fokus (Pflicht 4, 8)', async () => {
     const host = render();
