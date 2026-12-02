@@ -125,8 +125,9 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   im Fuß der Karte; die OZ-Spalte bleibt beim seitlichen Rollen stehen.
 - Ein Zahlenfeld übernimmt nur, was geändert wurde: Ein Einheitspreis mit drei Nachkommastellen (z. B. aus GAEB),
   der gerundet angezeigt wird, bleibt beim Durchklicken unverändert.
-- **Eigenschaften** des gewählten Elements (Seitenkarte rechts, Breite ziehbar): OZ, Kurztext, Langtext (fett, kursiv, unterstrichen, Aufzählung –
-  übernommen beim Verlassen, ein Schritt im Verlauf), Menge, Einheit (Vorschläge), Einheitspreis des
+- **Eigenschaften** des gewählten Elements (Seitenkarte rechts, Breite ziehbar): OZ, Kurztext, Langtext (fett, kursiv, unterstrichen, Aufzählung;
+  Tab setzt einen Tabulator, zum nächsten Feld Esc und dann Tab, zurück zur Tabelle zweimal Esc;
+  der Hinweis steht unter dem Feld – übernommen beim Verlassen, ein Schritt im Verlauf), Menge, Einheit (Vorschläge), Einheitspreis des
   Kostenansatzes, **Art der Position** (Normal-, Bedarfs-, Grund-, Wahl-, Zulageposition), Kostengruppe nach
   DIN 276, Nachtrag (0 = Hauptauftrag) und der Gesamtbetrag. In LV-Dateien des Originalprogramms gibt es nur
   Normal- und Bedarfspositionen (Grund-, Wahl- und Zulagepositionen nur im eigenen Format).
