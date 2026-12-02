@@ -39,7 +39,7 @@ describe('RTF', () => {
     const f = [{ laeufe: [{ text: 'Größe ' }, { text: 'fett', fett: true }, { text: ' {Klammer} \\' }] }, { laeufe: [] }, { laeufe: [{ text: '€ 100' }], liste: 'punkt' as const }];
     const rtf = rtfSchreiben(f);
     expect(rtf).toContain("Gr\\'F6\\'DFe");
-    expect(rtf).toContain('\\pard\\plain\\plain\\fs20\\par\n');
+    expect(rtf).toContain('\\pard\\plain\\wpparid0\\plain\\fs20\\par\n');
     expect(rtf).toContain('{\\generator WPTools_7.270;}'.replace('{', '{\\*'));
     const zurueck = rtfLesen(rtf);
     expect(alsText(zurueck)).toBe('Größe fett {Klammer} \\\n\n• € 100');

@@ -2,7 +2,9 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Langtext } from './components/lv/Langtext';
+import { Langtext, bieterangabeHtml, alsHtml, ausHtml, einzugAendern, farbIndex } from './components/lv/Langtext';
+import type { Formattext } from './format/rtf';
+import { ERGAENZUNG_BIETER } from './format/rtf';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,5 +99,116 @@ describe('Langtext: Tab', () => {
     ansEnde(flaeche);
     expect(tab(flaeche, true).defaultPrevented).toBe(false);
     expect(flaeche.textContent).toBe('Mauerwerk');
+  });
+});
+
+describe('Langtext: Formate wie AVAPLAN (Farbe, Einzug, Listen, Bieterangabe)', () => {
+  const flaecheMit = (html: string) => {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('Farbe, Einzug, Nummerierung und Bieterangabe überstehen den Weg durch den Editor', () => {
+    const f: Formattext = [
+      { laeufe: [{ text: 'Achtung', fett: true, farbe: 1 }, { text: ' Bestand prüfen' }] },
+      { laeufe: [{ text: 'Eingerückt' }], einzug: 1440 },
+      { laeufe: [{ text: 'Erstens' }], liste: 'nummer' },
+      { laeufe: [{ text: 'Zweitens' }], liste: 'nummer' },
+      { laeufe: [{ text: "Hersteller:\n'....'", ergaenzung: `${ERGAENZUNG_BIETER}_NR=1` }, { text: "Typ: '...'", ergaenzung: `${ERGAENZUNG_BIETER}_NR=2` }] },
+      { laeufe: [], ergaenzung: `${ERGAENZUNG_BIETER}_NR=2` },
+      { laeufe: [{ text: '', ergaenzung: `${ERGAENZUNG_BIETER}_NR=3` }, { text: 'Ende' }] },
+    ];
+    expect(ausHtml(flaecheMit(alsHtml(f)))).toEqual(f);
+    // leere Bieterangabe im letzten Absatz bleibt
+    const schluss: Formattext = [{ laeufe: [{ text: 'Text' }] }, { laeufe: [{ text: '', ergaenzung: `${ERGAENZUNG_BIETER}_NR=4` }] }];
+    expect(ausHtml(flaecheMit(alsHtml(schluss)))).toEqual(schluss);
+  });
+
+  it('Farben aus dem Browser (font color, style rgb) werden zum Index der Farbtabelle; fremde Farben entfallen', () => {
+    expect(farbIndex('#FF0000')).toBe(1);
+    expect(farbIndex('rgb(0, 128, 0)')).toBe(2);
+    expect(farbIndex('#00f')).toBe(3);
+    expect(farbIndex('#123456')).toBeUndefined();
+    const el = flaecheMit('<p><font color="#0000ff">blau</font> <span style="color: rgb(255, 0, 0)">rot</span> <font color="#123456">fremd</font></p>');
+    expect(ausHtml(el)[0].laeufe).toEqual([{ text: 'blau', farbe: 3 }, { text: ' ' }, { text: 'rot', farbe: 1 }, { text: ' fremd' }]);
+  });
+
+  it('Einzug vergrößern/verkleinern ändert die markierten Absätze in Stufen und kommt als einzug an', () => {
+    const el = flaecheMit('<p>eins</p><p>zwei</p><ul><li>Liste</li></ul>');
+    const r = document.createRange();
+    r.setStart(el.querySelectorAll('p')[0].firstChild!, 1);
+    r.setEnd(el.querySelectorAll('p')[1].firstChild!, 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    expect(einzugAendern(el, 1)).toBe(true);
+    einzugAendern(el, 1);
+    expect(ausHtml(el).map((a) => a.einzug)).toEqual([1440, 1440, undefined]);
+    einzugAendern(el, -1);
+    einzugAendern(el, -1);
+    einzugAendern(el, -1);
+    expect(ausHtml(el).map((a) => a.einzug)).toEqual([undefined, undefined, undefined]);
+    expect(el.querySelector('p')!.hasAttribute('style')).toBe(false);
+  });
+
+  it('die eingefügte Bieterangabe ist eine Textergänzung mit Lücke zwischen Hochkommas; zwei eingefügte bleiben getrennt', () => {
+    const el = flaecheMit(`<p>${bieterangabeHtml()}${bieterangabeHtml()}</p>`);
+    const [absatz] = ausHtml(el);
+    const [a, b] = absatz.laeufe.filter((l) => l.ergaenzung);
+    expect(a.text).toBe("Hersteller / Typ:\n'..................................................'\nvom Bieter einzutragen");
+    expect(a.ergaenzung).toMatch(new RegExp(`^${ERGAENZUNG_BIETER}_NR=`));
+    expect(b.ergaenzung).not.toBe(a.ergaenzung);
+  });
+
+  it('Einzug wirkt auch, wenn die ganze Fläche markiert ist (Strg+A)', () => {
+    const el = flaecheMit('<p>eins</p><p>zwei</p>');
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    expect(einzugAendern(el, 1)).toBe(true);
+    expect(ausHtml(el).map((a) => a.einzug)).toEqual([720, 720]);
+  });
+
+  it('die Formatleiste bietet Schrift, Farben, Listen, Einzug, ² ³ und Bieterangabe in benannten Gruppen und ist mit Pfeiltasten bedienbar', () => {
+    zeige(() => {});
+    const gruppen = [...document.querySelectorAll('[role="toolbar"] [role="group"]')].map((g) => g.getAttribute('aria-label'));
+    expect(gruppen).toEqual(['Schrift', 'Absatz', 'Einfügen']);
+    const knoepfe = [...document.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+    // Name wie für Screenreader: aria-label, sonst der sichtbare Text
+    const namen = knoepfe.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    expect(namen).toEqual([
+      'Fett',
+      'Kursiv',
+      'Unterstrichen',
+      'Schriftfarbe Rot',
+      'Schriftfarbe Grün',
+      'Schriftfarbe Blau',
+      'Ohne Format',
+      '• Liste',
+      '1. Liste',
+      'Einzug verkleinern',
+      'Einzug vergrößern',
+      'Zeichen ² einfügen',
+      'Zeichen ³ einfügen',
+      'Bieterangabe einfügen',
+    ]);
+    // eine Station der Tab-Folge; ←/→, Pos1/Ende wechseln den Knopf
+    expect(knoepfe.map((b) => b.tabIndex)).toEqual(knoepfe.map((_, i) => (i === 0 ? 0 : -1)));
+    const taste = (key: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+    act(() => knoepfe[0].focus());
+    taste('ArrowRight');
+    expect(document.activeElement).toBe(knoepfe[1]);
+    expect(knoepfe[1].tabIndex).toBe(0);
+    expect(knoepfe[0].tabIndex).toBe(-1);
+    taste('End');
+    expect(document.activeElement).toBe(knoepfe.at(-1));
+    taste('ArrowRight');
+    expect(document.activeElement).toBe(knoepfe[0]);
+    taste('ArrowLeft');
+    expect(document.activeElement).toBe(knoepfe.at(-1));
+    taste('Home');
+    expect(document.activeElement).toBe(knoepfe[0]);
   });
 });

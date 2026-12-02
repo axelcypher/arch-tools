@@ -144,12 +144,19 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   (gerundet auf die angezeigten Stellen, ohne Angabe auf drei) – praktisch für den Mengenansatz.
 - Ein Zahlenfeld übernimmt nur, was geändert wurde: Ein Einheitspreis mit drei Nachkommastellen (z. B. aus GAEB),
   der gerundet angezeigt wird, bleibt beim Durchklicken unverändert.
-- **Eigenschaften** des gewählten Elements (Seitenkarte rechts, Breite ziehbar): OZ, Kurztext, Langtext (fett, kursiv, unterstrichen, Aufzählung;
-  Tab setzt einen Tabulator, zum nächsten Feld Esc und dann Tab, zurück zur Tabelle zweimal Esc;
+- **Eigenschaften** des gewählten Elements (Seitenkarte rechts, Breite ziehbar): OZ, Kurztext, Langtext (siehe
+  „Langtext“ unten; Tab setzt einen Tabulator, zum nächsten Feld Esc und dann Tab, zurück zur Tabelle zweimal Esc;
   der Hinweis steht unter dem Feld – übernommen beim Verlassen, ein Schritt im Verlauf), Menge, Einheit (Vorschläge), Einheitspreis des
   Kostenansatzes, **Art der Position** (Normal-, Bedarfs-, Grund-, Wahl-, Zulageposition), Kostengruppe nach
   DIN 276, Nachtrag (0 = Hauptauftrag) und der Gesamtbetrag. In LV-Dateien des Originalprogramms gibt es nur
   Normal- und Bedarfspositionen (Grund-, Wahl- und Zulagepositionen nur im eigenen Format).
+- **Langtext**: Die Formatleiste bietet genau das, was der Langtext-Editor des Originalprogramms kennt und die LV-Datei
+  verlustfrei aufnimmt – fett, kursiv, unterstrichen, Schriftfarbe (Rot, Grün, Blau; gespeichert als Index der
+  RTF-Farbtabelle), „Ohne Format“ (Formatierung entfernen), Aufzählung, Nummerierung, Einzug in Stufen von 1,27 cm, die
+  Zeichen ² und ³ sowie **Bieterangaben** (Textergänzungen: „Hersteller / Typ:“, eine Lücke zwischen Hochkommas und „vom
+  Bieter einzutragen“; das Originalprogramm erkennt sie als Textergänzung des Bieters, siehe Formatabschnitt unten). Die
+  Leiste ist eine Station der Tab-Folge, ←/→ wechseln den Knopf. Tabellen, Hoch- und Tiefstellung und Schriftgrößen gibt
+  es bewusst nicht: Das Originalprogramm kann sie im Langtext nicht darstellen, sie gingen beim Öffnen dort verloren.
 - **Vorlagetexte** (eigene Datenbank statt externer Textquellen) für Positionen, Vorbemerkungen und Hinweise –
   Bibliothek und Editor in einem Dialog („LV“ › „Vorlagetexte …“, „Hinzufügen“ › „Aus Vorlage …“, „Text aus Vorlage …“
   im Eigenschaftsbereich). Links die **Gruppen** mit Anzahl („Neue Gruppe …“, „Umbenennen …“ – vor dem Zusammenführen
@@ -423,7 +430,10 @@ der Speicherort, verwirft die Seite ihren Entwurf und sagt es.
 
 zlib-komprimiertes XML (UTF-8 mit BOM, CRLF), Wurzel `<AVAPLANStudio V="V1.0" T="LV">`. Fast alles steht als
 `<Parameter Name="…" Value="…"/>` in ParameterListen; Langtexte als RTF (WPTools) im Attribut, mit `&apos;` und
-rohen Zeilenumbrüchen.
+rohen Zeilenumbrüchen. Im Langtext: Absätze `\wpparid0\plain\fs20 …\par`, Farbe `\cfN`, Einzug `\liN` (bis `\pard`),
+Listen `\ls1\ilvl2` (Nummerierung) bzw. `\ls2\ilvl0` (Punkt) mit `{\listtext …}` und Listentabelle hinter dem Kopf,
+Textergänzungen als `{\*\bkmkstart APTSE=2_TE=B_NR=n}…{\*\bkmkend …}` (auch über zwei Absätze). Weitere Parameter
+der Position (Mengenermittlung `MELinked` mit `QuantityCalc`, `Notiz`) bleiben beim Speichern unangetastet.
 
 | Element | Inhalt |
 |---|---|

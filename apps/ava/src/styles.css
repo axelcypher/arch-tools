@@ -385,9 +385,74 @@
 
 .ava-langtext-leiste {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  padding: var(--s1);
   border-bottom: 1px solid var(--line-soft);
+  /* schneidet die Trennlinie einer Gruppe ab, die nach dem Umbruch am Zeilenanfang steht */
+  overflow: hidden;
+}
+
+/* Gruppen der Formatleiste (Schrift, Absatz, Einfügen); die Trennlinie steht mitten in der Lücke davor */
+.ava-langtext-gruppe {
+  position: relative;
+  display: flex;
+  gap: var(--s1);
+}
+
+.ava-langtext-gruppe::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--s3) / -2);
+  border-left: 1px solid var(--line-soft);
+}
+
+/* Schriftfarben des Langtexts (Index der RTF-Farbtabelle: 1 Rot, 2 Grün, 3 Blau) – eigene Inhaltsfarben, nicht die
+   Status- oder App-Farben; je Schema mindestens 4,5:1 auf dem Feldhintergrund */
+:root {
+  --ava-schrift-rot: #c62828;
+  --ava-schrift-gruen: #2e7d32;
+  --ava-schrift-blau: #1d4ed8;
+}
+
+:root[data-theme='dunkel'] {
+  --ava-schrift-rot: #ff8a80;
+  --ava-schrift-gruen: #81c784;
+  --ava-schrift-blau: #8ab4f8;
+}
+
+.ava-farbe-1,
+.ava-langtext-flaeche font[data-farbe='1'],
+.ava-langtext-flaeche font[color='#ff0000' i] {
+  color: var(--ava-schrift-rot);
+}
+
+.ava-farbe-2,
+.ava-langtext-flaeche font[data-farbe='2'],
+.ava-langtext-flaeche font[color='#008000' i] {
+  color: var(--ava-schrift-gruen);
+}
+
+.ava-farbe-3,
+.ava-langtext-flaeche font[data-farbe='3'],
+.ava-langtext-flaeche font[color='#0000ff' i] {
+  color: var(--ava-schrift-blau);
+}
+
+.ava-farbmuster {
+  font-weight: 600;
+  text-decoration: underline 3px;
+  text-underline-offset: 2px;
+}
+
+/* Bieterangabe (Textergänzung): der Bieter trägt zwischen den Hochkommas ein – getönt wie ein Hinweis, damit sie sich
+   von farbigem Text abhebt */
+.ava-langtext-flaeche mark.ava-ergaenzung {
+  background: var(--warn-bg);
+  color: inherit;
+  border-bottom: 1px dashed var(--warn-text);
 }
 
 .ava-langtext-flaeche {

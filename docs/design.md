@@ -216,7 +216,9 @@ eine neue App bekommt dort ihren Eintrag. **Bernstein** (`--ausgabe`) gibt es nu
 **Feste Farben – begründete Ausnahmen:** Zeichenfläche und Papier (siehe Grundsätze) sowie der Schließen-Knopf der
 Titelleiste (`.wc-close:hover` in `#c42b1c` mit weißem Symbol), weil Windows ihn in jedem Schema so zeigt und man ihn
 daran erkennt. Ebenso der Saum von Statuspunkt und Ampel (`rgba(0, 0, 0, 0.2)`): Er soll auf jedem Grund leicht
-dunkler sein als der Punkt selbst.
+dunkler sein als der Punkt selbst. Und die Schriftfarben im Langtext von FABRIO (`--ava-schrift-rot`, `-gruen`,
+`-blau` in `apps/ava/src/styles.css`): Sie sind Inhalt eines gespeicherten Dokuments, keine Status- oder App-Farbe,
+und haben je Schema einen eigenen Wert mit mindestens 4,5:1 auf `--input-bg`.
 
 **Auswahl auf Fotos** immer mit Saum zeichnen: Magenta allein hat auf mittleren Fototönen (Putz, Ziegel, Himmel) kaum
 Helligkeitskontrast. Unter der Linie in `--sel-foto` liegt ein Doppelsaum, außen 1px weiß, innen 1px `rgba(0, 0, 0, 0.5)`.
