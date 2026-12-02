@@ -152,10 +152,10 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Normal- und Bedarfspositionen (Grund-, Wahl- und Zulagepositionen nur im eigenen Format).
 - **Langtext**: Die Formatleiste bietet genau das, was der Langtext-Editor des Originalprogramms kennt und die
   LV-Datei verlustfrei aufnimmt – fett, kursiv, unterstrichen, Schriftfarbe (Rot, Grün, Blau; gespeichert als Index der
-  RTF-Farbtabelle), „Formatierung entfernen“, Aufzählung, Nummerierung, Einzug in Stufen von 1,27 cm, die Zeichen ² und
+  RTF-Farbtabelle), „Ohne Format“ (Formatierung entfernen), Aufzählung, Nummerierung, Einzug in Stufen von 1,27 cm, die Zeichen ² und
   ³ sowie **Bieterangaben** (Textergänzungen: „Hersteller / Typ:“, eine Lücke zwischen Hochkommas und „vom Bieter
-  einzutragen“, gespeichert als Lesezeichen `APTSE=2_TE=B_NR=n` wie im Original, beim Speichern fortlaufend
-  nummeriert). Tabellen, Hoch- und Tiefstellung und Schriftgrößen gibt es bewusst nicht: Das Originalprogramm kann sie
+  einzutragen“; das Originalprogramm erkennt sie als Textergänzung des Bieters, siehe Formatabschnitt unten). Die
+  Leiste ist eine Station der Tab-Folge, ←/→ wechseln den Knopf. Tabellen, Hoch- und Tiefstellung und Schriftgrößen gibt es bewusst nicht: Das Originalprogramm kann sie
   im Langtext nicht darstellen, sie gingen beim Öffnen dort verloren.
 - **Vorlagetexte** (eigene Datenbank statt externer Textquellen) für Positionen, Vorbemerkungen und Hinweise –
   Bibliothek und Editor in einem Dialog („LV“ › „Vorlagetexte …“, „Hinzufügen“ › „Aus Vorlage …“, „Text aus Vorlage …“

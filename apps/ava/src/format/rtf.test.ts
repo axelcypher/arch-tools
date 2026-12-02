@@ -5,7 +5,7 @@ import { ERGAENZUNG_BIETER, STANDARD_KOPF, gleicherText, rtfLesen, rtfSchreiben 
 /** Langtext im Aufbau wie AVAPLAN (WPTools) – frei erfunden, nur die Steuerwörter entsprechen dem Original */
 const MUSTER =
   STANDARD_KOPF +
-  '{\\*\\listtable{\\list\\listtemplateid1{\\listlevel\\levelnfc0{\\leveltext\\\'02\\\'00.;}{\\levelnumbers\\\'01;}}\\listid1}}' +
+  "{\\*\\listtable{\\list\\listtemplateid1{\\listlevel\\levelnfc0{\\leveltext\\'02\\'00.;}{\\levelnumbers\\'01;}}\\listid1}}" +
   '{\\*\\listoverridetable{\\listoverride\\listid1\\listoverridecount0\\ls1}}' +
   '{\\wpparid0\\plain\\fs20 Normal \\cf1 rot\\cf0  wieder normal\\par\n' +
   '\\li720\\wpparid0\\plain\\fs20 Eingerückt\\par\n' +
@@ -29,9 +29,9 @@ describe('RTF wie AVAPLAN: Farbe, Einzug, Listen, Textergänzungen', () => {
     expect(f[5]).toEqual({ laeufe: [{ text: 'Danach ohne Einzug' }] });
   });
 
-  it('liest eine Textergänzung über zwei Absätze als zusammenhängende Läufe (Name ohne Nummer)', () => {
-    expect(f[6].laeufe).toEqual([{ text: "Fabrikat:\n'", ergaenzung: ERGAENZUNG_BIETER }]);
-    expect(f[7].laeufe).toEqual([{ text: ".....'", ergaenzung: ERGAENZUNG_BIETER }]);
+  it('liest eine Textergänzung über zwei Absätze als zusammenhängende Läufe (Kennung = Name des Lesezeichens)', () => {
+    expect(f[6].laeufe).toEqual([{ text: "Fabrikat:\n'", ergaenzung: 'APTSE=2_TE=B_NR=7' }]);
+    expect(f[7].laeufe).toEqual([{ text: ".....'", ergaenzung: 'APTSE=2_TE=B_NR=7' }]);
     expect(f[7].einzug).toBeUndefined();
   });
 
@@ -41,12 +41,7 @@ describe('RTF wie AVAPLAN: Farbe, Einzug, Listen, Textergänzungen', () => {
   });
 
   it('schreibt Listen wie AVAPLAN: Listentabelle hinter dem Kopf, \\ls1\\ilvl2 bzw. \\ls2\\ilvl0, \\pard nach der Liste', () => {
-    const text: Formattext = [
-      { laeufe: [{ text: 'a' }], liste: 'nummer' },
-      { laeufe: [{ text: 'b' }], liste: 'nummer' },
-      { laeufe: [{ text: 'c' }], liste: 'punkt' },
-      { laeufe: [{ text: 'd' }] },
-    ];
+    const text: Formattext = [{ laeufe: [{ text: 'a' }], liste: 'nummer' }, { laeufe: [{ text: 'b' }], liste: 'nummer' }, { laeufe: [{ text: 'c' }], liste: 'punkt' }, { laeufe: [{ text: 'd' }] }];
     const rtf = rtfSchreiben(text);
     expect(rtf).toContain('{\\*\\listtable');
     expect(rtf).toContain('{\\*\\listoverridetable');
@@ -65,7 +60,7 @@ describe('RTF wie AVAPLAN: Farbe, Einzug, Listen, Textergänzungen', () => {
   });
 
   it('nummeriert Textergänzungen fortlaufend neu – auch kopierte mit gleichem Namen werden zwei Lesezeichen', () => {
-    const te = (text: string) => ({ text, ergaenzung: ERGAENZUNG_BIETER });
+    const te = (text: string) => ({ text, ergaenzung: `${ERGAENZUNG_BIETER}_NR=1` });
     const rtf = rtfSchreiben([{ laeufe: [te("Hersteller: '...'")] }, { laeufe: [] }, { laeufe: [{ text: 'davor ' }, te("Typ: '...'"), { text: ' danach', fett: true }] }]);
     expect(rtf).toContain("{\\*\\bkmkstart APTSE=2_TE=B_NR=1}Hersteller: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=1}");
     expect(rtf).toContain("davor {\\*\\bkmkstart APTSE=2_TE=B_NR=2}Typ: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=2}{\\b  danach}");
@@ -75,6 +70,45 @@ describe('RTF wie AVAPLAN: Farbe, Einzug, Listen, Textergänzungen', () => {
     const rtf = rtfSchreiben([{ laeufe: [{ text: 'Achtung', fett: true, farbe: 1 }] }]);
     expect(rtf).toContain('{\\b\\cf1 Achtung}');
     expect(rtfLesen(rtf)[0].laeufe).toEqual([{ text: 'Achtung', fett: true, farbe: 1 }]);
+  });
+
+  it('zwei angrenzende Ergänzungen bleiben getrennt – in Folgeabsätzen und direkt nebeneinander im selben Absatz', () => {
+    const rtf =
+      STANDARD_KOPF +
+      "{\\wpparid0\\plain\\fs20 {\\*\\bkmkstart APTSE=2_TE=B_NR=1}Hersteller: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=1}\\par\n" +
+      "\\wpparid0\\plain\\fs20 {\\*\\bkmkstart APTSE=2_TE=B_NR=2}Typ: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=2}{\\*\\bkmkstart APTSE=2_TE=B_NR=3}Farbe: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=3}\\par\n}}";
+    const neu = rtfSchreiben(rtfLesen(rtf), rtf);
+    expect(neu.match(/bkmkstart [^}]*/g)).toEqual(['bkmkstart APTSE=2_TE=B_NR=1', 'bkmkstart APTSE=2_TE=B_NR=2', 'bkmkstart APTSE=2_TE=B_NR=3']);
+    expect(neu).toContain('{\\*\\bkmkend APTSE=2_TE=B_NR=1}\\par');
+    expect(neu).toContain("Typ: '...'{\\*\\bkmkend APTSE=2_TE=B_NR=2}{\\*\\bkmkstart APTSE=2_TE=B_NR=3}Farbe");
+  });
+
+  it('leere Ergänzung und Ergänzung über einen leeren Absatz bleiben erhalten', () => {
+    const rtf =
+      STANDARD_KOPF +
+      '{\\wpparid0\\plain\\fs20 A{\\*\\bkmkstart APTSE=2_TE=B_NR=1}{\\*\\bkmkend APTSE=2_TE=B_NR=1}B\\par\n' +
+      "\\wpparid0\\plain\\fs20 {\\*\\bkmkstart APTSE=2_TE=B_NR=2}Hersteller:\\par\n\\pard\\plain\\wpparid0\\plain\\fs20\\par\n\\wpparid0\\plain\\fs20 '...'{\\*\\bkmkend APTSE=2_TE=B_NR=2}\\par\n}}";
+    const f = rtfLesen(rtf);
+    expect(f[0].laeufe).toEqual([{ text: 'A' }, { text: '', ergaenzung: 'APTSE=2_TE=B_NR=1' }, { text: 'B' }]);
+    expect(f[2]).toEqual({ laeufe: [], ergaenzung: 'APTSE=2_TE=B_NR=2' });
+    const neu = rtfSchreiben(f, rtf);
+    expect(neu).toContain('A{\\*\\bkmkstart APTSE=2_TE=B_NR=1}{\\*\\bkmkend APTSE=2_TE=B_NR=1}B');
+    expect(neu.match(/bkmkstart [^}]*/g)).toEqual(['bkmkstart APTSE=2_TE=B_NR=1', 'bkmkstart APTSE=2_TE=B_NR=2']);
+    expect(gleicherText(rtfLesen(neu), f)).toBe(true);
+  });
+
+  it('abweichende Farbtabelle im übernommenen Kopf: Standardtabelle, Farben über den RGB-Wert umgerechnet', () => {
+    const kopf = STANDARD_KOPF.replace(/\{\\colortbl[^}]*\}/, '{\\colortbl\\red0\\green0\\blue0;\\red0\\green0\\blue255;}');
+    const vorher = kopf + '{\\plain\\fs20 x\\par\n}}';
+    // Index 1 der alten Tabelle ist Blau – in der Standardtabelle Index 3
+    const neu = rtfSchreiben([{ laeufe: [{ text: 'blau', farbe: 1 }] }], vorher);
+    expect(neu).toContain(/\{\\colortbl[^}]*\}/.exec(STANDARD_KOPF)![0]);
+    expect(neu).toContain('{\\cf3 blau}');
+  });
+
+  it('ohne Symbolschrift im Kopf steht der Listenpunkt in der Grundschrift', () => {
+    const vorher = STANDARD_KOPF.replace('{\\f1\\fnil\\fcharset2 Symbol;}', '') + '{\\plain\\fs20 x\\par\n}}';
+    expect(rtfSchreiben([{ laeufe: [{ text: 'a' }], liste: 'punkt' }], vorher)).toContain("{\\listtext\\fs20 \\'B7\\tab}");
   });
 
   it('Lesezeichen ohne Textergänzung (andere Programme) bleiben ohne Kennzeichen', () => {

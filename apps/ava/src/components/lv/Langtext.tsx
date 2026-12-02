@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent as TastenEreignis, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Absatz, Formattext, Lauf } from '../../format/rtf';
-import { EINZUG_MAX, EINZUG_STUFE, ERGAENZUNG_BIETER, FARBEN, gleicheArt, gleicherText, laufNormal } from '../../format/rtf';
+import { EINZUG_MAX, EINZUG_STUFE, FARBEN, gleicheArt, gleicherText, laufNormal, neueErgaenzung } from '../../format/rtf';
 import { Symbol } from '@core/ui/Symbol';
 import { entwurfSetzen, useEntwurfAufraeumen } from '../eingaben';
 
@@ -57,7 +57,7 @@ export function alsHtml(f: Formattext): string {
         liste = art;
       }
       out += `<li>${inhalt}</li>`;
-    } else out += `<p${einzugAttr(a.einzug)}>${inhalt}</p>`;
+    } else out += `<p${einzugAttr(a.einzug)}${!a.laeufe.length && a.ergaenzung ? ` data-ergaenzung="${esc(a.ergaenzung)}"` : ''}>${inhalt}</p>`;
   }
   if (liste) out += `</${liste}>`;
   return out || '<p><br></p>';
@@ -77,6 +77,11 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
         const tag = k.tagName.toLowerCase();
         if (tag === 'br') {
           out.push(laufNormal({ text: '\n', ergaenzung: art.ergaenzung }));
+          continue;
+        }
+        // leere Bieterangabe (nur das Lesezeichen) bleibt erhalten
+        if (tag === 'mark' && k.dataset.ergaenzung && !k.textContent) {
+          out.push({ text: '', ergaenzung: k.dataset.ergaenzung });
           continue;
         }
         const s = k.style;
@@ -107,7 +112,8 @@ export function ausHtml(wurzel: HTMLElement): Formattext {
       else zusammen.push({ ...l });
     }
     const einzug = !liste && el instanceof HTMLElement ? Math.min(EINZUG_MAX, Number(el.dataset.einzug) || 0) : 0;
-    absaetze.push({ laeufe: zusammen, ...(liste ? { liste } : {}), ...(einzug > 0 ? { einzug } : {}) });
+    const ergaenzung = !zusammen.length && el instanceof HTMLElement ? el.dataset.ergaenzung : undefined;
+    absaetze.push({ laeufe: zusammen, ...(liste ? { liste } : {}), ...(einzug > 0 ? { einzug } : {}), ...(ergaenzung ? { ergaenzung } : {}) });
   };
   for (const k of Array.from(wurzel.childNodes)) {
     if (k instanceof HTMLElement && (k.tagName === 'UL' || k.tagName === 'OL')) {
@@ -130,8 +136,9 @@ function markierteAbsaetze(feld: HTMLElement): HTMLElement[] {
     while (n && n.parentNode !== feld) n = n.parentNode;
     return n instanceof HTMLElement ? n : null;
   };
-  const von = block(r.startContainer);
-  const bis = block(r.endContainer);
+  // Auswahl direkt auf der Fläche (z. B. Strg+A): Grenzen über die Kinder an den Versätzen auflösen
+  const von = r.startContainer === feld ? block(feld.childNodes[r.startOffset] ?? feld.lastChild) : block(r.startContainer);
+  const bis = r.endContainer === feld ? block(feld.childNodes[Math.max(0, r.endOffset - 1)] ?? null) : block(r.endContainer);
   if (!von) return [];
   const out: HTMLElement[] = [];
   for (let n: Element | null = von; n; n = n.nextElementSibling) {
@@ -158,9 +165,12 @@ export function einzugAendern(feld: HTMLElement, richtung: 1 | -1): boolean {
   return absaetze.length > 0;
 }
 
-/** Textergänzung für den Bieter wie in AVAPLAN: Beschriftung, die Lücke zwischen Hochkommas und der Hinweis */
-export const BIETERANGABE_HTML =
-  `<mark class="ava-ergaenzung" data-ergaenzung="${ERGAENZUNG_BIETER}" title="${ERGAENZUNG_TITEL}">Hersteller / Typ:<br>'..................................................'<br>vom Bieter einzutragen</mark>&nbsp;`;
+/**
+ * Textergänzung für den Bieter wie in AVAPLAN: Beschriftung, die Lücke zwischen Hochkommas und der Hinweis – jedes Mal
+ * mit eigener Kennung, damit zwei Bieterangaben nebeneinander getrennt bleiben
+ */
+export const bieterangabeHtml = (kennung = neueErgaenzung()) =>
+  `<mark class="ava-ergaenzung" data-ergaenzung="${esc(kennung)}" title="${ERGAENZUNG_TITEL}">Hersteller / Typ:<br>'..................................................'<br>vom Bieter einzutragen</mark>&nbsp;`;
 
 /** Tabulator an der Schreibmarke einfügen – im Editor als Geviertleerzeichen (alsHtml/ausHtml wandeln es in \t) */
 function tabulatorEinfuegen(feld: HTMLElement) {
@@ -179,10 +189,13 @@ function tabulatorEinfuegen(feld: HTMLElement) {
   sel.addRange(r);
 }
 
-/** Knopf der Formatleiste: hält die Schreibmarke im Feld (mousedown ohne Fokuswechsel) */
+/**
+ * Knopf der Formatleiste: hält die Schreibmarke im Feld (mousedown ohne Fokuswechsel). `name` nur, wenn der sichtbare
+ * Inhalt kein Text ist bzw. ergänzt wird – sonst gilt der sichtbare Text als Name (Sprachsteuerung).
+ */
 function Knopf({ titel, name, aktiv, onClick, children }: { titel: string; name?: string; aktiv?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={onClick} title={titel} aria-label={name ?? titel} aria-pressed={aktiv === undefined ? undefined : aktiv}>
+    <button className="small" onMouseDown={(e) => e.preventDefault()} onClick={onClick} title={titel} aria-label={name} aria-pressed={aktiv === undefined ? undefined : aktiv}>
       {children}
     </button>
   );
@@ -253,6 +266,26 @@ export function Langtext({
     zustandLesen();
     geaendert();
   };
+  /** Formatleiste als eine Station der Tab-Folge: ←/→, Pos1/Ende wechseln den Knopf (roving tabindex) */
+  const leiste = useRef<HTMLDivElement>(null);
+  const knoepfe = () => Array.from(leiste.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+  const leisteFokus = (ziel: HTMLButtonElement | undefined) => {
+    if (!ziel) return;
+    for (const k of knoepfe()) k.tabIndex = k === ziel ? 0 : -1;
+    ziel.focus();
+  };
+  useEffect(() => {
+    knoepfe().forEach((k, i) => (k.tabIndex = i === 0 ? 0 : -1));
+  }, [nurLesen]);
+  const leisteTaste = (e: TastenEreignis) => {
+    const alle = knoepfe();
+    const i = alle.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    const ziel = e.key === 'ArrowRight' ? alle[(i + 1) % alle.length] : e.key === 'ArrowLeft' ? alle[(i - 1 + alle.length) % alle.length] : e.key === 'Home' ? alle[0] : e.key === 'End' ? alle[alle.length - 1] : undefined;
+    if (!ziel) return;
+    e.preventDefault();
+    leisteFokus(ziel);
+  };
   const einzug = (richtung: 1 | -1) => {
     ref.current?.focus();
     if (ref.current && einzugAendern(ref.current, richtung)) geaendert();
@@ -261,7 +294,7 @@ export function Langtext({
     <>
       <div className="ava-langtext">
         {!nurLesen && (
-          <div className="ava-langtext-leiste" role="toolbar" aria-label="Format">
+          <div ref={leiste} className="ava-langtext-leiste" role="toolbar" aria-label="Format" onKeyDown={leisteTaste}>
             <div className="ava-langtext-gruppe" role="group" aria-label="Schrift">
               <Knopf titel="Fett (Strg+B)" name="Fett" aktiv={!!zustand.bold} onClick={() => befehl('bold')}>
                 <b>F</b>
@@ -273,16 +306,14 @@ export function Langtext({
                 <u>U</u>
               </Knopf>
               {FARBEN.map((f) => (
-                <Knopf key={f.index} titel={`Schriftfarbe ${f.name}`} onClick={() => befehl('foreColor', f.rgb)}>
+                <Knopf key={f.index} titel={`Schriftfarbe ${f.name}`} name={`Schriftfarbe ${f.name}`} onClick={() => befehl('foreColor', f.rgb)}>
                   <span className={`ava-farbmuster ava-farbe-${f.index}`} aria-hidden="true">
                     A
                   </span>
                 </Knopf>
               ))}
-              <Knopf titel="Formatierung entfernen (fett, kursiv, unterstrichen, Farbe)" name="Formatierung entfernen" onClick={() => befehl('removeFormat')}>
-                <span aria-hidden="true">
-                  <s>F</s>×
-                </span>
+              <Knopf titel="Formatierung entfernen: fett, kursiv, unterstrichen und Farbe zurücksetzen" onClick={() => befehl('removeFormat')}>
+                Ohne Format
               </Knopf>
             </div>
             <div className="ava-langtext-gruppe" role="group" aria-label="Absatz">
@@ -292,10 +323,10 @@ export function Langtext({
               <Knopf titel="Nummerierung" aktiv={!!zustand.insertOrderedList} onClick={() => befehl('insertOrderedList')}>
                 1. Liste
               </Knopf>
-              <Knopf titel="Einzug verkleinern" onClick={() => einzug(-1)}>
+              <Knopf titel="Einzug verkleinern" name="Einzug verkleinern" onClick={() => einzug(-1)}>
                 <Symbol name="ausruecken" />
               </Knopf>
-              <Knopf titel="Einzug vergrößern" onClick={() => einzug(1)}>
+              <Knopf titel="Einzug vergrößern" name="Einzug vergrößern" onClick={() => einzug(1)}>
                 <Symbol name="einruecken" />
               </Knopf>
             </div>
@@ -306,7 +337,7 @@ export function Langtext({
               <Knopf titel="Hochgestellte Drei einfügen (m³)" name="Zeichen ³ einfügen" onClick={() => befehl('insertText', '³')}>
                 ³
               </Knopf>
-              <Knopf titel="Bieterangabe einfügen: Textergänzung, in die der Bieter Hersteller, Typ o. Ä. einträgt" name="Bieterangabe einfügen" onClick={() => befehl('insertHTML', BIETERANGABE_HTML)}>
+              <Knopf titel="Bieterangabe einfügen: Textergänzung, in die der Bieter Hersteller, Typ o. Ä. einträgt" name="Bieterangabe einfügen" onClick={() => befehl('insertHTML', bieterangabeHtml())}>
                 Bieterangabe
               </Knopf>
             </div>

@@ -15,9 +15,11 @@ export interface Lauf {
   /** Schriftfarbe als Index in der Farbtabelle des RTF-Kopfs (\cfN; 0 bzw. fehlend = automatisch) */
   farbe?: number;
   /**
-   * Teil einer Textergänzung für den Bieter (AVAPLAN: Lesezeichen „APTSE=2_TE=B_NR=n“). Der Wert ist der Name ohne
-   * Nummer („APTSE=2_TE=B“); die Nummer vergibt das Schreiben fortlaufend. Aufeinanderfolgende Läufe – auch über
-   * Absätze hinweg – bilden eine Ergänzung; der Bieter trägt zwischen den Hochkommas ein.
+   * Teil einer Textergänzung für den Bieter (AVAPLAN: Lesezeichen „APTSE=2_TE=B_NR=n“). Der Wert kennzeichnet die
+   * einzelne Ergänzung (gelesen: der volle Name samt Nummer; neu eingefügt: eine eindeutige Kennung). Aufeinander-
+   * folgende Läufe mit gleicher Kennung – auch über Absätze hinweg – bilden eine Ergänzung; zwei angrenzende
+   * Ergänzungen bleiben getrennt. Beim Schreiben werden die Nummern fortlaufend neu vergeben. Ein Lauf ohne Text mit
+   * Kennung steht für eine leere Ergänzung.
    */
   ergaenzung?: string;
 }
@@ -28,6 +30,8 @@ export interface Absatz {
   liste?: 'punkt' | 'nummer';
   /** Einzug links in Twips (\liN; 720 = 1,27 cm), nur bei Absätzen ohne Liste */
   einzug?: number;
+  /** leerer Absatz innerhalb einer Textergänzung: deren Kennung (sonst trennte er die Ergänzung beim Schreiben) */
+  ergaenzung?: string;
 }
 
 /** Schriftfarben, die der Langtext anbietet – Indizes der Farbtabelle im Standardkopf (wie AVAPLAN) */
@@ -43,6 +47,12 @@ export const EINZUG_MAX = 4 * EINZUG_STUFE;
 
 /** Name einer Textergänzung des Bieters ohne Nummer */
 export const ERGAENZUNG_BIETER = 'APTSE=2_TE=B';
+
+/** Kennung einer neu eingefügten Bieter-Textergänzung (eindeutig; die Nummer vergibt das Schreiben) */
+export const neueErgaenzung = () => `${ERGAENZUNG_BIETER}_NR=neu${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Name des Lesezeichens ohne Nummer („APTSE=2_TE=B_NR=3“ → „APTSE=2_TE=B“) */
+export const ergaenzungsArt = (kennung: string) => kennung.replace(/_NR=[^_]*$/, '');
 
 /** zwei Läufe mit gleicher Auszeichnung? */
 export const gleicheArt = (a: Lauf, b: Lauf) =>
@@ -96,6 +106,8 @@ export function rtfLesen(rtf: string): Formattext {
   let inListe = false;
   /** offenes Lesezeichen einer Textergänzung (gilt über Gruppen und Absätze hinweg bis \bkmkend) */
   let ergaenzung: string | undefined;
+  /** hat die offene Ergänzung schon Text? (sonst bleibt sie als leerer Lauf erhalten) */
+  let ergaenzungHatText = false;
   const stapel: Zustand[] = [];
   let z: Zustand = { fett: false, kursiv: false, unterstrichen: false, farbe: 0, ueberspringen: false, uc: 1, listtext: false };
   let ueberspringeZeichen = 0;
@@ -106,6 +118,7 @@ export function rtfLesen(rtf: string): Formattext {
       return;
     }
     const letzt = absatz.laeufe[absatz.laeufe.length - 1];
+    if (ergaenzung) ergaenzungHatText = true;
     const neu = laufNormal({ text: t, fett: z.fett, kursiv: z.kursiv, unterstrichen: z.unterstrichen, farbe: z.farbe, ergaenzung });
     if (letzt && gleicheArt(letzt, neu)) letzt.text += t;
     else absatz.laeufe.push(neu);
@@ -113,6 +126,7 @@ export function rtfLesen(rtf: string): Formattext {
   const absatzEnde = () => {
     if (listeImAbsatz) absatz.liste = listeImAbsatz;
     else if (einzug > 0 && !inListe) absatz.einzug = Math.min(EINZUG_MAX, einzug);
+    if (ergaenzung && !absatz.laeufe.length) absatz.ergaenzung = ergaenzung;
     absaetze.push(absatz);
     absatz = { laeufe: [] };
     listeImAbsatz = undefined;
@@ -132,9 +146,16 @@ export function rtfLesen(rtf: string): Formattext {
         tiefe--;
         i += lz[0].length;
         const name = lz[2].trim();
-        const ohneNr = name.replace(/_NR=\d+$/, '');
-        if (lz[1] === 'start' && /_TE=/.test(name)) ergaenzung = ohneNr;
-        else if (lz[1] === 'end' && ergaenzung === ohneNr) ergaenzung = undefined;
+        if (lz[1] === 'start' && /_TE=/.test(name)) {
+          ergaenzung = name;
+          ergaenzungHatText = false;
+        } else if (lz[1] === 'end' && ergaenzung === name) {
+          if (!ergaenzungHatText && !z.ueberspringen) {
+            const nachLeerem = absatz.laeufe.length === 0 && absaetze.at(-1)?.ergaenzung === name;
+            if (!nachLeerem) absatz.laeufe.push({ text: '', ergaenzung: name });
+          }
+          ergaenzung = undefined;
+        }
         continue;
       }
       // {\*\ziel …}: unbekannte Ziele überspringen
@@ -382,10 +403,43 @@ const listentabelle = (symbol: number) =>
   '}\\listid2}}' +
   '{\\*\\listoverridetable{\\listoverride\\listid1\\listoverridecount0\\ls1}{\\listoverride\\listid2\\listoverridecount0\\ls2}}';
 
-/** Index der Symbolschrift im Kopf (für den Listenpunkt „·“), sonst 1 wie im Standardkopf */
-function symbolSchrift(kopf: string): number {
+/** Index der Symbolschrift im Kopf (für den Listenpunkt „·“); ohne sie steht der Punkt in der Grundschrift */
+function symbolSchrift(kopf: string): number | null {
   const m = /\{\\f(\d+)[^;}]*Symbol;\}/.exec(kopf);
-  return m ? Number(m[1]) : 1;
+  return m ? Number(m[1]) : null;
+}
+
+/** Farbtabelle eines RTF-Kopfs als Liste von #rrggbb (Index 0 = erster Eintrag) */
+function farbtabelle(kopf: string): string[] | null {
+  const m = /\{\\colortbl([^}]*)\}/.exec(kopf);
+  if (!m) return null;
+  return m[1]
+    .split(';')
+    .slice(0, -1)
+    .map((e) => {
+      const w = (n: string) => Number(new RegExp(`\\\\${n}(\\d+)`).exec(e)?.[1] ?? 0);
+      return '#' + [w('red'), w('green'), w('blue')].map((x) => x.toString(16).padStart(2, '0')).join('');
+    });
+}
+
+/**
+ * Kopf und Farben passend machen: Die angebotenen Farben (FARBEN) meinen die Indizes der Standard-Farbtabelle. Hat der
+ * übernommene Kopf eine andere Farbtabelle, wird sie durch die Standardtabelle ersetzt und jede Farbe über ihren
+ * RGB-Wert umgerechnet (was dort fehlt, wird automatisch).
+ */
+function farbenAngleichen(kopf: string, f: Formattext): { kopf: string; f: Formattext } {
+  const standardTbl = /\{\\colortbl[^}]*\}/.exec(STANDARD_KOPF)![0];
+  const altTbl = /\{\\colortbl[^}]*\}/.exec(kopf)?.[0];
+  if (altTbl === standardTbl || !f.some((a) => a.laeufe.some((l) => l.farbe))) return { kopf, f };
+  const alt = farbtabelle(kopf) ?? [];
+  const standard = farbtabelle(STANDARD_KOPF)!;
+  const neuerKopf = altTbl ? kopf.replace(altTbl, standardTbl) : kopf.replace(/(\{\\fonttbl(?:[^{}]|\{[^{}]*\})*\})/, `$1${standardTbl}`);
+  const umrechnen = (i: number) => {
+    const rgb = alt[i];
+    const neu = rgb ? standard.indexOf(rgb) : -1;
+    return neu > 0 ? neu : undefined;
+  };
+  return { kopf: neuerKopf, f: f.map((a) => ({ ...a, laeufe: a.laeufe.map((l) => (l.farbe ? laufNormal({ ...l, farbe: umrechnen(l.farbe) }) : l)) })) };
 }
 
 /**
@@ -394,42 +448,46 @@ function symbolSchrift(kopf: string): number {
  * „{\listtext …}“ wie AVAPLAN, Textergänzungen als Lesezeichen „APTSE=2_TE=B_NR=n“ (fortlaufend nummeriert).
  * `vorher` liefert den Kopf (Schriften, Farben).
  */
-export function rtfSchreiben(f: Formattext, vorher?: string): string {
-  const kopf = rtfKopf(vorher);
+export function rtfSchreiben(text: Formattext, vorher?: string): string {
+  const { kopf, f } = farbenAngleichen(rtfKopf(vorher), text);
   const symbol = symbolSchrift(kopf);
   let nr = 0;
   let teNr = 0;
-  /** offene Textergänzung (Name ohne Nummer) und ihr Lesezeichen */
-  let offen: { name: string; marke: string } | null = null;
+  /** offene Textergänzung (Kennung) und ihr Lesezeichen */
+  let offen: { kennung: string; marke: string } | null = null;
+  const schliessen = () => {
+    const t = offen ? `{\\*\\bkmkend ${offen.marke}}` : '';
+    offen = null;
+    return t;
+  };
+  const oeffnen = (kennung: string) => {
+    offen = { kennung, marke: `${ergaenzungsArt(kennung)}_NR=${++teNr}` };
+    return `{\\*\\bkmkstart ${offen.marke}}`;
+  };
+  /** Kennung, mit der ein Absatz beginnt (leerer Absatz innerhalb einer Ergänzung: deren Kennung) */
+  const beginn = (a: Absatz | undefined) => (a ? (a.laeufe.length ? a.laeufe[0].ergaenzung : a.ergaenzung) : undefined);
   /** Absatzeigenschaften des vorigen Absatzes – bei einem Wechsel setzt \pard sie zurück */
   let vorigeArt = '';
   const zeilen: string[] = [];
   for (const [ai, a] of f.entries()) {
     let inhalt = '';
+    const hatText = a.laeufe.some((l) => l.text);
+    if (!a.laeufe.length && a.ergaenzung && offen?.kennung !== a.ergaenzung) inhalt += schliessen() + oeffnen(a.ergaenzung);
     for (const l of a.laeufe) {
-      if (offen && offen.name !== l.ergaenzung) {
-        inhalt += `{\\*\\bkmkend ${offen.marke}}`;
-        offen = null;
-      }
-      if (!offen && l.ergaenzung) {
-        offen = { name: l.ergaenzung, marke: `${l.ergaenzung}_NR=${++teNr}` };
-        inhalt += `{\\*\\bkmkstart ${offen.marke}}`;
-      }
+      // jede Kennung ein eigenes Lesezeichen – auch zwei direkt aneinander
+      if (offen && offen.kennung !== l.ergaenzung) inhalt += schliessen();
+      if (!offen && l.ergaenzung) inhalt += oeffnen(l.ergaenzung);
       inhalt += laufRtf({ ...l, ergaenzung: undefined });
     }
     // eine Ergänzung reicht nur dann in den nächsten Absatz, wenn dieser mit ihr beginnt
-    const naechster = f[ai + 1];
-    if (offen && naechster?.laeufe[0]?.ergaenzung !== offen.name) {
-      inhalt += `{\\*\\bkmkend ${offen.marke}}`;
-      offen = null;
-    }
-    const liste = inhalt ? a.liste : undefined;
+    if (offen && beginn(f[ai + 1]) !== offen.kennung) inhalt += schliessen();
+    const liste = hatText ? a.liste : undefined;
     const einzug = !liste && a.einzug ? Math.min(EINZUG_MAX, Math.max(0, Math.round(a.einzug))) : 0;
     const art = liste ? `liste-${liste}` : einzug ? `einzug-${einzug}` : '';
     const pard = vorigeArt && art !== vorigeArt ? '\\pard' : '';
     nr = liste === 'nummer' ? nr + 1 : 0;
-    if (!inhalt) {
-      zeilen.push('\\pard\\plain\\wpparid0\\plain\\fs20\\par\n');
+    if (!hatText) {
+      zeilen.push(`\\pard\\plain\\wpparid0\\plain\\fs20${inhalt ? ` ${inhalt}` : ''}\\par\n`);
       vorigeArt = '';
       continue;
     }
@@ -437,13 +495,13 @@ export function rtfSchreiben(f: Formattext, vorher?: string): string {
     if (liste) {
       const erster = art !== vorigeArt;
       const ls = liste === 'nummer' ? '\\ls1\\ilvl2' : '\\ls2\\ilvl0';
-      const zeichenText = liste === 'nummer' ? `{\\listtext\\fs20 ${nr}.\\tab}` : `{\\listtext\\f${symbol}\\fs20 \\'B7\\tab}`;
+      const zeichenText = liste === 'nummer' ? `{\\listtext\\fs20 ${nr}.\\tab}` : `{\\listtext${symbol === null ? '' : `\\f${symbol}`}\\fs20 \\'B7\\tab}`;
       vor += erster ? `${ls}${zeichenText}\\pnstart1\\li360\\fi-360` : zeichenText;
     } else if (einzug && art !== vorigeArt) vor += `\\li${einzug}`;
     zeilen.push(`${vor}\\wpparid0\\plain\\fs20 ${inhalt}\\par\n`);
     vorigeArt = art;
   }
-  const listen = f.some((a) => a.liste && a.laeufe.some((l) => l.text)) ? listentabelle(symbol) : '';
+  const listen = f.some((a) => a.liste && a.laeufe.some((l) => l.text)) ? listentabelle(symbol ?? 0) : '';
   return `${kopf}${listen}{${zeilen.join('')}}}`;
 }
 
@@ -458,9 +516,13 @@ export function gleicherText(a: Formattext, b: Formattext): boolean {
 }
 
 function normal(f: Formattext): Formattext {
+  // Kennungen der Textergänzungen zählen nur als „gleich“ bzw. „verschieden“ (Nummern vergibt das Schreiben neu)
+  const kennungen = new Map<string, string>();
+  const kennung = (k: string) => kennungen.get(k) ?? (kennungen.set(k, `e${kennungen.size + 1}`), `e${kennungen.size}`);
   return f.map((a) => ({
-    laeufe: a.laeufe.filter((l) => l.text).map(laufNormal),
+    laeufe: a.laeufe.filter((l) => l.text || l.ergaenzung).map((l) => laufNormal(l.ergaenzung ? { ...l, ergaenzung: kennung(l.ergaenzung) } : l)),
     ...(a.liste ? { liste: a.liste } : {}),
     ...(!a.liste && a.einzug ? { einzug: a.einzug } : {}),
+    ...(!a.laeufe.length && a.ergaenzung ? { ergaenzung: kennung(a.ergaenzung) } : {}),
   }));
 }
