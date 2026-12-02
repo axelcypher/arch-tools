@@ -83,7 +83,7 @@ export function Textbibliothek({
     const vorhanden = vorlagenSuchen(liste ?? [], '', undefined, art ? [art] : arten).length;
     if (vorhanden) return 'Keine Treffer.';
     const welche = art ? [art] : arten;
-    if (welche.every((a) => a !== 'position'))
+    if (liste?.length || welche.every((a) => a !== 'position'))
       return `Noch keine Vorlagen für ${welche.map((a) => VORLAGEN_ART_MEHRZAHL[a]).join(' und ')} – im Eigenschaftsbereich „Als Vorlage speichern“ oder „Aus diesem LV übernehmen“.`;
     return 'Noch keine Vorlagetexte – „Aus diesem LV übernehmen“ oder im Eigenschaftsbereich „Als Vorlage speichern“.';
   };
