@@ -3096,6 +3096,27 @@ button.icon.fo-gl-bed.gesetzt {
 .fo-gl-freiwillig {
   flex-shrink: 0;
 }
+/* im Antrag bewusst ausgenommene Angaben (Behörde verzichtet): zählen nicht, bleiben aber sichtbar */
+.fo-gl-ausgenommen {
+  flex-shrink: 0;
+}
+.fo-pruef-zeile.ausgenommen {
+  border-left-color: var(--border);
+}
+.fo-pruef-knoepfe {
+  margin-left: auto;
+  display: inline-flex;
+  gap: var(--s1);
+}
+.fo-ausnahme-grund {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fo-ausnahme-dialog textarea {
+  width: 100%;
+  resize: vertical;
+}
 .st-punkt.entfaellt {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted);
@@ -3111,6 +3132,31 @@ button.icon.fo-gl-bed.gesetzt {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* bewusst ausgenommene Angaben des Antrags */
+.pu-ausnahmen-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.pu-ausnahmen-liste > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+.pu-ausnahmen-liste > li > div {
+  min-width: 0;
+}
+.pu-ausnahmen-liste > li > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .pu-merkmal {
   display: flex;

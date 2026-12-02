@@ -128,6 +128,26 @@ Unveränderte bleibt Byte für Byte erhalten. Was sich nicht verlustfrei zurück
     Prüfliste und am Feld. Kreuzt man von Hand eine andere Gebäudeklasse an, fragt die App, ob sie als Antragsmerkmal
     übernommen werden soll. Verfahren und Antragsart werden nicht verknüpft.
   Am Abschnitt der Gliederung zeigt ⚠ die Hinweise (Titel beim Zeigen).
+- **Bewusst ausgenommen** (`ausnahmen.ts`): Verzichtet die Bauaufsichtsbehörde im Einzelfall auf eine Angabe, weil
+  sie zur Beurteilung nicht erforderlich ist (§ 1 Abs. 2 Satz 3 BauPrüfVO NRW), nimmt „Ausnehmen …“ an der Zeile in „Was fehlt noch?“ sie aus der
+  Vollständigkeitsprüfung – nur mit Projekt, mit **Begründung als Pflicht** (wer hat wann zugestimmt, höchstens 500
+  Zeichen). Gilt **je Antrag** (wie Antragsmerkmale und Antragsumfang) und je Angabe (Zähleinheit: Textfeld, Zeile mit
+  Kästchen oder Gruppe als Ganzes); gespeichert mit Tag und Titel der Angabe im Antrag der Projektdatei
+  (`antraege.<Fassung>.ausnahmen.<Formular>.<Angabe>`), gilt damit für alle im Büro und wandert beim Umbenennen des
+  Formulars mit; zwei Arbeitsplätze, die verschiedene Angaben ausnehmen, überschreiben sich nicht. Eine ausgenommene
+  Angabe zählt weder im Füllstand (Gliederung, Antragsumfang, Status des Dokuments, Projektübersicht) noch als offen,
+  F8 überspringt sie. Sie steht in „Was fehlt noch?“ unter „Bewusst ausgenommen“ (Begründung, Tag, „Zum Feld“,
+  „Wieder aufnehmen“), in der Gliederung als „ausgenommen“ (Begründung im Tooltip, im Kopf „n ausgenommen“), im
+  Antragsumfang als „· n bewusst ausgenommen“ und in den Antragsdaten unter „Bewusst ausgenommene Angaben“ – dort mit
+  allen Formularen, auch für Angaben, die das Formular nach einer Änderung der Einrichtung so nicht mehr hat. Ein
+  eingereichter (gesperrter) Antrag nimmt keine Änderung an. Entfällt eine Angabe ohnehin nach den Bedingungen, hat die
+  Ausnahme keine Wirkung. **Druck und PDF bleiben unverändert** (amtlicher Vordruck, § 1 Abs. 3 BauPrüfVO NRW i. V. m. Nr. 1.31 VV
+  BauPrüfVO: Inhalt und graphische Anordnung verbindlich) – den Verzicht der Behörde im Anschreiben bzw. in der Akte
+  festhalten, am besten schriftlich (E-Mail, Aktenzeichen). Grenzen: Auf das Brandschutzkonzept bei großen Sonderbauten
+  (§ 50 Abs. 2 BauO NRW 2018) darf nicht verzichtet werden (§ 1 Abs. 2 Satz 4 BauPrüfVO NRW) – der Dialog warnt bei
+  Angaben zum Brandschutz; gesetzlich vorgeschriebene Antragsangaben wie die Unterschriften (§ 70 BauO NRW 2018) sind
+  nicht verzichtbar. Die App prüft das nicht, sie hält nur die Entscheidung fest. „Wieder aufnehmen“ fragt nach, weil
+  die Begründung dabei gelöscht wird; Esc im Begründungsfeld leert zuerst das Feld.
 - **Gesetzestext-Fenster:** Schließen (Esc, Knopf, Klick daneben) und Reiterwechsel sind gegen den Absturz
   „destroy is not a function“ (Chromium/WebView2 liefert bei `scrollIntoView` ein Promise) abgesichert
   (`gesetz.ui.test.ts`).

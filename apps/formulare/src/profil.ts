@@ -15,6 +15,7 @@
  * gekennzeichnet, bis das Merkmal festgelegt ist (R-01).
  */
 
+import type { Ausnahme } from './ausnahmen';
 import type { Bedingung, BedingungKontext, Wahrheit } from './bedingung';
 import { auswerten, bedingungAus, erfuellt, fehlendeMerkmale, zusammenfassen } from './bedingung';
 import type { Abschnitt, Feld } from './forma/felder';
@@ -88,10 +89,15 @@ export const abschnittId = (a: Abschnitt) => `${a.felder[0].seite}:${a.rahmen?.o
 export const istLeer = (p: FormularProfil) =>
   !Object.keys(p.abschnitte).length && !Object.keys(p.zaehlt).length && !Object.keys(p.feldTitel ?? {}).length && !(p.gruppen ?? []).length && !Object.keys(p.bedingungen ?? {}).length;
 
-/** Kontext für Bedingungen im Formular: Antragsmerkmale und die Werte der Felder (nach Schlüssel) */
-export function formularKontext(merkmale: Record<string, string>, felder: Feld[], wert: (f: Feld) => string | boolean): BedingungKontext {
+/** Kontext im Formular: für Bedingungen, dazu die bewusst ausgenommenen Angaben des Antrags (Kennung der Einheit → Ausnahme) */
+export interface FormularKontext extends BedingungKontext {
+  ausnahmen?: Record<string, Ausnahme>;
+}
+
+/** Kontext für Bedingungen im Formular: Antragsmerkmale und die Werte der Felder (nach Schlüssel), dazu die Ausnahmen */
+export function formularKontext(merkmale: Record<string, string>, felder: Feld[], wert: (f: Feld) => string | boolean, ausnahmen?: Record<string, Ausnahme>): FormularKontext {
   const nach = new Map(felder.map((f) => [f.schluessel, f]));
-  return { merkmale, wert: (k) => (nach.has(k) ? wert(nach.get(k)!) : undefined) };
+  return { merkmale, wert: (k) => (nach.has(k) ? wert(nach.get(k)!) : undefined), ...(ausnahmen && Object.keys(ausnahmen).length ? { ausnahmen } : {}) };
 }
 
 /** Ist der Abschnitt erforderlich (ohne Kontext: immer)? Offen (fehlendes Merkmal) gilt als erforderlich. */
@@ -165,6 +171,8 @@ export interface Einheit {
   offen?: boolean;
   /** die nicht festgelegten Antragsmerkmale, an denen die Einheit hängt */
   fehlend?: string[];
+  /** im Antrag bewusst ausgenommen (Behörde verzichtet) – zählt nicht, wird aber als „ausgenommen“ gezeigt */
+  ausgenommen?: Ausnahme;
 }
 
 /** Feld als Teil einer Gruppe */
@@ -177,9 +185,10 @@ export interface EinheitFeld {
 /**
  * Zähleinheiten eines Abschnitts unter Beachtung des Profils, in Lesereihenfolge. Mit Kontext sind Einheiten,
  * deren Bedingung nicht zutrifft, als `entfaellt` markiert (Gruppe: ihre Bedingung; sonst: entfällt, wenn alle
- * ihre Felder entfallen; der Abschnitt wird hier nicht geprüft).
+ * ihre Felder entfallen; der Abschnitt wird hier nicht geprüft) und im Antrag ausgenommene als `ausgenommen` (nur,
+ * wenn sie nicht ohnehin entfallen).
  */
-export function einheiten(a: Abschnitt, profil: FormularProfil, k?: BedingungKontext): Einheit[] {
+export function einheiten(a: Abschnitt, profil: FormularProfil, k?: FormularKontext): Einheit[] {
   const index = new Map(a.felder.map((f, i) => [f.schluessel, i]));
   const gruppen = gruppenIm(a, profil);
   const gruppiert = new Set(gruppen.flatMap((g) => alleFelder(profil, g)));
@@ -229,8 +238,15 @@ export function einheiten(a: Abschnitt, profil: FormularProfil, k?: BedingungKon
         e.fehlend = [...new Set(bedingungen.flatMap((b) => fehlendeMerkmale(b, k.merkmale)))];
       }
     }
+  for (const e of out) {
+    const x = !e.entfaellt ? k?.ausnahmen?.[e.id] : undefined;
+    if (x) e.ausgenommen = x;
+  }
   return out.sort((x, y) => erstes(x) - erstes(y));
 }
+
+/** Zählt die Einheit für den Füllstand – nicht entfallen und nicht bewusst ausgenommen? */
+export const zaehltMit = (e: Einheit) => !e.entfaellt && !e.ausgenommen;
 
 /** Titel einer Einheit: Name der Gruppe, sonst die Titel ihrer Felder */
 export function einheitTitel(e: Einheit, p: FormularProfil): string {

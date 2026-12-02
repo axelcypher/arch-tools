@@ -2,6 +2,7 @@
  * Prüfliste bedienen (U-03): Filter der Feldansicht und Sprung zur nächsten offenen Angabe (Knopf, F8).
  */
 import { create } from 'zustand';
+import { ausnahmenVon } from './ausnahmenAntrag';
 import { merkmalWerteVon } from './merkmalWerte';
 import { springeZuFeld } from './navigation';
 import { formularKontext, leeresProfil, profilSchluessel } from './profil';
@@ -25,7 +26,7 @@ export function offeneAngabenJetzt() {
   if (!o) return [];
   const profil = { ...leeresProfil(), ...profilFuer(s.profile, profilSchluessel(o.formular, o.name)) };
   const wert = (f: Parameters<typeof wertVon>[1]) => wertVon(o, f);
-  return offeneAngaben(o.felder, profil, formularKontext(merkmalWerteVon(o), o.felder.flat(), wert), wert);
+  return offeneAngaben(o.felder, profil, formularKontext(merkmalWerteVon(o), o.felder.flat(), wert, ausnahmenVon(o)), wert);
 }
 
 /** Zur nächsten offenen Angabe nach dem Feld mit dem Fokus springen; false, wenn nichts offen ist */
