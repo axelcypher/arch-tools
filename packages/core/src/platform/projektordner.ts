@@ -88,6 +88,16 @@ export function ordnerZeigen(pfad: string): Promise<void> {
   return invoke<void>('ordner_zeigen', { pfad });
 }
 
+/** Datei im Projektordner (`pfad` relativ zu `root`) mit dem Standardprogramm des Systems öffnen (nur ATLAS und Arkly) */
+export function dateiOeffnen(root: string, pfad: string): Promise<void> {
+  return invoke<void>('projekt_datei_oeffnen', { root, pfad });
+}
+
+/** Datei im Projektordner im Dateimanager zeigen – ihr Ordner, die Datei markiert (nur ATLAS und Arkly) */
+export function dateiZeigen(root: string, pfad: string): Promise<void> {
+  return invoke<void>('projekt_datei_zeigen', { root, pfad });
+}
+
 /** Pfad aus Ordner und relativem Teil – mit dem Trenner, den der Ordner schon verwendet */
 export function verbinde(root: string, rel: string): string {
   const sep = root.includes('\\') ? '\\' : '/';

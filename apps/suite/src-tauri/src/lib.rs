@@ -12,6 +12,7 @@ include!("../../../../packages/core/tauri/qgis.rs");
 include!("../../../../packages/core/tauri/pdf.rs");
 include!("../../../baurecht/src-tauri/src/netz.rs");
 include!("../../../../packages/core/tauri/umbenennen.rs");
+include!("../../../../packages/core/tauri/oeffnen.rs");
 
 /// Die Formulare-App im Tab bzw. Fenster ist zu oder zieht um (Herauslösen, Andocken): ihre Sperrdateien freigeben.
 /// Sonst hielte das Programm sie bis zum Beenden – die nächste Formulare-Instanz sähe die Formulare als „hier
@@ -39,6 +40,9 @@ pub fn run() {
             excel_als_pdf,
             // Projekt: Dateien umbenennen (Mails)
             projekt_datei_umbenennen,
+            // Projekt: Dateien öffnen bzw. zeigen (Projektbrowser)
+            projekt_datei_oeffnen,
+            projekt_datei_zeigen,
             // gemeinsam
             konfig_basis,
             konfig_dateien,

@@ -6,8 +6,10 @@ export interface Gegenstand {
 }
 
 export const ORDNERSTRUKTUR: Gegenstand = { text: 'die Ordnerstruktur' };
-/** alles, was im Assistenten noch nicht angelegt ist (geänderte Angaben beim Ergänzen, abgewählte Einträge) */
+/** alles, was im Assistenten für ein neues Projekt noch nicht angelegt ist (abgewählte Einträge) */
 export const ASSISTENT_ANGABEN: Gegenstand = { text: 'die Angaben im Assistenten', mehrzahl: true };
+/** alles, was im Abgleich eines bestehenden Projekts noch nicht übernommen ist (geänderte Angaben, abgewählte Einträge) */
+export const ABGLEICH_ANGABEN: Gegenstand = { text: 'die Angaben im Abgleich', mehrzahl: true };
 
 /**
  * Satz für ungespeicherte Änderungen (design.md „Ungespeicherte Änderungen“) an der Titelleiste bzw. für die Rückfragen

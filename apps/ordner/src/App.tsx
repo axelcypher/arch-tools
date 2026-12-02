@@ -6,8 +6,14 @@ import { TitleBar } from '@core/ui/TitleBar';
 import { MenueKnopf, type MenuePunkt } from '@core/ui/Menue';
 import { Werkzeugleiste } from '@core/ui/Werkzeugleiste';
 import { einstellungenOeffnen, einstellungenPunkt } from '@core/ui/Einstellungen';
+import { zuletztMerken } from '@core/platform/konfig';
+import { logger } from '@core/platform/log';
+import { Flaeche, Karte } from '@core/ui/Karte';
+import { Symbol } from '@core/ui/Symbol';
 import { atlasSeiteAnmelden } from './components/AtlasEinstellungen';
-import { AssistentView } from './components/AssistentView';
+import { AssistentView, ladeProjektordner } from './components/AssistentView';
+import { ProjektBrowser } from './components/ProjektBrowser';
+import { ProjektStart } from './components/ProjektStart';
 import type { CsvAusgabe } from './components/PruefView';
 import { PruefView } from './components/PruefView';
 import { StrukturView } from './components/StrukturView';
@@ -17,21 +23,26 @@ import { MailView } from './components/MailView';
 import { ASSISTENT_NEU, vomRahmen } from '@core/platform/rahmen';
 import type { Auftrag } from './components/AssistentView';
 import type { GeladenerOrdner } from './projekt';
+import { hatDateisystem, tauriDateisystem, waehleOrdner, waehleOrdnerImBrowser } from './dateisystem';
 import { useOrdner } from './store';
 import { ordnerAlsText } from './struktur';
-import { ASSISTENT_ANGABEN, ORDNERSTRUKTUR, satzUngespeichert } from './ungespeichert';
+import { ABGLEICH_ANGABEN, ASSISTENT_ANGABEN, ORDNERSTRUKTUR, satzUngespeichert } from './ungespeichert';
 
-type Ansicht = 'projekt' | 'pruefen' | 'mails' | 'struktur' | 'vorlagen' | 'kataster';
+const log = logger('atlas');
+
+type Ansicht = 'start' | 'neu' | 'browser' | 'abgleich' | 'pruefen' | 'mails' | 'struktur' | 'vorlagen' | 'kataster';
 
 /**
- * Ansichten der App. Im Arbeitsablauf ständig gebraucht und deshalb sichtbar: Assistent, „Ordner prüfen“ und Mails;
- * die Einrichtung des Büros (Struktur, Vorlagen, Katasterpläne, Einstellungen) steht im Menü „Einrichtung“
- * (design.md, „Kopf- und Werkzeugleisten“).
+ * Ansichten der App. Die Startseite ist die Projektübersicht; ein Klick öffnet das Projekt, und alles Weitere gilt
+ * diesem **aktiven Projekt** (es steht in der Titelleiste): Projektbrowser, Abgleich, „Ordner prüfen“ und Mails – ohne
+ * erneute Projektwahl. Der Assistent ist nur für neue Projekte da („Neues Projekt“). Die Einrichtung des Büros (Struktur,
+ * Vorlagen, Katasterpläne) steht im Menü „Einrichtung“ (design.md, „Kopf- und Werkzeugleisten“).
  */
-const ANSICHTEN: { id: Ansicht; label: string; title: string; einrichtung?: true }[] = [
-  { id: 'projekt', label: 'Assistent', title: 'Assistent: neues Projekt anlegen oder ein bestehendes fortschreiben – Stammdaten, Grundstück, Bauherr, Umfang, Beteiligte, Vorlagen, Anlegen' },
-  { id: 'pruefen', label: 'Ordner prüfen', title: 'Vorhandenen Projektordner mit der Struktur vergleichen – es wird nichts verschoben' },
-  { id: 'mails', label: 'Mails', title: 'Mails (.msg) im Projektordner prüfen und nach dem Schema benennen: Projektcode von|an Name JJMMTT Thema' },
+const ANSICHTEN: { id: Ansicht; label: string; title: string; einrichtung?: true; projekt?: true }[] = [
+  { id: 'browser', label: 'Projektbrowser', title: 'Den Projektordner durchsehen – Doppelklick öffnet Dateien im passenden Programm', projekt: true },
+  { id: 'abgleich', label: 'Abgleich', title: 'Fehlende Ordner und Vorlagen ergänzen, Stammdaten in der Projektdatei nachtragen – vorhandene Dateien bleiben unverändert', projekt: true },
+  { id: 'pruefen', label: 'Ordner prüfen', title: 'Den Projektordner mit der Struktur vergleichen – es wird nichts verschoben', projekt: true },
+  { id: 'mails', label: 'Mails', title: 'Mails (.msg) im Projektordner prüfen und nach dem Schema benennen: Projektcode von|an Name JJMMTT Thema', projekt: true },
   { id: 'struktur', label: 'Struktur', title: 'Ordnerbaum des Büros zum Klicken – mit Bausteinen für wiederkehrende Unterordner (z. B. Gewerke) – und Namensschemata', einrichtung: true },
   { id: 'vorlagen', label: 'Vorlagen', title: 'Vorlagenordner, Dateinamen und Presets: welche Vorlage wohin kommt und wie sie dort heißt', einrichtung: true },
   { id: 'kataster', label: 'Katasterpläne', title: 'QGIS-Vorlage, Katasterauszüge und DXF-Pläne einstellen – exportiert wird je Projekt über die Startseite', einrichtung: true },
@@ -43,33 +54,100 @@ export function App() {
   const konflikt = useOrdner((s) => s.konflikt);
   const strukturFehler = useOrdner((s) => s.strukturFehler);
   const konfliktLaeuft = useOrdner((s) => s.konfliktLaeuft);
-  const [ansicht, setAnsicht] = useState<Ansicht>('projekt');
-  // ein Projekt aus dem Prüfmodus im Assistenten ergänzen: neuer Start des Assistenten
-  const [start, setStart] = useState<{ ordner: GeladenerOrdner; nr: number } | null>(null);
+  const allgemein = useOrdner((s) => s.allgemein);
+  const entwurf = useOrdner((s) => s.stamm);
+  const entwurfText = [entwurf.nummer, entwurf.kurzname].filter((x) => x.trim()).join(' ');
+  const [ansicht, setAnsicht] = useState<Ansicht>('start');
+  const desktop = hatDateisystem();
+  /** das aktive Projekt – einmal gewählt, gilt es für Projektbrowser, Abgleich, Prüfen und Mails */
+  const [projekt, setProjekt] = useState<GeladenerOrdner | null>(null);
+  /** der Projektordner wird gerade gelesen (beim Öffnen bzw. neu) */
+  const [liest, setLiest] = useState<string | null>(null);
+  const [startFehler, setStartFehler] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  /** Assistent neu beginnen (key) */
   const [neustart, setNeustart] = useState(0);
-  // „Projekt prüfen“ aus der Projektübersicht
-  const [pruefStart, setPruefStart] = useState<{ pfad: string; nr: number } | null>(null);
+  /** Abgleich neu beginnen (key) – etwa nach „Verwerfen“ oder beim Wechsel des Projekts */
+  const [abgleichNr, setAbgleichNr] = useState(0);
   /** Bericht aus „Ordner prüfen“, der sich als CSV ausgeben lässt (für „Datei → Exportieren“) */
   const [csv, setCsv] = useState<CsvAusgabe | null>(null);
-  // „Mails prüfen“ aus der Projektübersicht bzw. aus „Ordner prüfen“
-  const [mailStart, setMailStart] = useState<{ pfad: string; nr: number } | null>(null);
-  const mailsPruefen = (pfad: string) => {
-    setMailStart((m) => ({ pfad, nr: (m?.nr ?? 0) + 1 }));
-    setAnsicht('mails');
-  };
   // „Neues Projekt anlegen“ aus einer anderen App (Rahmen-App): Assistent für ein neues Projekt
   const [auftrag, setAuftrag] = useState<(Auftrag & { nr: number }) | null>(null);
-  /** was im Assistenten noch nicht angelegt ist (meldet AssistentView) – ein Neustart über den key fragt dann vorher */
-  const assistentOffen = useRef<string | null>(null);
+  /** was im Assistenten bzw. im Abgleich noch nicht angelegt ist (melden die beiden) – vor einem Neustart fragen */
+  const neuOffen = useRef<string | null>(null);
+  const abgleichOffen = useRef<string | null>(null);
   /** dasselbe als Zustand – für die Meldung „ungespeicherte Änderungen“ an Titelleiste und Rahmen */
-  const [assistentOffenText, setAssistentOffenText] = useState<string | null>(null);
-  /** Assistent neu beginnen (`neustart`): ohne offene Eingaben sofort, sonst erst nach Rückfrage (Verwerfen/Abbrechen) */
-  const nachRueckfrage = (neustart: () => void) => {
-    const was = assistentOffen.current;
-    if (!was) return neustart();
+  const [neuOffenText, setNeuOffenText] = useState<string | null>(null);
+  const [abgleichOffenText, setAbgleichOffenText] = useState<string | null>(null);
+  /** `neustart` ohne offene Eingaben sofort, sonst erst nach Rückfrage (Verwerfen/Abbrechen) – `was`: Assistent bzw. Abgleich */
+  const nachRueckfrage = (was: 'neu' | 'abgleich', neustart: () => void) => {
+    const offen = was === 'neu' ? neuOffen.current : abgleichOffen.current;
+    if (!offen) return neustart();
     // design.md: Titel als Frage, darunter eine kurze Aussage; Gefahr-Knopf, Erstfokus und Enter nicht auf ihm
-    void bestaetigen('Assistent neu beginnen?', `Noch nicht übernommen: ${was}.`, 'Verwerfen und neu beginnen', true).then((ok) => ok && neustart());
+    void bestaetigen(was === 'neu' ? 'Assistent neu beginnen?' : 'Abgleich verwerfen?', `Noch nicht übernommen: ${offen}.`, was === 'neu' ? 'Verwerfen und neu beginnen' : 'Verwerfen', true).then(
+      (ok) => ok && neustart(),
+    );
+  };
+
+  /** Projekt öffnen (vollständiger Pfad) und zur Ansicht `ziel` – ein offener Abgleich des bisherigen fragt vorher */
+  const projektOeffnen = (pfad: string, ziel: Ansicht = 'browser') => {
+    const gleich = !!projekt && projekt.pfad.toLowerCase() === pfad.toLowerCase();
+    if (gleich) return setAnsicht(ziel);
+    nachRueckfrage('abgleich', () => {
+      setStartFehler(null);
+      setLiest('Projektordner wird gelesen …');
+      void ladeProjektordner(pfad).then(
+        (o) => {
+          setProjekt(o);
+          setAbgleichNr((n) => n + 1);
+          setAnsicht(ziel);
+          setLiest(null);
+          log.info(`Projekt geöffnet: ${pfad}`);
+          // „Zuletzt geöffnet“ – je Benutzer, gemeinsam für alle Apps
+          void zuletztMerken(pfad, APP_NAMEN.ordner.name).catch(() => undefined);
+        },
+        (e) => {
+          setLiest(null);
+          setStartFehler(`Der Projektordner ließ sich nicht lesen: ${e instanceof Error ? e.message : String(e)}`);
+          setAnsicht('start');
+        },
+      );
+    });
+  };
+  /** Projektordner außerhalb der Stammordner wählen (im Browser: einlesen, nur lesend) */
+  const andererOrdner = async (ziel: Ansicht = 'browser') => {
+    if (desktop) {
+      const p = await waehleOrdner('Projektordner wählen');
+      if (p) projektOeffnen(p, ziel);
+      return;
+    }
+    const o = await waehleOrdnerImBrowser();
+    if (o)
+      nachRueckfrage('abgleich', () => {
+        setProjekt({ pfad: '', name: o.name, eintraege: o.eintraege, lies: o.lies });
+        setAbgleichNr((n) => n + 1);
+        setAnsicht(ziel);
+      });
+  };
+  /** das aktive Projekt frisch einlesen (Projektbrowser, nach dem Abgleich) – der Stand bleibt, bis das Lesen fertig ist */
+  const lesung = useRef(0);
+  const projektNeuLesen = () => {
+    const p = projekt;
+    if (!p?.pfad) return;
+    const nr = ++lesung.current;
+    setLiest('Projektordner wird gelesen …');
+    void ladeProjektordner(p.pfad).then(
+      (o) => {
+        if (nr !== lesung.current) return;
+        setProjekt((alt) => (alt && alt.pfad === p.pfad ? o : alt));
+        setLiest(null);
+      },
+      (e) => {
+        if (nr !== lesung.current) return;
+        setLiest(null);
+        void meldung('Projektordner nicht lesbar', e instanceof Error ? e.message : String(e));
+      },
+    );
   };
 
   /**
@@ -86,9 +164,13 @@ export function App() {
   // das Schreiben der Struktur ist gescheitert (z. B. Netzlaufwerk weg): bis zum nächsten gelungenen Schreiben offen
   const schreibenGescheitert = useOrdner((s) => s.strukturNichtGeschrieben !== null);
   const strukturUngespeichert = strukturEntwurf || strukturKonflikt || schreibenGescheitert;
-  const dirty = !!assistentOffenText || strukturUngespeichert;
+  const dirty = !!neuOffenText || !!abgleichOffenText || strukturUngespeichert;
   // Satz für die Rückfragen (Titelleiste, Rahmen): was ungespeichert ist, in Nutzersprache – „Das Projekt …“ träfe nicht zu
-  const ungespeichert = satzUngespeichert([...(strukturUngespeichert ? [ORDNERSTRUKTUR] : []), ...(assistentOffenText ? [ASSISTENT_ANGABEN] : [])]);
+  const ungespeichert = satzUngespeichert([
+    ...(strukturUngespeichert ? [ORDNERSTRUKTUR] : []),
+    ...(neuOffenText ? [ASSISTENT_ANGABEN] : []),
+    ...(abgleichOffenText ? [ABGLEICH_ANGABEN] : []),
+  ]);
 
   /**
    * Speichern auf Anfrage (Rückfrage der Titelleiste bzw. des Rahmens, Knopf „Speichern“): gespeichert wird nur, was
@@ -126,8 +208,9 @@ export function App() {
         `Ihre Änderungen an der Struktur${n.ordnerEntwurf ? ' samt dem Text der Ordnerliste' : ''} – ein anderer Rechner hat sie inzwischen geändert; bitte „Neu laden“ oder „Meine Fassung trotzdem speichern“ wählen`,
       );
     else if (n.strukturNichtGeschrieben) offen.push(`Ihre Änderungen an der Struktur – das Schreiben ist erneut gescheitert (${n.strukturNichtGeschrieben})`);
-    if (assistentOffen.current)
-      offen.push(`im Assistenten ${assistentOffen.current} – „Speichern“ hieße, den Projektordner anzulegen bzw. die Projektdatei zu schreiben; das geschieht nur im Assistenten selbst`);
+    if (neuOffen.current) offen.push(`im Assistenten ${neuOffen.current} – „Speichern“ hieße, den Projektordner anzulegen; das geschieht nur im Assistenten selbst`);
+    if (abgleichOffen.current)
+      offen.push(`im Abgleich ${abgleichOffen.current} – „Speichern“ hieße, Ordner anzulegen und die Projektdatei zu schreiben; das geschieht nur im Abgleich selbst („Abgleichen“)`);
     if (!offen.length) return true;
     // nicht abwarten: die Rückfrage, die das Speichern angefordert hat, soll sofort „nicht gespeichert“ erfahren
     void meldung('Nicht alles gespeichert', `Noch offen: ${offen.join('; ')}. Bitte dort abschließen oder die Änderungen bewusst verwerfen („Nicht speichern“).`);
@@ -137,10 +220,9 @@ export function App() {
   useEffect(
     () =>
       vomRahmen(ASSISTENT_NEU, (n) => {
-        nachRueckfrage(() => {
-          setStart(null);
+        nachRueckfrage('neu', () => {
           setAuftrag((a) => ({ von: n.von ?? null, ...(n.vonName ? { vonName: n.vonName } : {}), kannOeffnen: !!n.kannOeffnen, nr: (a?.nr ?? 0) + 1 }));
-          setAnsicht('projekt');
+          setAnsicht('neu');
         });
       }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,6 +256,13 @@ export function App() {
     void useOrdner.getState().ladeVorlagen();
   }, [ansicht, vorlagenordner]);
 
+  // zurück in den Projektbrowser: den Projektordner frisch lesen – ein Kollege oder eine andere App kann etwas abgelegt haben
+  const warBrowser = useRef(false);
+  useEffect(() => {
+    if (ansicht === 'browser' && !warBrowser.current && projekt) projektNeuLesen();
+    warBrowser.current = ansicht === 'browser';
+  }, [ansicht]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Menü „Einrichtung“: die aktive Ansicht ist gewählt; „Struktur“ nennt die geladene Struktur des Büros
   const einrichtungAktiv = ANSICHTEN.find((a) => a.einrichtung && a.id === ansicht);
   const einrichtungPunkte = (): MenuePunkt[] =>
@@ -188,6 +277,10 @@ export function App() {
   // „Datei → Exportieren“: die Ausgaben in eine Datei – in ATLAS der Bericht aus „Ordner prüfen“ als CSV
   // eigenes Untermenü statt exportUntermenue aus core: ATLAS bietet weder Excel noch PDF, nur den Prüfbericht als CSV
   const dateiPunkte = (): MenuePunkt[] => [
+    { text: 'Neues Projekt', symbol: 'plus', titel: 'Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen', aktion: () => setAnsicht('neu') },
+    { text: 'Projekt öffnen', symbol: 'ordnerOffen', titel: 'Zur Projektübersicht', aktion: () => setAnsicht('start') },
+    { text: desktop ? 'Anderen Ordner öffnen …' : 'Projektordner einlesen …', titel: 'Einen Projektordner außerhalb der Stammordner öffnen', aktion: () => void andererOrdner() },
+    { trenner: true },
     {
       text: 'Exportieren',
       symbol: 'export',
@@ -199,40 +292,48 @@ export function App() {
     einstellungenPunkt(),
   ];
 
+  /** Knöpfe der Ansichten des aktiven Projekts – ohne Projekt gesperrt, mit Grund */
+  const projektKnoepfe = ANSICHTEN.filter((a) => a.projekt).map((a) => (
+    <button
+      key={a.id}
+      className={ansicht === a.id ? 'active' : ''}
+      aria-pressed={ansicht === a.id}
+      aria-disabled={!projekt || undefined}
+      title={projekt ? a.title : `${a.label}: erst ein Projekt öffnen`}
+      onClick={() => projekt && setAnsicht(a.id)}
+    >
+      {a.label}
+    </button>
+  ));
+
   return (
     <div className="app">
       <TitleBar
         app={APP_NAMEN.ordner.name}
-        name={start?.ordner.name ?? ''}
+        // wie in den anderen Apps: das aktive Projekt; im Assistenten das neue
+        name={ansicht === 'neu' ? 'Neues Projekt' : (projekt?.name ?? '')}
         dirty={dirty}
         ungespeichert={ungespeichert}
         onSpeichern={speichernAufAnfrage}
         onOpenLog={() => setLogOpen(true)}
         zeichenflaeche={false}
         // wie in den anderen Apps: „Projekte“ führt zur Startseite mit der gemeinsamen Projektübersicht
-        onProjekte={() =>
-          nachRueckfrage(() => {
-            setStart(null);
-            setAuftrag(null);
-            setNeustart((n) => n + 1);
-            setAnsicht('projekt');
-          })
-        }
+        onProjekte={() => setAnsicht('start')}
       />
       <Werkzeugleiste
         name="Ansichten"
         teile={[
-          // „Datei“ (docs/design.md, „Kopf- und Werkzeugleisten“): „Exportieren“ (jede Ausgabe in eine Datei) und „Einstellungen …“
+          // „Datei“ (docs/design.md, „Kopf- und Werkzeugleisten“): Neu, Öffnen, „Exportieren“ (jede Ausgabe in eine Datei) und „Einstellungen …“
           { id: 'datei', gruppe: true, inhalt: <MenueKnopf punkte={dateiPunkte}>Datei</MenueKnopf> },
           {
-            id: 'ansichten',
-            gruppe: true,
-            inhalt: ANSICHTEN.filter((a) => !a.einrichtung).map((a) => (
-              <button key={a.id} className={ansicht === a.id ? 'active' : ''} aria-pressed={ansicht === a.id} title={a.title} onClick={() => setAnsicht(a.id)}>
-                {a.label}
+            id: 'neu',
+            inhalt: (
+              <button className={ansicht === 'neu' ? 'active' : ''} aria-pressed={ansicht === 'neu'} title="Assistent für ein neues Projekt: Stammdaten, Umfang, Vorlagen, Anlegen" onClick={() => setAnsicht('neu')}>
+                <Symbol name="plus" /> Neues Projekt
               </button>
-            )),
+            ),
           },
+          { id: 'ansichten', gruppe: true, inhalt: projektKnoepfe },
           {
             id: 'einrichtung',
             rang: 1,
@@ -283,46 +384,148 @@ export function App() {
         </div>
       )}
       {/* jede Ansicht bringt ihre Fläche mit Karten mit; das <main> ist darin die Hauptkarte */}
-      {/* der Assistent bleibt beim Wechsel der Ansicht eingehängt (nur ausgeblendet): Schritt und Eingaben bleiben erhalten */}
-      <div className="po-assistent-huelle" hidden={ansicht !== 'projekt'}>
+      {/* Startseite, Assistent und Abgleich bleiben beim Wechsel der Ansicht eingehängt (nur ausgeblendet): Liste, Schritt und Eingaben bleiben erhalten */}
+      <div className="po-assistent-huelle" hidden={ansicht !== 'start'}>
+        {desktop && allgemein.projekte.length > 0 ? (
+          <Flaeche>
+            <ProjektStart
+              hinweis={startFehler || liest ? { text: startFehler ?? liest ?? '', fehler: !!startFehler } : undefined}
+              fs={tauriDateisystem}
+              sichtbar={ansicht === 'start'}
+              entwurf={entwurfText}
+              onNeu={() => setAnsicht('neu')}
+              onLeerNeu={() =>
+                nachRueckfrage('neu', () => {
+                  useOrdner.getState().neuesProjekt();
+                  setAuftrag(null);
+                  setNeustart((n) => n + 1);
+                  setAnsicht('neu');
+                })
+              }
+              onOeffnen={(pfad) => projektOeffnen(pfad)}
+              onAbgleich={(pfad) => projektOeffnen(pfad, 'abgleich')}
+              onAndererOrdner={() => void andererOrdner()}
+              onEinstellungen={() => einstellungenOeffnen('pfade', 'projekt.stammordner')}
+              onPruefen={(pfad) => projektOeffnen(pfad, 'pruefen')}
+              onKatasterEinstellungen={() => setAnsicht('kataster')}
+              onMails={(pfad) => projektOeffnen(pfad, 'mails')}
+            />
+          </Flaeche>
+        ) : (
+          <StartKarten
+            desktop={desktop}
+            entwurf={entwurfText}
+            liest={liest}
+            fehler={startFehler}
+            onNeu={() => setAnsicht('neu')}
+            onWaehlen={() => void andererOrdner()}
+            onEinstellungen={() => einstellungenOeffnen('pfade', 'projekt.stammordner')}
+          />
+        )}
+      </div>
+      <div className="po-assistent-huelle" hidden={ansicht !== 'neu'}>
         <AssistentView
-          key={`${start?.nr ?? 0}-${neustart}-${auftrag?.nr ?? 0}`}
-          sichtbar={ansicht === 'projekt'}
-          start={start?.ordner ?? null}
-          auftrag={start ? null : auftrag}
-          onEinstellungen={() => einstellungenOeffnen('pfade', 'projekt.stammordner')}
-          onPruefen={(pfad) => {
-            setPruefStart({ pfad, nr: (pruefStart?.nr ?? 0) + 1 });
-            setAnsicht('pruefen');
-          }}
-          onKatasterEinstellungen={() => setAnsicht('kataster')}
-          onMails={mailsPruefen}
+          key={`neu-${neustart}-${auftrag?.nr ?? 0}`}
+          sichtbar={ansicht === 'neu'}
+          auftrag={auftrag}
+          onProjektOeffnen={(pfad, abgleichen) => projektOeffnen(pfad, abgleichen ? 'abgleich' : 'browser')}
           onOffen={(was) => {
-            assistentOffen.current = was;
-            setAssistentOffenText(was);
+            neuOffen.current = was;
+            setNeuOffenText(was);
           }}
         />
       </div>
-      {ansicht === 'pruefen' && (
+      {projekt && (
+        <div className="po-assistent-huelle" hidden={ansicht !== 'abgleich'}>
+          <AssistentView
+            key={`abgleich-${projekt.pfad}-${projekt.name}-${abgleichNr}`}
+            sichtbar={ansicht === 'abgleich'}
+            abgleich={projekt}
+            onAbgeglichen={projektNeuLesen}
+            onOffen={(was) => {
+              abgleichOffen.current = was;
+              setAbgleichOffenText(was);
+            }}
+          />
+        </div>
+      )}
+      {ansicht === 'browser' && projekt && <ProjektBrowser projekt={projekt} liest={!!liest} onNeuLesen={projektNeuLesen} />}
+      {ansicht === 'pruefen' && projekt && (
         <PruefView
           onCsv={setCsv}
-          key={pruefStart?.nr ?? 0}
-          start={pruefStart?.pfad ?? null}
-          onMails={mailsPruefen}
-          onErgaenzen={(ordner) =>
-            nachRueckfrage(() => {
-              setAuftrag(null);
-              setStart((s) => ({ ordner, nr: (s?.nr ?? 0) + 1 }));
-              setAnsicht('projekt');
-            })
-          }
+          key={`${projekt.pfad}-${projekt.name}`}
+          projekt={projekt}
+          onMails={() => setAnsicht('mails')}
+          onAbgleich={() => setAnsicht('abgleich')}
+          onOeffnen={(pfad) => projektOeffnen(pfad, 'pruefen')}
+          onGeaendert={projektNeuLesen}
         />
       )}
       {ansicht === 'vorlagen' && <VorlagenView />}
       {ansicht === 'kataster' && <KatasterEinstellungen />}
-      {ansicht === 'mails' && <MailView key={mailStart?.nr ?? 0} start={mailStart?.pfad ?? null} />}
+      {ansicht === 'mails' && projekt && <MailView key={`${projekt.pfad}-${projekt.name}`} projekt={projekt} />}
       {ansicht === 'struktur' && <StrukturView />}
       {logOpen && <LogDialog onClose={() => setLogOpen(false)} />}
     </div>
+  );
+}
+
+/** Startseite ohne Stammordner (oder im Browser): neues Projekt bzw. einen Projektordner wählen */
+function StartKarten({
+  desktop,
+  entwurf,
+  liest,
+  fehler,
+  onNeu,
+  onWaehlen,
+  onEinstellungen,
+}: {
+  desktop: boolean;
+  entwurf: string;
+  liest: string | null;
+  fehler: string | null;
+  onNeu: () => void;
+  onWaehlen: () => void;
+  onEinstellungen: () => void;
+}) {
+  return (
+    <Flaeche>
+      <Karte als="main" titel="Projekte">
+        {fehler && (
+          <p className="meldung fehler" role="alert">
+            {fehler}
+          </p>
+        )}
+        <div className="po-start">
+          <div className="po-karte">
+            <h3>Neues Projekt anlegen</h3>
+            <p className="muted small-text">Stammdaten erfassen, Umfang und Vorlagen wählen – dann entsteht der Projektordner mit Projektdatei, Ordnern und Vorlagen.</p>
+            <div className="button-row">
+              <button className="primary" onClick={onNeu}>
+                {entwurf ? `Weiter mit ${entwurf}` : 'Neues Projekt'}
+              </button>
+            </div>
+          </div>
+          <div className="po-karte">
+            <h3>Bestehendes Projekt öffnen</h3>
+            <p className="muted small-text">Den Projektordner durchsehen, abgleichen (fehlende Ordner und Vorlagen, Stammdaten), prüfen und die Mails benennen.</p>
+            <div className="button-row">
+              <button disabled={!!liest} onClick={onWaehlen}>
+                {desktop ? 'Projektordner wählen …' : 'Projektordner einlesen …'}
+              </button>
+              {liest && <span className="busy">{liest}</span>}
+            </div>
+            {desktop && (
+              <p className="muted small-text">
+                Tipp: Unter „Datei“ → „Einstellungen …“ die Stammordner der Projekte eintragen – dann stehen sie hier zur Auswahl.{' '}
+                <button className="link" onClick={onEinstellungen}>
+                  Stammordner einstellen …
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      </Karte>
+    </Flaeche>
   );
 }

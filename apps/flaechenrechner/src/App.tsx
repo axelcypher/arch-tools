@@ -12,7 +12,9 @@ import { LogDialog } from '@core/ui/LogDialog';
 import { TitleBar } from '@core/ui/TitleBar';
 import { projektDateiOeffnen, projektSpeichernAktion, projektUebernehmen, Toolbar, verwerfenOk } from './components/Toolbar';
 import { isTauri } from '@core/platform/files';
+import type { GewaehltesProjekt } from '@core/ui/ProjektWahl';
 import { ProjektWahl } from '@core/ui/ProjektWahl';
+import { useProjektdateiAusAtlas } from '@core/ui/dateiAusAtlas';
 import { useEditor } from './store/store';
 import { Flaeche, ZeichenKarte } from '@core/ui/Karte';
 
@@ -36,6 +38,12 @@ export function App() {
     const s = useEditor.getState();
     return isTauri() || (!s.datei && s.project.storeys.every((st) => !st.shapes.length));
   });
+
+  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  const projektGewaehlt = async (g: GewaehltesProjekt) => {
+    if (await projektUebernehmen(g.project, g.datei)) setProjekteOffen(false);
+  };
+  useProjektdateiAusAtlas(APP_NAMEN.flaechenrechner.name, projektGewaehlt);
 
   // Raumkatalog und Nutzungsarten aus dem Konfigurationsordner (F-11, F-14)
   useEffect(() => void katalogLaden(), []);
@@ -106,9 +114,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.flaechenrechner.name}
           offeneDatei={datei}
-          onGewaehlt={async (g) => {
-            if (await projektUebernehmen(g.project, g.datei)) setProjekteOffen(false);
-          }}
+          onGewaehlt={projektGewaehlt}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);

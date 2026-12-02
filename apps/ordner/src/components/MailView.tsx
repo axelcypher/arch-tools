@@ -2,15 +2,14 @@ import { PfadeVerweis } from '@core/ui/Einstellungen';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MsgKopf } from '@core/mail/msg';
 import { msgKopf } from '@core/mail/msg';
-import type { ProjektordnerEintrag } from '@core/platform/projektordner';
-import { projekteAuflisten } from '@core/platform/projektordner';
+import { dateiOeffnen } from '@core/platform/projektordner';
 import { logger } from '@core/platform/log';
 import { bestaetigen } from '@core/ui/Rueckfrage';
 import { Flaeche, Karte } from '@core/ui/Karte';
 import { BreitenLeiste } from '@core/ui/Leiste';
 import { Symbol } from '@core/ui/Symbol';
 import type { Dateisystem } from '../dateisystem';
-import { hatDateisystem, oeffneOrdner, tauriDateisystem, verbinde, waehleOrdner, waehleOrdnerImBrowser } from '../dateisystem';
+import { hatDateisystem, oeffneOrdner, tauriDateisystem, verbinde } from '../dateisystem';
 import type { MailTeile, MailVorschlag, NamensBefund, Richtung } from '../mail/mailname';
 import { datumGueltig, domainVon, MAIL_SCHEMA, mailName, mailNamePruefen, mailVorschlag, nachname, weiterleitungText } from '../mail/mailname';
 import { eigeneDomainRaten, useMails } from '../mail/mailStore';
@@ -270,16 +269,14 @@ const herkunftText = (v: MailVorschlag) => (mitAuswahl(v.ursprung) ? weiterleitu
  * Unterordnern), zeigt die, die nicht nach dem Schema `<Projektcode> von|an <Name> <JJMMTT> <Thema>.msg` heißen, und
  * schlägt aus der Nachricht selbst den richtigen Namen vor – Datum aus Empfang bzw. Versand, Name des Gegenübers (auch
  * aus einer Weiterleitung), Thema aus dem Betreff. Der Vorschlag lässt sich ändern; umbenannt wird nur auf Klick, im
- * selben Ordner, nie überschreibend.
+ * selben Ordner, nie überschreibend. Die Mails stehen nach Ordnern gruppiert – so ist klar, was wo liegt. Es gilt das
+ * aktive Projekt von ATLAS (`projekt`, schon eingelesen).
  */
-export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: string | null }) {
+export function MailView({ fs: fsVorgabe, projekt: aktiv }: { fs?: Dateisystem; projekt: GeladenerOrdner }) {
   const desktop = hatDateisystem();
   const fs = fsVorgabe ?? (desktop ? tauriDateisystem : null);
   const struktur = useOrdner((s) => s.struktur);
-  const roots = useOrdner((s) => s.allgemein.projekte);
   const { eigene, geladen: einstellungenGeladen, fehler: einstellungenFehler, setEigene } = useMails();
-  const [projekte, setProjekte] = useState<ProjektordnerEintrag[]>([]);
-  const [suche, setSuche] = useState('');
   const [projekt, setProjekt] = useState<(GeladenerOrdner & { code: string }) | null>(null);
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const [nurFalsche, setNurFalsche] = useState(true);
@@ -290,7 +287,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
   /** Ergebnis von „Absender neu bestimmen“ */
   const [absenderMeldung, setAbsenderMeldung] = useState<string | null>(null);
   const dateiWahl = useRef<HTMLInputElement>(null);
-  const projektListe = useRef<HTMLUListElement>(null);
   /** Kennung des Einlesens: nach einem Projektwechsel verwirft ein noch laufender alter Lauf seine Ergebnisse */
   const lauf = useRef(0);
   const zeilenRef = useRef<Zeile[]>([]);
@@ -302,19 +298,16 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
     if (!einstellungenGeladen) void useMails.getState().laden();
   }, [einstellungenGeladen]);
 
-  const rootsSchluessel = roots.join('|');
+  // das aktive Projekt gleich prüfen – es ist schon eingelesen
   useEffect(() => {
-    if (!fs || !roots.length) return setProjekte([]);
-    let aktuell = true;
-    void projekteAuflisten(fs, roots).then((r) => aktuell && setProjekte(r.projekte));
-    return () => {
-      aktuell = false;
-    };
-  }, [fs, rootsSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (start) void ladenPfad(start);
-  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+    const kennung = ++lauf.current;
+    setFehler(null);
+    auswerten(aktiv, kennung).catch((e) => {
+      if (kennung !== lauf.current) return;
+      setFehler(e instanceof Error ? e.message : String(e));
+      setLaeuft(null);
+    });
+  }, [aktiv]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Einlesen ---------- */
 
@@ -419,16 +412,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
     }
   };
 
-  const ordnerWaehlen = async () => {
-    setFehler(null);
-    if (desktop) {
-      const p = await waehleOrdner('Projektordner wählen');
-      if (p) await ladenPfad(p);
-      return;
-    }
-    const o = await waehleOrdnerImBrowser();
-    if (o) await auswerten({ pfad: '', name: o.name, eintraege: o.eintraege, lies: o.lies });
-  };
 
   /* ---------- Bearbeiten und Umbenennen ---------- */
 
@@ -781,20 +764,13 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
   );
   // Themen, die im Projekt schon vorkommen – als Vorschläge für einheitliche Namen
   const themen = useMemo(() => [...new Set(zeilen.filter((z) => z.befund.ok && z.befund.teile).map((z) => z.befund.teile!.thema))].sort((a, b) => a.localeCompare(b, 'de')), [zeilen]);
-  const projektKnoepfe = () => [...(projektListe.current?.querySelectorAll<HTMLButtonElement>('button.po-projekt-knopf') ?? [])];
-  /** Pfeil hoch/runter in der Projektliste; oben angekommen zurück in die Suche */
-  const listeTaste = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const knoepfe = projektKnoepfe();
-    const i = knoepfe.indexOf(document.activeElement as HTMLButtonElement);
-    if (i < 0) return;
-    e.preventDefault();
-    if (e.key === 'ArrowDown') knoepfe[Math.min(i + 1, knoepfe.length - 1)].focus();
-    else if (i === 0) projektListe.current?.parentElement?.querySelector<HTMLInputElement>('input.po-suche')?.focus();
-    else knoepfe[i - 1].focus();
-  };
   const ohneDomain = !eigene.length && zeilen.some((z) => z.vorschlag);
-  const gefiltert = suche.trim() ? projekte.filter((p) => `${p.gruppe ?? ''} ${p.name}`.toLowerCase().includes(suche.trim().toLowerCase())) : projekte;
+  // nach Ordnern gruppiert (so ist klar, was wo liegt) – der Projektordner selbst zuerst, dann in der Reihenfolge des Explorers
+  const gruppen = useMemo(() => {
+    const m = new Map<string, Zeile[]>();
+    for (const z of sichtbar) m.set(z.ordner, [...(m.get(z.ordner) ?? []), z]);
+    return [...m.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'de', { numeric: true, sensitivity: 'base' })));
+  }, [sichtbar]);
 
   return (
     <Flaeche className="po-mails-view">
@@ -805,39 +781,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
             selbst: Datum aus Empfang bzw. Versand (nicht das Dateidatum), Name des Gegenübers (bei Weiterleitungen aus dem Büro der ursprüngliche Absender – aus der angehängten Mail bzw. dem Kopf der
             weitergeleiteten; ist er unklar, wird nicht geraten), Thema aus dem Betreff. Umbenannt wird erst auf Klick, im selben Ordner und nie überschreibend.
           </p>
-          {fs && roots.length > 0 && (
-            <>
-              <input
-                className="po-suche"
-                value={suche}
-                placeholder="Projekt suchen …"
-                aria-label="Projekt suchen"
-                onChange={(e) => setSuche(e.target.value)}
-                onKeyDown={(e) => {
-                  // Enter lädt den ersten Treffer, Pfeil runter springt in die Liste
-                  if (e.key === 'Enter' && gefiltert[0]) void ladenPfad(gefiltert[0].pfad);
-                  else if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    projektKnoepfe()[0]?.focus();
-                  }
-                }}
-              />
-              <ul className="list po-projektliste" ref={projektListe} onKeyDown={listeTaste}>
-                {gefiltert.slice(0, 300).map((p) => (
-                  <li key={p.pfad} className={projekt?.pfad === p.pfad ? 'active' : ''} title={p.pfad}>
-                    <button className="po-projekt-knopf" aria-current={projekt?.pfad === p.pfad ? 'true' : undefined} onClick={() => void ladenPfad(p.pfad)}>
-                      {p.gruppe && <span className="muted small-text">{p.gruppe} › </span>}
-                      {p.name}
-                    </button>
-                  </li>
-                ))}
-                {!gefiltert.length && <li className="muted">Kein Projekt passt zur Suche.</li>}
-              </ul>
-            </>
-          )}
-          <div className="button-row">
-            <button onClick={() => void ordnerWaehlen()}>{!desktop ? 'Projektordner einlesen …' : projekt ? 'Anderen Ordner wählen …' : 'Projektordner wählen …'}</button>
-          </div>
           {!fs && <p className="muted small-text">Im Browser lassen sich die Mails nur prüfen; umbenennen kann die Desktop-App.</p>}
 
           <h3>Eigene Domains</h3>
@@ -886,7 +829,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
           </p>
         )}
         {laeuft && <p className="busy">{laeuft}</p>}
-        {!projekt && !laeuft && <p className="muted">Ein Projekt wählen – die Mails darin werden geprüft.</p>}
         {projekt && (
           <>
             <p className="small-text">
@@ -1056,8 +998,21 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
               </p>
             )}
             {!sichtbar.length && <p className="meldung ok">{zeilen.length ? 'Alle Mails sind nach dem Schema benannt.' : 'In diesem Projektordner gibt es keine Mails (.msg).'}</p>}
+            {gruppen.map(([ordner, liste]) => (
+            <section key={ordner} className="po-mail-gruppe" aria-label={`Mails in ${ordner || 'Projektordner (oberste Ebene)'}`}>
+            <div className="po-mail-gruppe-kopf">
+              <h3 title={ordner ? verbinde(projekt.pfad || projekt.name, ordner) : projekt.pfad || projekt.name}>
+                <Symbol name="ordner" /> {ordner ? ordner.split('/').join(' › ') : 'Projektordner (oberste Ebene)'}
+                <span className="muted small-text"> – {liste.length} {liste.length === 1 ? 'Mail' : 'Mails'}</span>
+              </h3>
+              {desktop && !fsVorgabe && projekt.pfad && (
+                <button className="small" title="Diesen Ordner im Explorer öffnen" onClick={() => void oeffneOrdner(ordner ? verbinde(projekt.pfad, ordner) : projekt.pfad).catch(() => undefined)}>
+                  <Symbol name="ordnerOffen" /> Im Explorer
+                </button>
+              )}
+            </div>
             <ul className="po-mailliste">
-              {sichtbar.map((z) => {
+              {liste.map((z) => {
                 const t = ziel(z);
                 const mail = z.kopf;
                 return (
@@ -1067,7 +1022,6 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
                       <span className="po-mail-name" title={z.pfad}>
                         {z.datei}
                       </span>
-                      <span className="muted small-text po-mail-ordner">{z.ordner || 'Stamm des Projektordners'}</span>
                     </div>
                     {/* „Absender unklar“ steht ausführlich an der Auswahl darunter */}
                     {(z.befund.gruende.length > 0 || z.inhalt.some((g) => g.art !== 'unklar')) && (
@@ -1165,8 +1119,8 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
                         </dl>
                         {mail.text && <pre className="po-mail-text">{mail.text.trim().slice(0, 3000)}</pre>}
                         {desktop && !fsVorgabe && projekt.pfad && (
-                          <button className="small" onClick={() => void oeffneOrdner(z.ordner ? verbinde(projekt.pfad, z.ordner) : projekt.pfad).catch(() => undefined)}>
-                            <Symbol name="ordnerOffen" /> Ordner öffnen
+                          <button className="small" title="Die Mail in Outlook öffnen" onClick={() => void dateiOeffnen(projekt.pfad, z.pfad).catch((e) => setFehler(e instanceof Error ? e.message : String(e)))}>
+                            <Symbol name="extern" /> In Outlook öffnen
                           </button>
                         )}
                       </details>
@@ -1175,6 +1129,8 @@ export function MailView({ fs: fsVorgabe, start }: { fs?: Dateisystem; start?: s
                 );
               })}
             </ul>
+            </section>
+            ))}
             <datalist id="po-mail-themen">
               {themen.map((x) => (
                 <option key={x} value={x} />

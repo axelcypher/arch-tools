@@ -14,7 +14,9 @@ import { isTauri } from '@core/platform/files';
 import { logger } from '@core/platform/log';
 import { LogDialog } from '@core/ui/LogDialog';
 import { TitleBar } from '@core/ui/TitleBar';
+import type { GewaehltesProjekt } from '@core/ui/ProjektWahl';
 import { ProjektEinstieg, ProjektWahl } from '@core/ui/ProjektWahl';
+import { useProjektdateiAusAtlas } from '@core/ui/dateiAusAtlas';
 import { createProject } from '@core/model';
 import { aenderungenSpeichern, bestaetigen, meldung, oeffnenFehlgeschlagen } from '@core/ui/Rueckfrage';
 import { datumText } from '@core/ui/DruckKopf';
@@ -76,6 +78,15 @@ export function App() {
 
   // „Neues Projekt“: leeres Projekt (z. B. nur Lageplan bzw. Mengen von Hand); verwirft auch den Zwischenstand
   const [begonnen, setBegonnen] = useState(false);
+  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  const projektGewaehlt = async (g: GewaehltesProjekt) => {
+    if (!(await weiterNachRueckfrage())) return;
+    useKosten.getState().load(g.project, g.datei, g.project);
+    setBericht([]);
+    setBegonnen(true);
+    setProjekteOffen(false);
+  };
+  useProjektdateiAusAtlas(APP_NAMEN.kosten.name, projektGewaehlt);
   const onNeu = async () => {
     if (!(await weiterNachRueckfrage())) return;
     useKosten.getState().load(createProject());
@@ -367,13 +378,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.kosten.name}
           offeneDatei={datei}
-          onGewaehlt={async (g) => {
-            if (!(await weiterNachRueckfrage())) return;
-            useKosten.getState().load(g.project, g.datei, g.project);
-            setBericht([]);
-            setBegonnen(true);
-            setProjekteOffen(false);
-          }}
+          onGewaehlt={projektGewaehlt}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);

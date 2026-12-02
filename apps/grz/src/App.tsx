@@ -14,7 +14,9 @@ import type { ExportDialogStart } from '@core/excel/direktExport';
 import { exportAuftrag } from './export/direktExport';
 import { einstellungenPunkt } from '@core/ui/Einstellungen';
 import { TitleBar } from '@core/ui/TitleBar';
+import type { GewaehltesProjekt } from '@core/ui/ProjektWahl';
 import { ProjektEinstieg, ProjektWahl } from '@core/ui/ProjektWahl';
+import { useProjektdateiAusAtlas } from '@core/ui/dateiAusAtlas';
 import { createProject } from '@core/model';
 import { aenderungenSpeichern, bestaetigen, meldung, oeffnenFehlgeschlagen } from '@core/ui/Rueckfrage';
 import { datumText } from '@core/ui/DruckKopf';
@@ -65,6 +67,15 @@ export function App() {
   const [neuBegonnen, setNeuBegonnen] = useState(false);
   // Einstiegskarte statt Ansicht: noch nichts geöffnet oder begonnen (Speichern ruht dann)
   const einstieg = !hatGebaeude && !hatFlaechen && !neuBegonnen;
+  /** Projekt aus der Projektübersicht bzw. aus dem Projektbrowser von ATLAS übernehmen */
+  const projektGewaehlt = async (g: GewaehltesProjekt) => {
+    if (!(await weiterNachRueckfrage())) return;
+    useGrz.getState().load(g.project, g.datei, g.project);
+    setBericht(null);
+    setNeuBegonnen(true);
+    setProjekteOffen(false);
+  };
+  useProjektdateiAusAtlas(APP_NAMEN.grz.name, projektGewaehlt);
   const onNeu = async () => {
     if (!(await weiterNachRueckfrage())) return;
     useGrz.getState().load(createProject());
@@ -324,13 +335,7 @@ export function App() {
         <ProjektWahl
           app={APP_NAMEN.grz.name}
           offeneDatei={datei}
-          onGewaehlt={async (g) => {
-            if (!(await weiterNachRueckfrage())) return;
-            useGrz.getState().load(g.project, g.datei, g.project);
-            setBericht(null);
-            setNeuBegonnen(true);
-            setProjekteOffen(false);
-          }}
+          onGewaehlt={projektGewaehlt}
           onSchliessen={() => setProjekteOffen(false)}
           onDateiOeffnen={() => {
             setProjekteOffen(false);
