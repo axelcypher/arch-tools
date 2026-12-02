@@ -88,6 +88,11 @@ describe('Gruppen frei benennen', () => {
     expect(vorlagenVerschieben(liste, ['b', 'c'], ' Dach ').map((x) => x.gruppe)).toEqual(['Rohbau', 'Dach', 'Dach']);
     expect(vorlagenVerschieben(liste, ['a'], ' ')).toBe(liste);
   });
+  it('vorlagenSuchen: „“ filtert Vorlagen ohne Gruppe, undefined heißt alle Gruppen', () => {
+    const liste = [v('a', ''), v('b', 'Maler')];
+    expect(vorlagenSuchen(liste, '', '').map((x) => x.id)).toEqual(['a']);
+    expect(vorlagenSuchen(liste, '').map((x) => x.id)).toEqual(['a', 'b']);
+  });
   it('vorlagenGruppen: alphabetisch mit Anzahl, leere angelegte Gruppen mit 0', () => {
     const liste = [v('a', 'Rohbau'), v('b', 'Maler'), v('c', 'Rohbau')];
     expect(vorlagenGruppen(liste, ['Dach', 'Maler'])).toEqual([

@@ -128,7 +128,7 @@ export function Textbibliothek({
    *  (sonst spränge der Editor auf eine andere Vorlage); ein Wechsel von Suche oder Filter setzt die Auswahl zurück */
   const treffer = useMemo(() => {
     const t = vorlagenSuchen(liste ?? [], suche, gruppe ?? undefined, welcheArten);
-    const dazu = (liste ?? []).filter((x) => auswahl.includes(x.id) && !t.includes(x));
+    const dazu = (liste ?? []).filter((x) => auswahl.includes(x.id) && !t.includes(x) && arten.includes(vorlagenArt(x)));
     return vorlagenSortiert([...t, ...dazu]);
   }, [liste, suche, gruppe, welcheArten, auswahl]);
   const markiert = treffer.filter((x) => auswahl.includes(x.id));
@@ -173,7 +173,7 @@ export function Textbibliothek({
   /** neue, leere Vorlage – in der gewählten Gruppe, sonst der zuletzt benutzten */
   const anlegen = (a: VorlagenArt) => {
     const zuletzt = zuletztGruppe();
-    void anlegenIn(a, gruppe ?? (zuletzt && gruppenNamen.includes(zuletzt) ? zuletzt : gruppenNamen[0]) ?? 'Allgemein');
+    void anlegenIn(a, gruppe ?? ((zuletzt && gruppenNamen.includes(zuletzt) ? zuletzt : gruppenNamen.find(Boolean)) || 'Allgemein'));
   };
   const anlegenIn = async (a: VorlagenArt, g: string) => {
     const neu = neueVorlage(a, g);
@@ -562,7 +562,7 @@ export function Textbibliothek({
               }}
             >
               <span className="muted small-text">
-                {gruppe === null && x.gruppe}
+                {(gruppe === null || x.gruppe !== gruppe) && x.gruppe}
                 {zeigeArt && <span className="ava-chip">{VORLAGEN_ART_NAME[vorlagenArt(x)]}</span>}
                 {x.einheit && <span className="ava-bib-einheit">{x.einheit}</span>}
               </span>
