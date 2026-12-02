@@ -67,7 +67,7 @@ export function ElementPanel({ onZurueck }: { onZurueck?: () => void } = {}) {
         </label>
       )}
       {el.art === 'abschnitt' && <AbschnittInfo a={el} />}
-      <div className="field">
+      <div className="field ava-langtext-feld">
         <span className="field-label">{el.art === 'position' ? 'Langtext' : 'Text'}</span>
         <Langtext key={el.id} wert={el.langtext} onChange={(langtext) => setze({ langtext })} />
       </div>
