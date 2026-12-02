@@ -116,20 +116,22 @@ Hinweis „wird in LV-Dateien (.aslv) nicht gespeichert – im eigenen Format (.
   Abschnitt bzw. hinter der gewählten Position), „Hinzufügen ▾“ (Abschnitt, Unterabschnitt, Hinweis, Vorbemerkung, „Aus
   Vorlage …“), Nach oben/Nach unten und Ausrücken/Einrücken (aus dem Abschnitt heraus bzw. in den Abschnitt davor;
   Symbole), Kopieren, Einfügen und Duplizieren (Symbole; Strg+C/V/D), das Menü „OZ ▾“ (siehe unten),
-  Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Ausschneiden (Strg+X),
-  Duplizieren und, hinter einem Trenner, Entfernen (Entf). Bei schmalem Fenster wandern erst „Hinzufügen“, dann „OZ“,
+  Rückgängig/Wiederholen (Strg+Z/Y), rechts die Suche und zuletzt „Mehr“ (Symbol ⋯) mit Ausschneiden (Strg+X)
+  und, hinter einem Trenner, Entfernen (Entf). Bei schmalem Fenster wandern erst „Hinzufügen“, dann „OZ“,
   Kopieren/Einfügen/Duplizieren, die Gliederungsknöpfe und zuletzt Rückgängig/Wiederholen ins Menü „Mehr“, und die
   Suche wird kürzer.
 - **Ordnungszahlen** (Menü „OZ ▾“ in der Werkzeugleiste, auch im Kontextmenü): **OZ automatisch nachführen**
   (persönliche Einstellung je Arbeitsplatz, Vorgabe an) – ist das LV fortlaufend nach der OZ-Maske nummeriert, bleibt
   es das: Nach Hinzufügen, Einfügen, Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden alle OZ neu vergeben.
-  Nicht nachgeführt wird, sobald Angebote (Preise eines Bieters), ein Auftrag oder Nachträge da sind, und nicht in einem
+  Nicht nachgeführt wird, sobald Bieter eingetragen sind (das LV ist verschickt, die Angebote werden über die OZ
+  zugeordnet), Angebote, ein Auftrag oder Nachträge da sind, und nicht in einem
   LV, das schon anders nummeriert ist (aus GAEB übernommen, OZ von Hand gesetzt) – der Menüpunkt nennt dann den Grund.
   Ohne Nachführen bekommt ein neues, eingefügtes oder dupliziertes Element eine OZ zwischen seinen Nachbarn (zwischen
   0010 und 0020 → 0015), sonst hinter der höchsten. „Neu nummerieren …“ vergibt alle OZ neu (nach Rückfrage, mit
   Angeboten mit dem Hinweis, dass die OZ danach von den Unterlagen der Bieter abweichen), „Abschnitt … neu
-  nummerieren“ nur den Inhalt des gewählten bzw. umgebenden Abschnitts. Doppelte OZ und OZ, die im Abschnitt nicht
-  aufsteigen, sind in der OZ-Spalte markiert; im Kartenfuß steht ein Hinweis („2 OZ doppelt“) mit „Nächste zeigen“ und
+  nummerieren“ nur den Inhalt des gewählten bzw. umgebenden Abschnitts (bei festen OZ ebenfalls nach Rückfrage). Doppelte OZ und OZ, die im Abschnitt nicht
+  aufsteigen, sind in der OZ-Spalte markiert (Farbe, Tooltip und für Screenreader als Text); im Kartenfuß und am Knopf „OZ“
+  steht ein Hinweis („2 OZ doppelt“), dazu „Nächste OZ zeigen“ und
   „Neu nummerieren …“. Lücken und eine andere Schrittweite gelten nicht als Fehler. Die Suche findet OZ und Kurztext (Treffer mit ihren Abschnitten; ohne
   Treffer eine Meldung mit „Suche leeren“, Esc leert). Tastatur in der Tabelle (Fokus sichtbar): ↑/↓ wählen, Enter
   springt in den Kurztext der Karte „Eigenschaften“, Esc dort zurück, F2 in den Kurztext der Zeile, Einfg neue

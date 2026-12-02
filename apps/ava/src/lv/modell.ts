@@ -435,11 +435,13 @@ export function istFortlaufend(elemente: LvElement[], maske: OzMaske): boolean {
 }
 
 /**
- * Warum die OZ nicht mehr automatisch nachgeführt werden: Sobald Angebote, ein Auftrag oder Nachträge da sind, hängen
- * Preise und Schriftverkehr an den Ordnungszahlen. null = nachführen erlaubt.
+ * Warum die OZ nicht mehr automatisch nachgeführt werden: Sobald Bieter eingetragen sind (das LV ist verschickt; die
+ * Angebote werden über die OZ zugeordnet), Angebote, ein Auftrag oder Nachträge da sind, hängen Preise und
+ * Schriftverkehr an den Ordnungszahlen. null = nachführen erlaubt.
  */
 export function ozFestGrund(lv: Lv): string | null {
   if (lv.auftrag) return 'Auftrag erteilt – die OZ bleiben fest';
+  if (lv.bieter.some((b) => b.id !== 0)) return 'Bieter eingetragen – die OZ bleiben fest';
   if (lv.nachtraege.length || positionen(lv).some((p) => p.pos.nachtrag)) return 'Nachträge vorhanden – die OZ bleiben fest';
   if (positionen(lv).some((p) => Object.keys(p.pos.preise).some((b) => b !== '0'))) return 'Angebote erfasst – die OZ bleiben fest';
   return null;

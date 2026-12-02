@@ -99,7 +99,7 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     const hinzufuegen = [...l.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find((b) => b.textContent?.trim() === 'Hinzufügen')!;
     expect(await menue(hinzufuegen)).toEqual(['Abschnitt', 'Unterabschnitt', 'Hinweis', 'Vorbemerkung', 'Aus Vorlage …']);
     // Gefahr-Punkt am Ende hinter einem Trenner
-    expect(await menue(mehr(l))).toEqual(['Ausschneiden', 'Duplizieren', '—', 'Entfernen']);
+    expect(await menue(mehr(l))).toEqual(['Ausschneiden', '—', 'Entfernen']);
   });
 
   it('Gewerk-Kopf: ein Menü „LV“ statt „Neues LV“ und „LV“', async () => {
@@ -176,20 +176,22 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
     expect(await menue(mehr(b))).toEqual(['Aus Stammdaten und Gewerken übernehmen']);
   });
 
-  it('„Mehr“ im LV-Editor wirkt: ohne Auswahl gesperrt mit Grund, mit Auswahl dupliziert bzw. entfernt', async () => {
+  it('„Mehr“ im LV-Editor wirkt: ohne Auswahl gesperrt mit Grund, mit Auswahl ausgeschnitten bzw. entfernt', async () => {
     await zeige(createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' }));
     await warte(() => useAva.getState().lv && host.querySelector('.ava-lv-zeilen'));
     act(() => useAva.getState().setAuswahl(null));
     const l = leiste('Werkzeuge Leistungsverzeichnis');
     const vorher = elementzahl();
-    expect(await waehle(mehr(l), 'Duplizieren')).toEqual({ gesperrt: true, hinweis: 'Erst wählen' });
+    expect(await waehle(mehr(l), 'Ausschneiden')).toEqual({ gesperrt: true, hinweis: 'Erst wählen' });
     expect(await waehle(mehr(l), 'Entfernen')).toEqual({ gesperrt: true, hinweis: 'Erst wählen' });
     expect(elementzahl()).toBe(vorher);
     positionWaehlen();
-    expect((await waehle(mehr(l), 'Duplizieren')).gesperrt).toBe(false);
-    expect(elementzahl()).toBe(vorher + 1);
+    expect((await waehle(mehr(l), 'Ausschneiden')).gesperrt).toBe(false);
+    expect(elementzahl()).toBe(vorher - 1);
+    positionWaehlen();
     expect((await waehle(mehr(l), 'Entfernen')).gesperrt).toBe(false);
-    expect(elementzahl()).toBe(vorher);
+    await warte(() => elementzahl() === vorher - 2);
+    expect(elementzahl()).toBe(vorher - 2);
   });
 
   it('Tastenkürzel im LV unverändert: Strg+D dupliziert, Entf entfernt, Einfg fügt eine Position hinzu', async () => {
@@ -245,13 +247,13 @@ describe('Werkzeugleisten nach design.md „Kopf- und Werkzeugleisten“', () =>
         'Position ausrücken',
         'Position einrücken',
         '—',
-        'Ausschneiden',
         'Kopieren',
         'Einfügen',
         'Duplizieren',
         '—',
         'OZ',
         '—',
+        'Ausschneiden',
       ]);
       await breite(380);
       expect(weg()).toEqual(['hinzufuegen', 'gliederung', 'ablage', 'oz', 'verlauf']);

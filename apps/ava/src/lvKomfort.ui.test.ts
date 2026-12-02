@@ -6,6 +6,7 @@ import { demoLaden } from './demo';
 import type { Abschnitt, Lv, Position } from './lv/modell';
 import { aendereElement, istFortlaufend, neuNummerieren } from './lv/modell';
 import { useOzAutomatik } from './lv/ozAutomatik';
+import { useLvAblage } from './lv/ablage';
 import { useAva } from './store';
 import { GewerkAnsicht } from './components/GewerkAnsicht';
 import { MenueHost } from '@core/ui/Menue';
@@ -41,6 +42,7 @@ beforeEach(async () => {
   document.body.appendChild(host);
   await demoLaden();
   useOzAutomatik.setState({ an: true });
+  useLvAblage.setState({ element: null });
   await act(() => {
     root = createRoot(host);
     root.render(createElement('div', null, createElement(GewerkAnsicht, { gewerk: 'G8', tab: 'lv' }), createElement(MenueHost), createElement(RueckfrageHost)));
@@ -91,6 +93,56 @@ describe('Komfort im LV', () => {
         .map((p) => p.oz)
         .slice(0, 3),
     ).toEqual(['0010', '0015', zweite.oz]);
+  });
+
+  it('mit eingetragenen Bietern (LV verschickt) bleiben die übrigen OZ, die Kopie bekommt eine Zwischen-OZ', async () => {
+    useAva.getState().lvAendern((l) => ({ ...l, bieter: [...l.bieter, { id: 1, name: 'Muster Bau GmbH' }] }));
+    const [erste, zweite] = positionenIn02();
+    await act(() => useAva.getState().setAuswahl(erste.id));
+    await act(async () => knopf('Position duplizieren').click());
+    expect(
+      positionenIn02()
+        .map((p) => p.oz)
+        .slice(0, 3),
+    ).toEqual(['0010', '0015', zweite.oz]);
+  });
+
+  it('Ausschneiden im Menü „Mehr“ führt die OZ nach', async () => {
+    const [erste, zweite] = positionenIn02();
+    await act(() => useAva.getState().setAuswahl(erste.id));
+    const mehr = host.querySelector<HTMLButtonElement>('.ava-lv-leiste .werkzeugleiste-mehr button, .ava-lv-leiste button[aria-label="Mehr"]')!;
+    await act(async () => mehr.click());
+    await act(async () =>
+      menuePunkte()
+        .find((p) => p.textContent?.startsWith('Ausschneiden'))!
+        .click(),
+    );
+    const danach = positionenIn02();
+    expect(danach[0].id).toBe(zweite.id);
+    expect(danach[0].oz).toBe('0010');
+  });
+
+  it('Hinweis im Kartenfuß: „Nächste OZ zeigen“ springt zur nächsten auffälligen Zeile', async () => {
+    const [erste, zweite, dritte] = positionenIn02();
+    useAva.getState().lvAendern((l) => ({ ...l, elemente: aendereElement(l.elemente, dritte.id, (p) => ({ ...p, oz: zweite.oz })) }));
+    await act(() => useAva.getState().setAuswahl(erste.id));
+    await warte(() => host.querySelector('.ava-oz-warnung'));
+    // der Grund steht auch als Text in der Zelle
+    expect(host.querySelector(`[data-id="${zweite.id}"] td.ava-oz-problem`)?.textContent).toContain('OZ doppelt');
+    await act(async () => host.querySelector<HTMLButtonElement>('.ava-oz-warnung')!.click());
+    await act(async () =>
+      menuePunkte()
+        .find((p) => p.textContent === 'Nächste OZ zeigen')!
+        .click(),
+    );
+    expect(useAva.getState().auswahl).toBe(zweite.id);
+    await act(async () => host.querySelector<HTMLButtonElement>('.ava-oz-warnung')!.click());
+    await act(async () =>
+      menuePunkte()
+        .find((p) => p.textContent === 'Nächste OZ zeigen')!
+        .click(),
+    );
+    expect(useAva.getState().auswahl).toBe(dritte.id);
   });
 
   it('Kopieren und Einfügen als Knöpfe', async () => {

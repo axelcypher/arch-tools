@@ -5,7 +5,7 @@ import { istFortlaufend, neuNummerieren, ozFestGrund } from './modell';
 /**
  * „OZ automatisch nachführen“: Ist ein LV fortlaufend nummeriert, bleibt es das – nach Hinzufügen, Einfügen,
  * Duplizieren, Verschieben, Ein-/Ausrücken und Entfernen werden die OZ nach der OZ-Maske neu vergeben. Nicht, sobald
- * Angebote, ein Auftrag oder Nachträge da sind (ozFestGrund), und nicht bei einem LV, das schon vorher anders
+ * Bieter eingetragen, Angebote, ein Auftrag oder Nachträge da sind (ozFestGrund), und nicht bei einem LV, das schon vorher anders
  * nummeriert war (z. B. aus GAEB übernommen oder OZ von Hand gesetzt) – dessen Nummern bleiben, wie sie sind.
  * Persönliche Einstellung je Arbeitsplatz, Vorgabe: an.
  */

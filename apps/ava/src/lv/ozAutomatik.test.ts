@@ -22,6 +22,10 @@ describe('mitOzNachfuehren', () => {
     const eigen = lvMit([ab('A', '01', [pos('a', '0100'), pos('b', '0200')])]);
     expect(mitOzNachfuehren(eigen, eingefuegt, true)).toBe(eingefuegt);
   });
+  it('mit eingetragenen Bietern (LV verschickt): Nummern bleiben', () => {
+    const verschickt = { ...vorher, bieter: [...vorher.bieter, { id: 1, name: 'Muster Bau GmbH' }] };
+    expect(mitOzNachfuehren(verschickt, eingefuegt, true)).toBe(eingefuegt);
+  });
   it('mit Angeboten: Nummern bleiben', () => {
     const mitAngebot = lvMit([ab('A', '01', [pos('a', '0010', { '1': { ep: 5 } }), pos('b', '0020')])]);
     expect(mitOzNachfuehren(mitAngebot, eingefuegt, true)).toBe(eingefuegt);

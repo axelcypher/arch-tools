@@ -63,6 +63,16 @@ describe('OZ nachführen', () => {
     expect(ozFestGrund(lvMit([pos('a', '0010', { '1': { ep: 1 } })]))).toMatch(/Angebote/);
     expect(ozFestGrund({ ...lvMit([]), auftrag: { bieterId: 1 } })).toMatch(/Auftrag/);
     expect(ozFestGrund(lvMit([{ ...pos('a', '0010'), nachtrag: 1 }]))).toMatch(/Nachträge/);
+    // nach dem Versand: Bieter eingetragen, noch ohne Preise
+    expect(
+      ozFestGrund({
+        ...lvMit([pos('a', '0010')]),
+        bieter: [
+          { id: 0, name: 'Kostenansatz' },
+          { id: 1, name: 'Muster Bau GmbH' },
+        ],
+      }),
+    ).toMatch(/Bieter/);
   });
 
   it('zwischenOz: zwischen die Nachbarn, sonst ans Ende', () => {
