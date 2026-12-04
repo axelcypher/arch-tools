@@ -1348,9 +1348,24 @@ export function antragsMuster(codes: string[], art: string, reihenfolge: NamensT
  * Namensschema (Vorgabe `<Projektcode> <Antragsart> <JJMMTT> <Rest>`, z. B. „BS9 BAUA 261110 Bauantrag.pdf“), danach
  * mindestens ein Wort. Projektcode ist das Projektkürzel (oder der Projektcode der Projektdatei), die Antragsart die der
  * Fassung (BAUA, BAUVA, DENK …) – gleichwertige Schreibweisen der Antragsarten des Schemas gelten (BVA = BAUVA).
- * Liefert null, wenn der Name passt, sonst den Grund.
+ * Liefert null, wenn der Name passt, sonst den Grund. Mit `reihenfolgeBuero` (der Reihenfolge des Büros, wenn die
+ * Projektdatei eine eigene hat) wird ein Name, der nur zum Schema des Büros passt, als veraltetes Schema gemeldet.
  */
-export function antragsNameFehler(name: string, o: { codes: string[]; art: string; reihenfolge?: NamensTeil[]; schema?: Pick<Namensschema, 'antragsarten'> }): string | null {
+export function antragsNameFehler(
+  name: string,
+  o: { codes: string[]; art: string; reihenfolge?: NamensTeil[]; schema?: Pick<Namensschema, 'antragsarten'>; reihenfolgeBuero?: NamensTeil[] },
+): string | null {
+  const fehler = nameFehlerNach(name, o);
+  // Projektdatei mit eigener, älterer Reihenfolge: passt der Name zum Schema des Büros, das sagen (statt nur „passt nicht“)
+  const buero = o.reihenfolgeBuero;
+  if (!fehler || !buero || buero.join() === (o.reihenfolge ?? VORGABE_NAMENSSCHEMA.reihenfolge).join() || nameFehlerNach(name, { ...o, reihenfolge: buero })) return fehler;
+  return `${SCHEMA_VERALTET}: Der Name passt zum Namensschema des Büros, die Projektdatei hat noch eine andere Reihenfolge. In ATLAS das Projekt abgleichen („Abgleichen“, dann „Ergänzen“) – das bringt ihr Namensschema auf den Stand des Büros.`;
+}
+
+/** Anfang des Grundes, wenn nur das Namensschema der Projektdatei veraltet ist (siehe antragsNameFehler) */
+export const SCHEMA_VERALTET = 'Namensschema der Projektdatei veraltet';
+
+function nameFehlerNach(name: string, o: { codes: string[]; art: string; reihenfolge?: NamensTeil[]; schema?: Pick<Namensschema, 'antragsarten'> }): string | null {
   const reihenfolge = o.reihenfolge ?? VORGABE_NAMENSSCHEMA.reihenfolge;
   const arten = (o.schema ?? VORGABE_NAMENSSCHEMA).antragsarten;
   const codes = [...new Set(o.codes.map((c) => c.trim()).filter(Boolean))];

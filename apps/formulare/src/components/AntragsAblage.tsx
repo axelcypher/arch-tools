@@ -11,11 +11,12 @@ import {
   entferntSeitEinreichung,
   istHilfsdatei,
   nameNachFormat,
+  SCHEMA_VERALTET,
   seitEinreichung,
   standBezug,
   standFestgehaltenText,
 } from '../antrag';
-import { aktiveFassung, antragSperre, antragsOrdner, artVonFassung, dokumentZu, namensschemaVon, projektCodes, useAntrag, wechselLaeuft, zeilenFassung } from '../antragStore';
+import { aktiveFassung, antragSperre, antragsOrdner, artVonFassung, dokumentZu, namensschemaVon, projektCodes, reihenfolgeBueroVon, useAntrag, wechselLaeuft, zeilenFassung } from '../antragStore';
 import { umbenennen } from '../dateiAktionen';
 import { oeffnePfad, verbinde } from '../dateisystem';
 import { dateiArtVon, useFormulare } from '../store';
@@ -112,12 +113,13 @@ export function AntragsAblage({ ablage }: { ablage: AblageOrdner }) {
   const schema = useFormulare(namensschemaVon);
   const art = useAntrag((s) => artVonFassung(s, projekt, fassung));
   const reihenfolge = schema.reihenfolge;
+  const reihenfolgeBuero = useFormulare(reihenfolgeBueroVon);
 
   const liste = dateien
     .filter((d) => !d.ordner && !istHilfsdatei(d.pfad))
     .sort((a, b) => a.pfad.localeCompare(b.pfad, 'de', { numeric: true, sensitivity: 'base' }))
     .map((d) => {
-      const fehler = antragsNameFehler(d.pfad, { codes, art, reihenfolge, schema });
+      const fehler = antragsNameFehler(d.pfad, { codes, art, reihenfolge, schema, reihenfolgeBuero });
       const m = markiert.find((b) => b.datei.toLowerCase() === d.pfad.toLowerCase());
       // zugehöriges Dokument: die verknüpfte bzw. gefundene Datei – bei einem Plansatz jede seiner Plandateien
       const dok = dokumentZu(dokumente, d.pfad);
@@ -328,7 +330,7 @@ export function AntragsAblage({ ablage }: { ablage: AblageOrdner }) {
               </span>
               <span className="fo-baum-name">
                 {d.pfad}
-                {(dok || fehler || umfangDa) && <span className="fo-bereit-unter">{fehler ? 'Namensformat passt nicht' : dok ? dok.eintrag.titel : 'nicht im Antragsumfang'}</span>}
+                {(dok || fehler || umfangDa) && <span className="fo-bereit-unter">{fehler ? (fehler.startsWith(SCHEMA_VERALTET) ? 'Namensschema der Projektdatei veraltet – in ATLAS abgleichen' : 'Namensformat passt nicht') : dok ? dok.eintrag.titel : 'nicht im Antragsumfang'}</span>}
                 {/* kurz – der Bezug („seit der Einreichung“ bzw. „seit dem Festhalten“) steht in der Zeile darüber, voll im Tooltip */}
                 {seit && (
                   <span className={`fo-seit ${seit}`} title={`${seit === 'neu' ? 'neu' : 'geändert'} ${bezug}`}>

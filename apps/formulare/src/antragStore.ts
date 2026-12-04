@@ -66,7 +66,7 @@ import {
   ordnerPasst,
   PLANSATZ_QUELLE,
 } from './antrag';
-import type { Namensschema } from '@core/namensschema';
+import type { Namensschema, NamensTeil } from '@core/namensschema';
 import { alleKuerzel, wirksamesNamensschema } from '@core/namensschema';
 import { phaseQuelle, projektPlanphase } from '@core/planphase';
 import type { PlansatzErgebnis } from './plansatz';
@@ -358,6 +358,17 @@ export function namensschemaVon(f: Pick<ReturnType<typeof useFormulare.getState>
   if (!schemaZuletzt || schemaZuletzt.projekt !== projekt || schemaZuletzt.buero !== f.namensschemaBuero)
     schemaZuletzt = { projekt, buero: f.namensschemaBuero, schema: wirksamesNamensschema(projekt, f.namensschemaBuero) };
   return schemaZuletzt.schema;
+}
+
+let bueroZuletzt: { buero: unknown; reihenfolge: NamensTeil[] } | null = null;
+/**
+ * Reihenfolge der Teile nach dem Schema des Büros – nur, wenn die Projektdatei ein eigenes Schema mit anderer Reihenfolge
+ * trägt (sonst undefined; ohne eigenes Schema gilt ohnehin das des Büros). Damit meldet die Namensprüfung ein veraltetes
+ * Schema der Projektdatei (siehe antragsNameFehler). Zwischengespeichert, auch als Selektor geeignet.
+ */
+export function reihenfolgeBueroVon(f: Pick<ReturnType<typeof useFormulare.getState>, 'oap' | 'namensschemaBuero'>): NamensTeil[] | undefined {
+  if (!bueroZuletzt || bueroZuletzt.buero !== f.namensschemaBuero) bueroZuletzt = { buero: f.namensschemaBuero, reihenfolge: wirksamesNamensschema(undefined, f.namensschemaBuero).reihenfolge };
+  return bueroZuletzt.reihenfolge.join() === namensschemaVon(f).reihenfolge.join() ? undefined : bueroZuletzt.reihenfolge;
 }
 
 /** Namensschema des gewählten Projekts (siehe namensschemaVon) */
@@ -1029,7 +1040,7 @@ export const useAntrag = create<AntragState>((set, get) => {
       let neu: typeof liste;
       if (markiert) neu = liste.filter((b) => b.datei.toLowerCase() !== datei.toLowerCase());
       else {
-        const fehlerText = antragsNameFehler(datei, { codes: projektCodes(projekt), art: artVonFassung(get(), projekt, fassung), reihenfolge: namensschema().reihenfolge, schema: namensschema() });
+        const fehlerText = antragsNameFehler(datei, { codes: projektCodes(projekt), art: artVonFassung(get(), projekt, fassung), reihenfolge: namensschema().reihenfolge, schema: namensschema(), reihenfolgeBuero: reihenfolgeBueroVon(useFormulare.getState()) });
         if (fehlerText) {
           meldung('fehler', `„${datei}“ kann nicht als bereit markiert werden: ${fehlerText}.`);
           return;
