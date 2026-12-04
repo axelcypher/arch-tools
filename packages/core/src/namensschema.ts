@@ -159,6 +159,17 @@ export function istNummer(wort: string, folgt = false): boolean {
   return PLANNUMMER.test(wort) && /[-_–]/.test(wort);
 }
 
+/**
+ * Dokumentkürzel statt Nummer („HSA BAUA KAT 261202 Katasterauszug“): Steht im Schema das Datum direkt nach der Nummer,
+ * gilt an der Stelle der Nummer auch ein Kürzel in Großbuchstaben (höchstens 8 Zeichen, keine reine Zahl), wenn gleich
+ * danach ein Datum JJMMTT folgt. Das Datum macht eindeutig, dass das Wort noch kein Teil der Bezeichnung ist; steht die
+ * Nummer hinten, bleibt ein solches Wort Bezeichnung.
+ */
+function kuerzelVorDatum(reihenfolge: NamensTeil[], woerter: string[], p: number): boolean {
+  const i = reihenfolge.indexOf('nummer');
+  return reihenfolge[i + 1] === 'datum' && KUERZEL_MUSTER.test(woerter[p]) && !/^\d+$/.test(woerter[p]) && /^\d{6}$/.test(woerter[p + 1] ?? '');
+}
+
 /** Zerlegung mit den Stellen der Teile (Wortindex) – für Prüfen und Umbenennen */
 export interface Zerlegung {
   teile: Namensteile;
@@ -203,7 +214,7 @@ export function dateinameZerlegenMitStellen(name: string, schema: Pick<Namenssch
     // Nummer: in Großbuchstaben immer; klein geschrieben nur, wenn danach noch eine Bezeichnung kommt – und nie, wenn hier
     // ein Projektcode beginnt („BS9“ sähe sonst wie eine Plannummer aus)
     const codeHier = nachLaenge.some((c) => c.split(/\s+/).every((w, i) => woerter[p + i]?.toLowerCase() === w.toLowerCase()));
-    if (t === 'nummer' && (codeHier || !istNummer(woerter[p], woerter[p + 1] !== undefined))) continue;
+    if (t === 'nummer' && (codeHier || !(istNummer(woerter[p], woerter[p + 1] !== undefined) || kuerzelVorDatum(schema.reihenfolge, woerter, p)))) continue;
     [teile[t], stelle[t]] = [woerter[p], p];
     p++;
   }

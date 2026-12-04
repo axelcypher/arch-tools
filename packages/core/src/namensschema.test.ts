@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createProject } from './model';
 import { parseProjectData, serializeProject } from './serialize';
+import type { NamensTeil } from './namensschema';
 import { dateinameZerlegen, dateinameZerlegenMitStellen, indexVorgesehen, istNummer, kuerzelZu, namensschemaAus, planNummerAus, VORGABE_NAMENSSCHEMA, wirksamesNamensschema } from './namensschema';
 
 describe('Namensschema', () => {
@@ -37,6 +38,19 @@ describe('Namensschema', () => {
     // Nummer vor dem Code: ein Projektcode, der wie eine Plannummer aussieht (BS9), ist keine Nummer
     expect(dateinameZerlegen('BS9 BAUA 261112 Lageplan.pdf', { reihenfolge: ['nummer', 'code', 'art', 'datum'] }, ['BS9'])).toEqual({ code: 'BS9', art: 'BAUA', datum: '261112', rest: 'Lageplan' });
     expect(dateinameZerlegen('GP-01 BS9 BAUA 261112 Lageplan.pdf', { reihenfolge: ['nummer', 'code', 'art', 'datum'] }, ['BS9'])).toMatchObject({ nummer: 'GP-01', code: 'BS9' });
+  });
+
+  it('Dokumentkürzel an der Stelle der Nummer, wenn gleich danach das Datum steht', () => {
+    const vorDatum = { reihenfolge: ['code', 'art', 'nummer', 'datum'] as NamensTeil[] };
+    expect(dateinameZerlegen('HSA BAUA KAT 261202 Katasterauszug.pdf', vorDatum, ['HSA'])).toEqual({ code: 'HSA', art: 'BAUA', nummer: 'KAT', datum: '261202', rest: 'Katasterauszug' });
+    expect(dateinameZerlegen('HSA BAUA GP-01 261202 Lageplan.pdf', vorDatum, ['HSA'])).toMatchObject({ nummer: 'GP-01', datum: '261202', rest: 'Lageplan' });
+    expect(dateinameZerlegen('HSA BAUA 261203 Erlaeuterung Brandschutz.pdf', vorDatum, ['HSA'])).toEqual({ code: 'HSA', art: 'BAUA', datum: '261203', rest: 'Erlaeuterung Brandschutz' });
+    // kein Datum dahinter, klein geschrieben oder eine reine Zahl: kein Kürzel
+    expect(dateinameZerlegen('HSA BAUA KAT Katasterauszug.pdf', vorDatum, ['HSA'])).toMatchObject({ datum: 'KAT' });
+    expect(dateinameZerlegen('HSA BAUA Kat 261202 Katasterauszug.pdf', vorDatum, ['HSA'])).toMatchObject({ datum: 'Kat' });
+    expect(dateinameZerlegen('HSA BAUA 2026 261202 Katasterauszug.pdf', vorDatum, ['HSA'])).toMatchObject({ datum: '2026' });
+    // Nummer hinter dem Datum: ein Kürzel bleibt Bezeichnung
+    expect(dateinameZerlegen('HSA BAUA 261202 KAT Katasterauszug.pdf', VORGABE_NAMENSSCHEMA, ['HSA'])).toEqual({ code: 'HSA', art: 'BAUA', datum: '261202', rest: 'KAT Katasterauszug' });
   });
 
   it('Plannummern nur mit Plankürzel: GP-01, GP01, Satz GP01-07, Index – eine reine Zahl ist kein Plan', () => {

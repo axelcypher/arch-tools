@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { NamensTeil } from '@core/namensschema';
 import { dateinameZerlegen, planNummerAus, VORGABE_NAMENSSCHEMA } from '@core/namensschema';
 import type { UmfangEintrag } from './antrag';
 import { abschnittAus, abschnittVon, aktuellsterAntrag, ansichtVon, aufnahmeVorschlag, eingereichtAus, formularSchluessel, formularVerweiseUmbenennen, nachReihenfolge, neuerAntrag, pdfOhneZuordnung, reihenfolgeAus, reihenfolgeMit } from './antrag';
@@ -832,6 +833,17 @@ describe('Umbenennen nach Namensformat', () => {
       }
     }
     expect(nameNachFormat('HVO GP GP-04 Grundriss.pdf', { ...o, reihenfolge: ['code', 'art', 'nummer', 'datum'] })).toBe('HVO BAUA GP-04 261112 Grundriss.pdf');
+    // Nummer vor dem Datum: Plannummer, Dokumentkürzel (KAT) oder keine Nummer
+    const vorDatum = { codes: ['HSA'], art: 'BAUA', reihenfolge: ['code', 'art', 'nummer', 'datum'] as NamensTeil[] };
+    for (const name of ['HSA BAUA GP-01 261202 Lageplan.pdf', 'HSA BAUA KAT 261202 Katasterauszug.pdf', 'HSA BAUA 261203 Erlaeuterung Brandschutz.pdf'])
+      expect(antragsNameFehler(name, vorDatum), name).toBeNull();
+    // Projektdatei mit alter Reihenfolge, Büro mit neuer: der Grund sagt, dass das Schema der Projektdatei veraltet ist
+    const alt = { codes: ['HSA'], art: 'BAUA', reihenfolge: VORGABE_NAMENSSCHEMA.reihenfolge, reihenfolgeBuero: vorDatum.reihenfolge };
+    expect(antragsNameFehler('HSA BAUA GP-01 261202 Lageplan.pdf', alt)).toMatch(/^Namensschema der Projektdatei veraltet: .*Abgleichen/);
+    expect(antragsNameFehler('HSA BAUA GP-01 261202 Lageplan.pdf', { ...alt, reihenfolgeBuero: undefined })).toContain('Datum JJMMTT fehlt');
+    // passt zu keinem der beiden: der gewöhnliche Grund; passt zum Schema der Projektdatei: kein Fehler
+    expect(antragsNameFehler('HSA GP-01 261202 Lageplan.pdf', alt)).toContain('Antragsart BAUA fehlt');
+    expect(antragsNameFehler('HSA BAUA 261202 GP-01 Lageplan.pdf', alt)).toBeNull();
     // „OG2“, „3D“ sind Bezeichnungen
     expect(antragsNameFehler('HVO BAUA 261110 OG2.pdf', o)).toBeNull();
     expect(antragsNameFehler('HVO BAUA 261110 3D Visualisierung.pdf', o)).toBeNull();
