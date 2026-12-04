@@ -1,6 +1,6 @@
 [package]
 name = "formulare"
-version = "0.67.0"
+version = "0.67.1"
 description = "Bauantragsformulare aus SJ FORMA bequem ausfüllen"
 authors = ["Tobias Pendzialek"]
 license = "MIT"
